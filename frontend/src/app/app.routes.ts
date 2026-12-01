@@ -4,9 +4,18 @@ import { MENU } from './layout/shell/menu';
 
 const APP_NAME = 'Centro Blanco y Negro';
 
+/** Opciones del menú que ya tienen pantalla propia. */
+const featureRoutes: Routes = [
+  {
+    path: 'plan-de-cuentas',
+    title: `Plan de cuentas · ${APP_NAME}`,
+    loadComponent: () => import('./features/accounts/account-plan').then((m) => m.AccountPlan),
+  },
+];
+
 /** Opciones del menú que todavía no tienen pantalla propia. */
 const comingSoonRoutes: Routes = MENU.flatMap((section) => section.items)
-  .filter((item) => item.path !== '')
+  .filter((item) => item.path !== '' && !featureRoutes.some((route) => route.path === item.path))
   .map((item) => ({
     path: item.path,
     title: `${item.label} · ${APP_NAME}`,
@@ -32,6 +41,7 @@ export const routes: Routes = [
         title: `Panel · ${APP_NAME}`,
         loadComponent: () => import('./features/panel/panel').then((m) => m.Panel),
       },
+      ...featureRoutes,
       ...comingSoonRoutes,
     ],
   },

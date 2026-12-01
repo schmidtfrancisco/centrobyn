@@ -8,13 +8,18 @@ export interface ApiProblem {
   details?: Record<string, unknown>;
 }
 
-/** Devuelve el `code` del error de la API, o `null` si la respuesta no es un Problem Details. */
-export function problemCode(error: unknown): string | null {
+/** Devuelve el Problem Details del error de la API, o `null` si la respuesta no es uno. */
+export function asProblem(error: unknown): ApiProblem | null {
   if (error instanceof HttpErrorResponse) {
     const body = error.error as Partial<ApiProblem> | null;
     if (body && typeof body === 'object' && typeof body.code === 'string') {
-      return body.code;
+      return body as ApiProblem;
     }
   }
   return null;
+}
+
+/** Devuelve el `code` del error de la API, o `null` si la respuesta no es un Problem Details. */
+export function problemCode(error: unknown): string | null {
+  return asProblem(error)?.code ?? null;
 }
