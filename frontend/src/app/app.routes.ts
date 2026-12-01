@@ -1,19 +1,39 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/auth/auth.guards';
+import { MENU } from './layout/shell/menu';
+
+const APP_NAME = 'Centro Blanco y Negro';
+
+/** Opciones del menú que todavía no tienen pantalla propia. */
+const comingSoonRoutes: Routes = MENU.flatMap((section) => section.items)
+  .filter((item) => item.path !== '')
+  .map((item) => ({
+    path: item.path,
+    title: `${item.label} · ${APP_NAME}`,
+    data: { label: item.label },
+    loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
+  }));
 
 export const routes: Routes = [
   {
     path: 'login',
-    title: 'Iniciar sesión · Centro Blanco y Negro',
+    title: `Iniciar sesión · ${APP_NAME}`,
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
   },
   {
     path: '',
-    pathMatch: 'full',
-    title: 'Centro Blanco y Negro',
     canActivate: [authGuard],
-    loadComponent: () => import('./features/home/home').then((m) => m.Home),
+    loadComponent: () => import('./layout/shell/shell').then((m) => m.Shell),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        title: `Panel · ${APP_NAME}`,
+        loadComponent: () => import('./features/panel/panel').then((m) => m.Panel),
+      },
+      ...comingSoonRoutes,
+    ],
   },
   { path: '**', redirectTo: '' },
 ];

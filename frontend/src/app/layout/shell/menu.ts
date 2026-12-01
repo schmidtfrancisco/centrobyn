@@ -1,0 +1,111 @@
+import {
+  LucideBadgeDollarSign,
+  LucideBanknote,
+  LucideBuilding2,
+  LucideCalendarClock,
+  LucideCalendarDays,
+  LucideCalendarPlus,
+  LucideCalendarRange,
+  LucideFileCheck,
+  LucideFileText,
+  LucideGraduationCap,
+  LucideLandmark,
+  LucideLayoutDashboard,
+  LucideList,
+  LucideListTree,
+  LucideMail,
+  LucideReceipt,
+  LucideRepeat,
+  LucideScrollText,
+  LucideSettings,
+  LucideTags,
+  LucideTriangleAlert,
+  LucideTrophy,
+  LucideUserCheck,
+  LucideUserCog,
+  LucideUsers,
+  LucideUsersRound,
+  LucideWallet,
+  type LucideIcon,
+} from '@lucide/angular';
+
+export interface MenuItem {
+  label: string;
+  /** Ruta sin la barra inicial; '' es el Panel. */
+  path: string;
+  icon: LucideIcon;
+}
+
+export interface MenuSection {
+  /** Sin título: el bloque va arriba de todo, sin encabezado (el Panel). */
+  title?: string;
+  items: MenuItem[];
+}
+
+/** Menú lateral definitivo de la aplicación. */
+export const MENU: MenuSection[] = [
+  {
+    items: [{ label: 'Panel', path: '', icon: LucideLayoutDashboard }],
+  },
+  {
+    title: 'Socios',
+    items: [
+      { label: 'Socios', path: 'socios', icon: LucideList },
+      { label: 'Grupos familiares', path: 'grupos-familiares', icon: LucideUsersRound },
+      { label: 'Categorías', path: 'categorias', icon: LucideTags },
+    ],
+  },
+  {
+    title: 'Actividades',
+    items: [
+      { label: 'Disciplinas', path: 'disciplinas', icon: LucideTrophy },
+      { label: 'Grupos', path: 'grupos', icon: LucideUsers },
+      { label: 'Profesores', path: 'profesores', icon: LucideGraduationCap },
+      { label: 'Grilla semanal', path: 'grilla-semanal', icon: LucideCalendarClock },
+    ],
+  },
+  {
+    title: 'Cuotas',
+    items: [
+      { label: 'Facturación del mes', path: 'facturacion', icon: LucideCalendarPlus },
+      { label: 'Cargos', path: 'cargos', icon: LucideFileText },
+      { label: 'Conceptos y precios', path: 'conceptos', icon: LucideBadgeDollarSign },
+      { label: 'Períodos', path: 'periodos', icon: LucideCalendarDays },
+    ],
+  },
+  {
+    title: 'Cobranza',
+    items: [
+      { label: 'Registrar cobro', path: 'cobros/nuevo', icon: LucideBanknote },
+      { label: 'Pagos', path: 'pagos', icon: LucideReceipt },
+      { label: 'Morosos', path: 'morosos', icon: LucideTriangleAlert },
+      { label: 'Cobradores', path: 'cobradores', icon: LucideUserCheck },
+      { label: 'Débito automático', path: 'debito-automatico', icon: LucideRepeat },
+      { label: 'Envíos de recibos', path: 'envios-de-recibos', icon: LucideMail },
+    ],
+  },
+  {
+    title: 'Tesorería',
+    items: [
+      { label: 'Movimientos', path: 'movimientos', icon: LucideScrollText },
+      { label: 'Cheques', path: 'cheques', icon: LucideFileCheck },
+      { label: 'Cuentas financieras', path: 'cuentas-financieras', icon: LucideLandmark },
+      { label: 'Terceros', path: 'terceros', icon: LucideBuilding2 },
+      { label: 'Medios de pago', path: 'medios-de-pago', icon: LucideWallet },
+    ],
+  },
+  {
+    title: 'Contabilidad',
+    items: [
+      { label: 'Plan de cuentas', path: 'plan-de-cuentas', icon: LucideListTree },
+      { label: 'Meses contables', path: 'meses-contables', icon: LucideCalendarRange },
+    ],
+  },
+  {
+    title: 'Administración',
+    items: [
+      { label: 'Usuarios', path: 'usuarios', icon: LucideUserCog },
+      { label: 'Configuración del club', path: 'configuracion', icon: LucideSettings },
+    ],
+  },
+];
