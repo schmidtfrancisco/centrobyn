@@ -11,6 +11,12 @@ const featureRoutes: Routes = [
     title: `Plan de cuentas · ${APP_NAME}`,
     loadComponent: () => import('./features/accounts/account-plan').then((m) => m.AccountPlan),
   },
+  {
+    path: 'cuentas-financieras',
+    title: `Cuentas financieras · ${APP_NAME}`,
+    loadComponent: () =>
+      import('./features/financial-accounts/financial-accounts').then((m) => m.FinancialAccounts),
+  },
 ];
 
 /** Opciones del menú que todavía no tienen pantalla propia. */

@@ -1,0 +1,229 @@
+<div class="flex items-center justify-between gap-6 border-b pb-6">
+  <div class="flex items-center gap-3">
+    <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
+      <svg lucideLandmark [size]="20" aria-hidden="true" class="text-neutral-600"></svg>
+    </span>
+    <h1 class="text-3xl font-semibold tracking-[-0.01em]">Cuentas financieras</h1>
+  </div>
+  @if (canManage()) {
+    <button
+      type="button"
+      class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-neutral-700"
+      (click)="open({ kind: 'create' })"
+    >
+      <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+      Nueva cuenta
+    </button>
+  }
+</div>
+
+@if (actionError(); as message) {
+  <div
+    role="alert"
+    class="flex gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+  >
+    <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+    <span>{{ message }}</span>
+  </div>
+}
+
+@switch (status()) {
+  @case ('loading') {
+    <div
+      role="status"
+      class="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"
+    >
+      <span
+        class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+        aria-hidden="true"
+      ></span>
+      Cargando las cuentas financieras…
+    </div>
+  }
+  @case ('error') {
+    <div class="flex flex-col items-center gap-3 py-16 text-center">
+      <p class="text-sm text-neutral-500">No pudimos cargar las cuentas financieras.</p>
+      <button
+        type="button"
+        class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border bg-white px-4 text-sm font-semibold hover:bg-neutral-100"
+        (click)="retry()"
+      >
+        <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+        Reintentar
+      </button>
+    </div>
+  }
+  @default {
+    @let columns =
+      canManage()
+        ? 'grid-cols-[minmax(184px,1fr)_96px_184px_216px_128px_112px_40px]'
+        : 'grid-cols-[minmax(184px,1fr)_96px_184px_216px_128px_112px]';
+    <div
+      role="table"
+      aria-label="Cuentas financieras"
+      class="flex flex-col rounded-lg border bg-white"
+    >
+      <div
+        role="row"
+        class="table-header grid h-10 items-center gap-x-4 rounded-t-[7px] border-b bg-neutral-100 px-3"
+        [class]="columns"
+      >
+        <div role="columnheader">Nombre</div>
+        <div role="columnheader">Código</div>
+        <div role="columnheader">Tipo</div>
+        <div role="columnheader">Cuenta del plan</div>
+        <div role="columnheader" class="text-right">Saldo</div>
+        <div role="columnheader" class="pl-4">Estado</div>
+        @if (canManage()) {
+          <div role="columnheader"><span class="sr-only">Acciones</span></div>
+        }
+      </div>
+
+      @for (account of accounts(); track account.id; let last = $last) {
+        <div
+          role="row"
+          class="grid h-11 items-center gap-x-4 px-3 text-sm hover:bg-neutral-100"
+          [class]="columns"
+          [class.border-b]="!last"
+          [class.border-neutral-100]="!last"
+        >
+          <div role="cell" class="truncate font-semibold" [title]="account.name">
+            {{ account.name }}
+          </div>
+          <div role="cell" class="truncate">
+            @if (account.code) {
+              {{ account.code }}
+            } @else {
+              <span class="text-neutral-400">—</span>
+            }
+          </div>
+          <div role="cell" class="flex min-w-0 items-center gap-2">
+            <span
+              class="flex size-7 flex-none items-center justify-center rounded-full bg-neutral-100"
+            >
+              <svg
+                [lucideIcon]="types[account.accountType].icon"
+                [size]="16"
+                aria-hidden="true"
+                class="text-neutral-600"
+              ></svg>
+            </span>
+            <span class="truncate">{{ types[account.accountType].label }}</span>
+          </div>
+          <div role="cell" class="flex min-w-0 items-baseline gap-2">
+            <span class="flex-none text-xs font-semibold text-neutral-500">
+              {{ account.account.numberCode }}
+            </span>
+            <span class="truncate" [title]="account.account.name">{{ account.account.name }}</span>
+          </div>
+          <div role="cell" class="text-right">{{ formatMoney(account.balance) }}</div>
+          <div role="cell" class="pl-4">
+            @if (account.isActive) {
+              <span
+                class="inline-flex items-center gap-1 rounded-md border border-success-border bg-success-bg px-2 py-0.5 text-xs font-semibold text-success"
+              >
+                <svg lucideCircleCheck [size]="14" aria-hidden="true"></svg>
+                Activa
+              </span>
+            } @else {
+              <span
+                class="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-600"
+              >
+                <svg lucidePower [size]="14" aria-hidden="true"></svg>
+                Inactiva
+              </span>
+            }
+          </div>
+          @if (canManage()) {
+            <div role="cell" class="relative flex justify-end" data-row-menu>
+              <button
+                type="button"
+                aria-haspopup="menu"
+                [attr.aria-expanded]="openMenuId() === account.id"
+                [attr.aria-label]="'Acciones de ' + account.name"
+                class="flex size-8 cursor-pointer items-center justify-center rounded-md border hover:bg-neutral-100"
+                [class]="openMenuId() === account.id ? 'bg-neutral-100' : 'bg-white'"
+                (click)="toggleMenu(account.id)"
+              >
+                <svg lucideEllipsis [size]="16" aria-hidden="true"></svg>
+              </button>
+
+              @if (openMenuId() === account.id) {
+                <div
+                  role="menu"
+                  [attr.aria-label]="'Acciones de ' + account.name"
+                  class="absolute top-[calc(100%+4px)] right-0 z-50 flex w-[220px] flex-col rounded-lg border bg-white p-1 text-left"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-neutral-100"
+                    (click)="open({ kind: 'edit', account })"
+                  >
+                    <svg lucidePencil [size]="16" aria-hidden="true" class="flex-none"></svg>
+                    Editar
+                  </button>
+                  @if (account.isActive) {
+                    <div role="separator" class="my-1 h-px bg-neutral-200"></div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm text-danger hover:bg-danger-bg"
+                      (click)="open({ kind: 'deactivate', account })"
+                    >
+                      <svg lucidePower [size]="16" aria-hidden="true" class="flex-none"></svg>
+                      Desactivar
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-neutral-100"
+                      (click)="open({ kind: 'reactivate', account })"
+                    >
+                      <svg lucideRotateCcw [size]="16" aria-hidden="true" class="flex-none"></svg>
+                      Reactivar
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      } @empty {
+        <div class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+          <span class="flex size-9 items-center justify-center rounded-full bg-neutral-100">
+            <svg lucideLandmark [size]="20" aria-hidden="true" class="text-neutral-600"></svg>
+          </span>
+          <div class="text-base font-semibold">Todavía no hay cuentas financieras</div>
+          <p class="text-sm text-neutral-500">
+            Creá la caja, los bancos y las billeteras donde está la plata del club.
+          </p>
+        </div>
+      }
+    </div>
+  }
+}
+
+@let current = dialog();
+@if (current?.kind === 'create') {
+  <app-financial-account-form-dialog (saved)="onChanged()" (closed)="closeDialog()" />
+} @else if (current?.kind === 'edit') {
+  <app-financial-account-form-dialog
+    [financialAccount]="current.account"
+    (saved)="onChanged()"
+    (closed)="closeDialog()"
+  />
+} @else if (current?.kind === 'deactivate') {
+  <app-financial-account-deactivate-dialog
+    [financialAccount]="current.account"
+    (deactivated)="onChanged()"
+    (closed)="closeDialog()"
+  />
+} @else if (current?.kind === 'reactivate') {
+  <app-financial-account-reactivate-dialog
+    [financialAccount]="current.account"
+    (reactivated)="onChanged()"
+    (closed)="closeDialog()"
+  />
+}

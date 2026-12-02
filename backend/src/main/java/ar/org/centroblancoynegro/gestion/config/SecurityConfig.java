@@ -1,11 +1,14 @@
 package ar.org.centroblancoynegro.gestion.config;
 
 import ar.org.centroblancoynegro.gestion.auth.CsrfCookieFilter;
+import ar.org.centroblancoynegro.gestion.auth.ForbiddenHandler;
 import ar.org.centroblancoynegro.gestion.auth.LoginHandlers;
 import ar.org.centroblancoynegro.gestion.auth.LoginUserDetailsService;
+import ar.org.centroblancoynegro.gestion.financialaccounts.FinancialAccountController;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
@@ -27,6 +30,8 @@ import org.springframework.security.web.csrf.CsrfFilter;
  *       la fijación de sesión, el comportamiento por defecto).</li>
  *   <li>CSRF con el token en la cookie XSRF-TOKEN, que vuelve en el encabezado
  *       X-XSRF-TOKEN (lo que espera Angular).</li>
+ *   <li>Permisos por rol: sin el rol pedido, 403 FORBIDDEN; sin sesión,
+ *       401 UNAUTHENTICATED.</li>
  * </ul>
  */
 @Configuration
@@ -59,13 +64,20 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    LoginUserDetailsService userDetailsService,
                                                    PasswordEncoder passwordEncoder,
-                                                   LoginHandlers loginHandlers) throws Exception {
+                                                   LoginHandlers loginHandlers,
+                                                   ForbiddenHandler forbiddenHandler) throws Exception {
+        String financialAccounts = FinancialAccountController.PATH;
         http
                 .authenticationManager(new ProviderManager(
                         authenticationProvider(userDetailsService, passwordEncoder)))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(LOGIN_URL).permitAll()
+                        // Cuentas financieras (US-67): la secretaría solo las ve.
+                        .requestMatchers(HttpMethod.GET, financialAccounts, financialAccounts + "/**")
+                                .hasAnyRole("ADMIN", "ACCOUNTANT", "STAFF")
+                        .requestMatchers(financialAccounts, financialAccounts + "/**")
+                                .hasAnyRole("ADMIN", "ACCOUNTANT")
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         // La pantalla de ingreso es de Angular: así Spring no genera la suya.
@@ -75,7 +87,9 @@ public class SecurityConfig {
                         .passwordParameter("password")
                         .successHandler(loginHandlers)
                         .failureHandler(loginHandlers))
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(loginHandlers))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(loginHandlers)
+                        .accessDeniedHandler(forbiddenHandler))
                 .csrf(csrf -> csrf.spa())
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
                 // Sin pedidos guardados: es una API, no hay a dónde volver después de entrar.

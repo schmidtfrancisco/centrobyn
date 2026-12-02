@@ -2,8 +2,9 @@ import { Component, input, output } from '@angular/core';
 import { LucideDynamicIcon, LucideX, type LucideIcon } from '@lucide/angular';
 
 /**
- * Marco de un modal de 520 px: encabezado con ícono, título y cerrar; cuerpo
- * con scroll propio y pie con las acciones (`[modal-footer]`).
+ * Marco de un modal: encabezado con ícono, título (y una bajada opcional) y
+ * cerrar; cuerpo con scroll propio y pie con las acciones (`[modal-footer]`).
+ * Mide 520 px; las confirmaciones (`size="confirm"`), 480 px.
  * Se cierra con la X o con Escape; no al hacer clic afuera, para no perder lo cargado.
  */
 @Component({
@@ -18,13 +19,24 @@ import { LucideDynamicIcon, LucideX, type LucideIcon } from '@lucide/angular';
       role="dialog"
       aria-modal="true"
       [attr.aria-label]="title()"
-      class="flex max-h-[min(720px,100%)] w-[520px] flex-col overflow-hidden rounded-lg border bg-white"
+      class="flex max-h-[min(720px,100%)] flex-col overflow-hidden rounded-lg border bg-white"
+      [class]="size() === 'confirm' ? 'w-[480px]' : 'w-[520px]'"
     >
-      <div class="flex flex-none items-center gap-3 border-b px-6 py-4">
+      <div
+        class="flex flex-none gap-3 border-b px-6 py-4"
+        [class]="subtitle() ? 'items-start' : 'items-center'"
+      >
         <span class="flex size-9 flex-none items-center justify-center rounded-full bg-neutral-100">
           <svg [lucideIcon]="icon()" [size]="20" aria-hidden="true"></svg>
         </span>
-        <h3 class="flex-1 text-xl font-semibold">{{ title() }}</h3>
+        @if (subtitle(); as subtitle) {
+          <div class="flex min-w-0 flex-1 flex-col gap-0.5 pt-1">
+            <h3 class="text-xl font-semibold">{{ title() }}</h3>
+            <p class="text-sm text-pretty text-neutral-500">{{ subtitle }}</p>
+          </div>
+        } @else {
+          <h3 class="flex-1 text-xl font-semibold">{{ title() }}</h3>
+        }
         <button
           type="button"
           aria-label="Cerrar"
@@ -46,5 +58,7 @@ import { LucideDynamicIcon, LucideX, type LucideIcon } from '@lucide/angular';
 export class Modal {
   readonly title = input.required<string>();
   readonly icon = input.required<LucideIcon>();
+  readonly subtitle = input<string | null>(null);
+  readonly size = input<'form' | 'confirm'>('form');
   readonly closed = output<void>();
 }
