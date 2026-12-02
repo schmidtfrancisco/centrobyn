@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import {
   LucideChevronDown,
   LucideChevronRight,
@@ -60,7 +60,6 @@ type Dialog =
 })
 export class AccountPlan {
   private readonly api = inject(AccountsService);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly typeLabels = ACCOUNT_TYPE_LABELS;
 
@@ -146,14 +145,18 @@ export class AccountPlan {
     this.openMenuId.set(null);
   }
 
-  /** Un clic fuera del menú abierto lo cierra. */
+  /**
+   * Un clic fuera de los menús cierra el abierto. Los clics dentro de una celda
+   * de acciones los maneja el propio botón o la opción: este mismo clic llega acá
+   * antes de que Angular dibuje el menú recién abierto, así que no se puede
+   * buscar el menú en el DOM.
+   */
   protected onDocumentClick(event: MouseEvent): void {
     if (this.openMenuId() === null) {
       return;
     }
-    const target = event.target as HTMLElement;
-    const menu = this.host.nativeElement.querySelector('[data-open-menu]');
-    if (!menu?.contains(target)) {
+    const target = event.target as Element | null;
+    if (!target?.closest('[data-account-menu]')) {
       this.closeMenu();
     }
   }
