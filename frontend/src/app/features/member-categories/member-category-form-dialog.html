@@ -1,0 +1,423 @@
+<app-modal
+  [title]="isEdit() ? 'Editar categoría' : 'Nueva categoría'"
+  [icon]="isEdit() ? icons.edit : icons.create"
+  (closed)="closed.emit()"
+>
+  <form id="member-category-form" class="contents" novalidate (submit)="submit($event)">
+    @if (failure(); as failure) {
+      <div
+        role="alert"
+        class="flex gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+      >
+        <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+        <span>
+          {{
+            failure === 'forbidden'
+              ? 'Solo un administrador puede crear o editar categorías.'
+              : 'No pudimos guardar la categoría. Probá de nuevo en unos minutos.'
+          }}
+        </span>
+      </div>
+    }
+
+    <!-- Código -->
+    <div class="flex flex-col gap-1.5">
+      <label for="mc-code" class="field-label">
+        Código<span class="font-normal text-neutral-500"> · opcional</span>
+      </label>
+      <input
+        #codeInput
+        id="mc-code"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        maxlength="20"
+        placeholder="Ej.: JUV"
+        class="h-10 w-full rounded-md border bg-white px-3 text-sm outline-none"
+        [class]="
+          isDuplicated('code')
+            ? 'border-danger'
+            : 'border-neutral-200 hover:border-neutral-300 focus:border-neutral-900'
+        "
+        [value]="code()"
+        [attr.aria-invalid]="isDuplicated('code') ? true : null"
+        [attr.aria-describedby]="isDuplicated('code') ? 'mc-code-error' : null"
+        (input)="onCode(codeInput.value)"
+      />
+      @if (isDuplicated('code')) {
+        <div id="mc-code-error" class="flex items-center gap-1.5 text-xs text-danger">
+          <svg lucideCircleX [size]="14" aria-hidden="true" class="flex-none"></svg>
+          <span>Ya existe una categoría con este código.</span>
+        </div>
+      }
+      @if (isEdit()) {
+        <div class="help-text">
+          Se actualiza en todos los socios. Los cargos ya emitidos mantienen su descripción.
+        </div>
+      }
+    </div>
+
+    <!-- Nombre -->
+    <div class="flex flex-col gap-1.5">
+      <label for="mc-name" class="field-label">Nombre</label>
+      @let nameInvalid = showMissing('name') || isDuplicated('name');
+      <input
+        #nameInput
+        id="mc-name"
+        type="text"
+        autocomplete="off"
+        maxlength="60"
+        placeholder="Ej.: Juvenil"
+        class="h-10 w-full rounded-md border bg-white px-3 text-sm outline-none"
+        [class]="
+          nameInvalid
+            ? 'border-danger'
+            : 'border-neutral-200 hover:border-neutral-300 focus:border-neutral-900'
+        "
+        [value]="name()"
+        [attr.aria-invalid]="nameInvalid ? true : null"
+        [attr.aria-describedby]="nameInvalid ? 'mc-name-error' : null"
+        (input)="onName(nameInput.value)"
+        (blur)="touch('name')"
+      />
+      @if (isDuplicated('name')) {
+        <div id="mc-name-error" class="flex items-center gap-1.5 text-xs text-danger">
+          <svg lucideCircleX [size]="14" aria-hidden="true" class="flex-none"></svg>
+          <span>Ya existe una categoría con este nombre.</span>
+        </div>
+      } @else if (showMissing('name')) {
+        <div id="mc-name-error" class="flex items-center gap-1.5 text-xs text-danger">
+          <svg lucideCircleX [size]="14" aria-hidden="true" class="flex-none"></svg>
+          <span>El nombre es obligatorio.</span>
+        </div>
+      }
+      @if (isEdit()) {
+        <div class="help-text">
+          Se actualiza en todos los socios. Los cargos ya emitidos mantienen su descripción.
+        </div>
+      }
+    </div>
+
+    <!-- Descripción -->
+    <div class="flex flex-col gap-1.5">
+      <label for="mc-description" class="field-label">
+        Descripción<span class="font-normal text-neutral-500"> · opcional</span>
+      </label>
+      <textarea
+        #descriptionInput
+        id="mc-description"
+        placeholder="Para qué se usa esta categoría"
+        class="h-[72px] w-full resize-y rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm leading-[1.45] outline-none hover:border-neutral-300 focus:border-neutral-900"
+        [value]="description()"
+        (input)="description.set(descriptionInput.value)"
+      ></textarea>
+    </div>
+
+    <!-- Rango de edad -->
+    <div class="flex flex-col gap-1.5">
+      <div class="grid grid-cols-2 gap-x-6">
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <label for="mc-min-age" class="field-label">
+            Edad mínima<span class="font-normal text-neutral-500"> · opcional</span>
+          </label>
+          <input
+            #minInput
+            id="mc-min-age"
+            type="number"
+            inputmode="numeric"
+            min="0"
+            max="120"
+            step="1"
+            class="h-10 w-full rounded-md border bg-white px-3 text-sm tabular-nums outline-none"
+            [class]="
+              minInvalid() || rangeInverted()
+                ? 'border-danger'
+                : 'border-neutral-200 hover:border-neutral-300 focus:border-neutral-900'
+            "
+            [value]="minAge()"
+            [attr.aria-invalid]="minInvalid() || rangeInverted() ? true : null"
+            [attr.aria-describedby]="rangeError() ? 'mc-range-error' : null"
+            (input)="minAge.set(minInput.value)"
+          />
+        </div>
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <label for="mc-max-age" class="field-label">
+            Edad máxima<span class="font-normal text-neutral-500"> · opcional</span>
+          </label>
+          <input
+            #maxInput
+            id="mc-max-age"
+            type="number"
+            inputmode="numeric"
+            min="0"
+            max="120"
+            step="1"
+            class="h-10 w-full rounded-md border bg-white px-3 text-sm tabular-nums outline-none"
+            [class]="
+              maxInvalid() || rangeInverted()
+                ? 'border-danger'
+                : 'border-neutral-200 hover:border-neutral-300 focus:border-neutral-900'
+            "
+            [value]="maxAge()"
+            [attr.aria-invalid]="maxInvalid() || rangeInverted() ? true : null"
+            [attr.aria-describedby]="rangeError() ? 'mc-range-error' : null"
+            (input)="maxAge.set(maxInput.value)"
+          />
+        </div>
+      </div>
+      @if (rangeError(); as message) {
+        <div id="mc-range-error" class="flex items-center gap-1.5 text-xs text-danger">
+          <svg lucideCircleX [size]="14" aria-hidden="true" class="flex-none"></svg>
+          <span>{{ message }}</span>
+        </div>
+      }
+      @if (isEdit()) {
+        <div class="help-text">No cambia la categoría de los socios que ya la tienen.</div>
+      } @else if (!minAge().trim() && !maxAge().trim()) {
+        <div class="help-text">Sin rango, la categoría no se sugiere por edad.</div>
+      }
+    </div>
+
+    @if (overlapWarning(); as warning) {
+      <div
+        role="status"
+        class="flex items-start gap-2 rounded-md border border-warning-border bg-warning-bg p-3 text-sm leading-[1.45] text-warning"
+      >
+        <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+        <span>{{ warning }} Podés guardar igual.</span>
+      </div>
+    }
+
+    <!-- Cuenta de ingreso -->
+    <div class="flex flex-col gap-1.5">
+      <span id="mc-account-label" class="field-label">
+        Cuenta de ingreso<span class="font-normal text-neutral-500"> · opcional</span>
+      </span>
+      <button
+        #trigger
+        type="button"
+        aria-haspopup="listbox"
+        aria-labelledby="mc-account-label"
+        [attr.aria-expanded]="pickerOpen()"
+        [attr.aria-invalid]="accountProblem() ? true : null"
+        class="relative flex h-10 w-full cursor-pointer items-center gap-1.5 rounded-md border bg-white pr-9 pl-3 text-left text-sm outline-none"
+        [class]="
+          accountProblem()
+            ? 'border-danger'
+            : pickerOpen()
+              ? 'border-neutral-900'
+              : 'border-neutral-200 hover:border-neutral-300 focus-visible:border-neutral-900'
+        "
+        (click)="togglePicker()"
+      >
+        @if (selectedAccount(); as selected) {
+          <span class="flex-none text-neutral-500 tabular-nums">{{ selected.numberCode }}</span>
+          <span class="flex-none text-neutral-500">·</span>
+          <span class="truncate">{{ selected.name }}</span>
+        } @else {
+          <span class="text-neutral-500">Sin asignar</span>
+        }
+        <svg
+          lucideChevronDown
+          [size]="16"
+          aria-hidden="true"
+          class="absolute top-3 right-3 text-neutral-500"
+        ></svg>
+      </button>
+      @if (accountProblem(); as reason) {
+        <div class="flex items-center gap-1.5 text-xs text-danger">
+          <svg lucideCircleX [size]="14" aria-hidden="true" class="flex-none"></svg>
+          <span>{{ accountMessages[reason] }}</span>
+        </div>
+      } @else if (planStatus() === 'error') {
+        <div class="flex items-center gap-1.5 text-xs text-danger">
+          <svg lucideCircleX [size]="14" aria-hidden="true" class="flex-none"></svg>
+          <span>No pudimos cargar el plan de cuentas. Cerrá y volvé a abrir el formulario.</span>
+        </div>
+      }
+      @if (isEdit()) {
+        <div class="help-text">Los cargos ya emitidos siguen imputados a la cuenta anterior.</div>
+      }
+
+      @if (pickerOpen() && pickerPosition(); as position) {
+        <div
+          #listbox
+          class="fixed z-50 flex flex-col overflow-hidden rounded-md border bg-white"
+          [style.left.px]="position.left"
+          [style.width.px]="position.width"
+          [style.top.px]="position.top"
+          [style.bottom.px]="position.bottom"
+        >
+          <div class="border-b p-1">
+            <div class="flex h-9 items-center gap-2 px-3 text-sm">
+              <svg
+                lucideSearch
+                [size]="16"
+                aria-hidden="true"
+                class="flex-none text-neutral-500"
+              ></svg>
+              <input
+                #searchInput
+                type="text"
+                role="combobox"
+                aria-label="Buscar cuenta"
+                aria-controls="mc-account-options"
+                aria-expanded="true"
+                autocomplete="off"
+                placeholder="Buscar cuenta…"
+                class="min-w-0 flex-1 bg-transparent outline-none"
+                [value]="search()"
+                (input)="onSearch(searchInput.value)"
+                (keydown)="onPickerKey($event)"
+              />
+            </div>
+          </div>
+          <div
+            id="mc-account-options"
+            role="listbox"
+            aria-labelledby="mc-account-label"
+            class="flex max-h-60 flex-col overflow-y-auto p-1"
+          >
+            @if (showNone()) {
+              <div
+                role="option"
+                [attr.aria-selected]="incomeAccountId() === null"
+                class="flex h-9 flex-none cursor-pointer items-center gap-1.5 rounded-xs px-3 text-sm"
+                [class.bg-neutral-100]="activeId() === none"
+                (mouseenter)="activeId.set(none)"
+                (mousedown)="$event.preventDefault()"
+                (click)="chooseAccount(none)"
+              >
+                <span class="flex-1 text-neutral-500">Sin asignar</span>
+                @if (incomeAccountId() === null) {
+                  <svg lucideCheck [size]="16" aria-hidden="true" class="flex-none"></svg>
+                }
+              </div>
+            }
+            @if (planStatus() === 'loading') {
+              <div class="px-3 py-2 text-sm text-neutral-500">Cargando el plan de cuentas…</div>
+            } @else {
+              @for (option of options(); track option.account.id) {
+                @if (option.selectable) {
+                  <div
+                    role="option"
+                    [attr.aria-selected]="option.account.id === incomeAccountId()"
+                    class="flex h-9 flex-none cursor-pointer items-center gap-1.5 rounded-xs pr-3 text-sm"
+                    [class.bg-neutral-100]="option.account.id === activeId()"
+                    [style.padding-left.px]="12 + option.depth * 16"
+                    (mouseenter)="activeId.set(option.account.id)"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="chooseAccount(option.account.id)"
+                  >
+                    <span class="flex-none text-neutral-500 tabular-nums">
+                      {{ option.account.numberCode }}
+                    </span>
+                    <span class="flex-none text-neutral-500">·</span>
+                    <span class="flex-1 truncate">{{ option.account.name }}</span>
+                    @if (option.account.id === incomeAccountId()) {
+                      <svg lucideCheck [size]="16" aria-hidden="true" class="flex-none"></svg>
+                    }
+                  </div>
+                } @else {
+                  <div
+                    role="option"
+                    aria-disabled="true"
+                    aria-selected="false"
+                    class="flex h-9 flex-none cursor-default items-center gap-1.5 pr-3 text-sm opacity-50"
+                    [style.padding-left.px]="12 + option.depth * 16"
+                  >
+                    <span class="flex-none text-neutral-500 tabular-nums">
+                      {{ option.account.numberCode }}
+                    </span>
+                    <span class="flex-none text-neutral-500">·</span>
+                    <span class="truncate">{{ option.account.name }}</span>
+                  </div>
+                }
+              } @empty {
+                <div class="p-3 text-sm text-neutral-500">
+                  {{
+                    search().trim()
+                      ? 'Ninguna cuenta coincide con la búsqueda.'
+                      : 'No hay cuentas de ingreso imputables y activas en el plan.'
+                  }}
+                </div>
+              }
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Cobra inscripción -->
+    <div class="flex flex-col gap-1.5">
+      <div class="flex items-center gap-3">
+        <button
+          id="mc-enrollment"
+          type="button"
+          role="switch"
+          aria-labelledby="mc-enrollment-label"
+          [attr.aria-checked]="chargesEnrollment()"
+          class="relative h-5 w-9 flex-none cursor-pointer rounded-full p-0"
+          [class]="chargesEnrollment() ? 'bg-neutral-900' : 'bg-neutral-300'"
+          (click)="toggleEnrollment()"
+        >
+          <span
+            class="absolute top-0.5 size-4 rounded-full bg-white transition-[left] duration-100"
+            [class]="chargesEnrollment() ? 'left-[18px]' : 'left-0.5'"
+          ></span>
+        </button>
+        <label id="mc-enrollment-label" for="mc-enrollment" class="field-label cursor-pointer">
+          Cobra inscripción
+        </label>
+      </div>
+      <div class="help-text">
+        {{
+          isEdit()
+            ? 'Afecta solo a las altas posteriores.'
+            : 'Se cobra una inscripción al dar de alta un socio en esta categoría.'
+        }}
+      </div>
+    </div>
+
+    @if (!isEdit()) {
+      <div
+        class="flex items-start gap-2 rounded-md border border-info-border bg-info-bg p-3 text-sm leading-[1.45] text-pretty text-info"
+      >
+        <svg lucideInfo [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+        <span>
+          Al crear la categoría se genera su concepto de cuota societaria. Cargá el precio desde
+          «Ver conceptos y precios».
+        </span>
+      </div>
+    }
+  </form>
+
+  <ng-container modal-footer>
+    <button
+      type="button"
+      class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border bg-white px-4 text-sm font-semibold whitespace-nowrap hover:bg-neutral-100"
+      (click)="closed.emit()"
+    >
+      <svg lucideX [size]="16" aria-hidden="true"></svg>
+      Cancelar
+    </button>
+    <button
+      type="submit"
+      form="member-category-form"
+      class="inline-flex h-10 items-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white enabled:cursor-pointer enabled:hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+      [disabled]="!canSubmit()"
+    >
+      @if (saving()) {
+        <span
+          class="inline-block size-3.5 animate-spin rounded-full border-2 border-white/35 border-t-white"
+          aria-hidden="true"
+        ></span>
+      } @else if (isEdit()) {
+        <svg lucideSave [size]="16" aria-hidden="true"></svg>
+      } @else {
+        <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+      }
+      {{ isEdit() ? 'Guardar cambios' : 'Crear categoría' }}
+    </button>
+  </ng-container>
+</app-modal>

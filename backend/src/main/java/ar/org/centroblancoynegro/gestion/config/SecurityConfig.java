@@ -5,6 +5,7 @@ import ar.org.centroblancoynegro.gestion.auth.ForbiddenHandler;
 import ar.org.centroblancoynegro.gestion.auth.LoginHandlers;
 import ar.org.centroblancoynegro.gestion.auth.LoginUserDetailsService;
 import ar.org.centroblancoynegro.gestion.financialaccounts.FinancialAccountController;
+import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryController;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -67,6 +68,7 @@ public class SecurityConfig {
                                                    LoginHandlers loginHandlers,
                                                    ForbiddenHandler forbiddenHandler) throws Exception {
         String financialAccounts = FinancialAccountController.PATH;
+        String memberCategories = MemberCategoryController.PATH;
         http
                 .authenticationManager(new ProviderManager(
                         authenticationProvider(userDetailsService, passwordEncoder)))
@@ -78,6 +80,12 @@ public class SecurityConfig {
                                 .hasAnyRole("ADMIN", "ACCOUNTANT", "STAFF")
                         .requestMatchers(financialAccounts, financialAccounts + "/**")
                                 .hasAnyRole("ADMIN", "ACCOUNTANT")
+                        // Categorías de socio (US-12): las ve cualquiera con sesión
+                        // (el alta de socio elige la categoría); las administra el administrador.
+                        .requestMatchers(HttpMethod.GET, memberCategories, memberCategories + "/**")
+                                .authenticated()
+                        .requestMatchers(memberCategories, memberCategories + "/**")
+                                .hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         // La pantalla de ingreso es de Angular: así Spring no genera la suya.

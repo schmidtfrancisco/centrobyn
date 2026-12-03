@@ -28,7 +28,7 @@ export function invalidReason(account: Account): InvalidAccountReason | null {
 export interface PlanAccountOption {
   account: Account;
   depth: number;
-  /** Solo se eligen las activas, imputables y de activo; las que agrupan se ven deshabilitadas. */
+  /** Solo se eligen las que acepta el filtro; las que agrupan se ven deshabilitadas. */
   selectable: boolean;
 }
 
@@ -36,14 +36,21 @@ export interface PlanAccountOption {
  * Opciones del selector de cuenta del plan: las cuentas que se pueden elegir
  * y, para ubicarlas, las que las agrupan (deshabilitadas). Con búsqueda, solo
  * las elegibles cuyo número o nombre coincide.
+ *
+ * @param isSelectable qué cuentas se pueden elegir; por defecto, las activas,
+ *                     imputables y de activo (las de una cuenta financiera)
  */
-export function planAccountOptions(accounts: Account[], search = ''): PlanAccountOption[] {
+export function planAccountOptions(
+  accounts: Account[],
+  search = '',
+  isSelectable: (account: Account) => boolean = (account) => invalidReason(account) === null,
+): PlanAccountOption[] {
   const term = search.trim().toLowerCase();
   const rows: PlanAccountOption[] = [];
   const visit = (nodes: AccountNode[]): boolean => {
     let any = false;
     for (const node of nodes) {
-      const selectable = invalidReason(node.account) === null;
+      const selectable = isSelectable(node.account);
       const matches =
         !term ||
         node.account.numberCode.toLowerCase().includes(term) ||

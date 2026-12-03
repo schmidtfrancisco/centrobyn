@@ -7,6 +7,12 @@ const APP_NAME = 'Centro Blanco y Negro';
 /** Opciones del menú que ya tienen pantalla propia. */
 const featureRoutes: Routes = [
   {
+    path: 'categorias',
+    title: `Categorías · ${APP_NAME}`,
+    loadComponent: () =>
+      import('./features/member-categories/member-categories').then((m) => m.MemberCategories),
+  },
+  {
     path: 'plan-de-cuentas',
     title: `Plan de cuentas · ${APP_NAME}`,
     loadComponent: () => import('./features/accounts/account-plan').then((m) => m.AccountPlan),

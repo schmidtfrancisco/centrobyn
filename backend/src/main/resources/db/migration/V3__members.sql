@@ -32,6 +32,8 @@ CREATE TABLE member_categories (
        AND (max_age IS NULL OR max_age BETWEEN 0 AND 120))
 );
 
+-- Dos categorías no pueden llamarse igual, sin distinguir mayúsculas.
+CREATE UNIQUE INDEX ux_mc_name ON member_categories (lower(name));
 
 -- ---------------------------------------------------------------------
 --  family_groups
