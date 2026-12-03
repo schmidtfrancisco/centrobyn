@@ -16,13 +16,26 @@ export type FinancialAccountType = 'CASH' | 'BANK' | 'WALLET' | 'CHECKS' | 'TO_S
 /** Cómo se muestra cada tipo, en el orden en que se ofrece. */
 export const FINANCIAL_ACCOUNT_TYPES: Record<
   FinancialAccountType,
-  { label: string; icon: LucideIcon }
+  /** `color`: clases del círculo del ícono (fondo y trazo), con los tokens `account-*` del tema. */
+  { label: string; icon: LucideIcon; color: string }
 > = {
-  CASH: { label: 'Caja', icon: LucideVault },
-  BANK: { label: 'Banco', icon: LucideLandmark },
-  WALLET: { label: 'Billetera virtual', icon: LucideSmartphone },
-  CHECKS: { label: 'Cartera de cheques', icon: LucideFileCheck },
-  TO_SETTLE: { label: 'A liquidar', icon: LucideHandCoins },
+  CASH: { label: 'Caja', icon: LucideVault, color: 'bg-account-cash-bg text-account-cash' },
+  BANK: { label: 'Banco', icon: LucideLandmark, color: 'bg-account-bank-bg text-account-bank' },
+  WALLET: {
+    label: 'Billetera virtual',
+    icon: LucideSmartphone,
+    color: 'bg-account-wallet-bg text-account-wallet',
+  },
+  CHECKS: {
+    label: 'Cartera de cheques',
+    icon: LucideFileCheck,
+    color: 'bg-account-checks-bg text-account-checks',
+  },
+  TO_SETTLE: {
+    label: 'A liquidar',
+    icon: LucideHandCoins,
+    color: 'bg-account-settlement-bg text-account-settlement',
+  },
 };
 
 /** Cuenta financiera, tal como la devuelve `/api/financial-accounts`. */

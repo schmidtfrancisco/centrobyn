@@ -99,13 +99,13 @@
           </div>
           <div role="cell" class="flex min-w-0 items-center gap-2">
             <span
-              class="flex size-7 flex-none items-center justify-center rounded-full bg-neutral-100"
+              class="flex size-7 flex-none items-center justify-center rounded-full"
+              [class]="types[account.accountType].color"
             >
               <svg
                 [lucideIcon]="types[account.accountType].icon"
                 [size]="16"
                 aria-hidden="true"
-                class="text-neutral-600"
               ></svg>
             </span>
             <span class="truncate">{{ types[account.accountType].label }}</span>
@@ -141,11 +141,15 @@
                 aria-haspopup="menu"
                 [attr.aria-expanded]="openMenuId() === account.id"
                 [attr.aria-label]="'Acciones de ' + account.name"
-                class="flex size-8 cursor-pointer items-center justify-center rounded-md border hover:bg-neutral-100"
-                [class]="openMenuId() === account.id ? 'bg-neutral-100' : 'bg-white'"
+                class="flex size-7 cursor-pointer items-center justify-center rounded-md border text-sm font-semibold hover:border-neutral-200 hover:bg-neutral-100 hover:text-neutral-900"
+                [class]="
+                  openMenuId() === account.id
+                    ? 'border-neutral-200 bg-neutral-100 text-neutral-900'
+                    : 'border-transparent text-neutral-500'
+                "
                 (click)="toggleMenu(account.id)"
               >
-                <svg lucideEllipsis [size]="16" aria-hidden="true"></svg>
+                ···
               </button>
 
               @if (openMenuId() === account.id) {

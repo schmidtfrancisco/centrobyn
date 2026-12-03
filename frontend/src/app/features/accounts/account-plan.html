@@ -157,14 +157,18 @@
           <div role="gridcell">
             @if (account.isActive) {
               <span
-                class="inline-flex rounded-md border border-success-border bg-success-bg px-2 py-0.5 text-xs font-semibold text-success"
-                >Activa</span
+                class="inline-flex items-center gap-1 rounded-md border border-success-border bg-success-bg px-2 py-0.5 text-xs font-semibold text-success"
               >
+                <svg lucideCircleCheck [size]="14" aria-hidden="true"></svg>
+                Activa
+              </span>
             } @else {
               <span
-                class="inline-flex rounded-md border bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-500"
-                >Inactiva</span
+                class="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-600"
               >
+                <svg lucidePower [size]="14" aria-hidden="true"></svg>
+                Inactiva
+              </span>
             }
           </div>
           <div role="gridcell" class="relative flex justify-end" data-account-menu>
@@ -188,49 +192,34 @@
               <div
                 role="menu"
                 [attr.aria-label]="'Acciones de ' + account.name"
-                class="absolute top-[calc(100%+4px)] right-0 z-10 flex w-[220px] flex-col rounded-lg border bg-white p-1 text-left"
+                class="absolute top-[calc(100%+4px)] right-0 z-50 flex w-[220px] flex-col rounded-lg border bg-white p-1 text-left"
               >
                 <button
                   type="button"
                   role="menuitem"
-                  class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold hover:bg-neutral-100"
+                  class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-neutral-100"
                   (click)="openEdit(account)"
                 >
-                  <svg
-                    lucidePencil
-                    [size]="16"
-                    aria-hidden="true"
-                    class="flex-none text-neutral-600"
-                  ></svg>
+                  <svg lucidePencil [size]="16" aria-hidden="true" class="flex-none"></svg>
                   Editar cuenta
                 </button>
                 <button
                   type="button"
                   role="menuitem"
-                  class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold hover:bg-neutral-100"
+                  class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-neutral-100"
                   (click)="openCreate(account.id)"
                 >
-                  <svg
-                    lucideListPlus
-                    [size]="16"
-                    aria-hidden="true"
-                    class="flex-none text-neutral-600"
-                  ></svg>
+                  <svg lucideListPlus [size]="16" aria-hidden="true" class="flex-none"></svg>
                   Agregar subcuenta
                 </button>
                 @if (!account.isActive) {
                   <button
                     type="button"
                     role="menuitem"
-                    class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold hover:bg-neutral-100"
+                    class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-neutral-100"
                     (click)="reactivate(account)"
                   >
-                    <svg
-                      lucideRotateCcw
-                      [size]="16"
-                      aria-hidden="true"
-                      class="flex-none text-neutral-600"
-                    ></svg>
+                    <svg lucideRotateCcw [size]="16" aria-hidden="true" class="flex-none"></svg>
                     Reactivar cuenta
                   </button>
                 }
@@ -239,7 +228,7 @@
                   <button
                     type="button"
                     role="menuitem"
-                    class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-danger hover:bg-danger-bg"
+                    class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm text-danger hover:bg-danger-bg"
                     (click)="openDeactivate(account)"
                   >
                     <svg lucidePower [size]="16" aria-hidden="true" class="flex-none"></svg>
@@ -249,7 +238,7 @@
                 <button
                   type="button"
                   role="menuitem"
-                  class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-danger hover:bg-danger-bg"
+                  class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm text-danger hover:bg-danger-bg"
                   (click)="openDelete(node)"
                 >
                   <svg lucideTrash2 [size]="16" aria-hidden="true" class="flex-none"></svg>

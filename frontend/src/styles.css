@@ -49,6 +49,18 @@
   --color-info-bg: #dbeafe;
   --color-info-border: #bfdbfe;
 
+  /* ── Tipos de cuenta financiera ────────────────────────────────────────────────────── */
+  --color-account-bank: #1d4ed8;
+  --color-account-bank-bg: #dbeafe;
+  --color-account-cash: #0f766e;
+  --color-account-cash-bg: #ccfbf1;
+  --color-account-checks: #4338ca;
+  --color-account-checks-bg: #e0e7ff;
+  --color-account-wallet: #6d28d9;
+  --color-account-wallet-bg: #ede9fe;
+  --color-account-settlement: #be185d;
+  --color-account-settlement-bg: #fce7f3;
+
   /* ── Tipografía ───────────────────────────────────────────────────────── */
   --font-sans: "Inter", system-ui, sans-serif;
 
@@ -57,7 +69,7 @@
   --font-weight-normal: 400;
   --font-weight-semibold: 600;
 
-  /* Escala cerrada 12 · 14 · 16 · 20 · 24 · 30. Base de interfaz: text-sm. */
+  /* Escala cerrada 11 · 12 · 13 · 14 · 16 · 20 · 24 · 30. Base de interfaz: text-sm. */
   --text-xs: 0.75rem;     /* 12px */
   --text-xs--line-height: 1rem;
   --text-sm: 0.875rem;    /* 14px */
@@ -70,9 +82,14 @@
   --text-2xl--line-height: 2rem;
   --text-3xl: 1.875rem;   /* 30px */
   --text-3xl--line-height: 2.25rem;
+  --text-11: 0.6875rem;
+  --text-11--line-height: 1rem;
+  --text-13: 0.8125rem;
+  --text-13--line-height: 1.125rem;
 
-  /* Único letter-spacing: el de las MAYÚSCULAS. */
+  /* letter-spacing */
   --tracking-caps: 0.08em;
+  --tracking-title: -0.01em;
 
   /* ── Radios ───────────────────────────────────────────────────────────── */
   --radius-xs: 0.125rem;  /* 2px */
@@ -125,7 +142,7 @@
 
 /* Etiqueta de dato en modales de visualización y tarjetas */
 @utility data-label {
-  @apply text-xs font-semibold text-neutral-500;
+  @apply text-13 font-semibold text-neutral-500;
 }
 
 /* Título de subsección */

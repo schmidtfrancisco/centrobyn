@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import {
   LucideChevronDown,
   LucideChevronRight,
+  LucideCircleCheck,
   LucideCircleX,
   LucideFileText,
   LucideFolder,
@@ -39,6 +40,7 @@ type Dialog =
     AccountFormDialog,
     LucideChevronDown,
     LucideChevronRight,
+    LucideCircleCheck,
     LucideCircleX,
     LucideFileText,
     LucideFolder,

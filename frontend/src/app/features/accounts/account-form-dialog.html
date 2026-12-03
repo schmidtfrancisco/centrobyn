@@ -38,7 +38,7 @@
     } @else {
       <!-- Cuenta madre -->
       <div class="relative flex flex-col gap-1.5" #picker>
-        <span id="account-parent-label" class="text-sm font-semibold">Cuenta madre</span>
+        <span id="account-parent-label" class="field-label">Cuenta madre</span>
         <button
           type="button"
           aria-haspopup="listbox"
@@ -138,7 +138,7 @@
 
       <!-- Número -->
       <div class="flex flex-col gap-1.5">
-        <label for="account-number" class="text-sm font-semibold">Número</label>
+        <label for="account-number" class="field-label">Número</label>
         <input
           #numberInput
           id="account-number"
@@ -180,7 +180,7 @@
 
       <!-- Código -->
       <div class="flex flex-col gap-1.5">
-        <label for="account-code" class="text-sm font-semibold">
+        <label for="account-code" class="field-label">
           Código<span class="font-normal text-neutral-500"> · opcional</span>
         </label>
         <input
@@ -217,7 +217,7 @@
 
     <!-- Nombre -->
     <div class="flex flex-col gap-1.5">
-      <label for="account-name" class="text-sm font-semibold">Nombre</label>
+      <label for="account-name" class="field-label">Nombre</label>
       <input
         #nameInput
         id="account-name"
@@ -245,7 +245,7 @@
 
     <!-- Tipo -->
     <div class="flex flex-col gap-1.5">
-      <label for="account-type" class="text-sm font-semibold">
+      <label for="account-type" class="field-label">
         Tipo<span class="font-normal text-neutral-500"> · opcional</span>
       </label>
       <div class="relative">
@@ -290,7 +290,7 @@
         ></span>
       </button>
       <div class="flex min-w-0 flex-col gap-1">
-        <span id="account-postable-label" class="text-sm font-semibold">Es imputable</span>
+        <span id="account-postable-label" class="field-label">Es imputable</span>
         <span id="account-postable-help" class="help-text text-pretty">
           Se pueden registrar movimientos en esta cuenta. Las cuentas que agrupan a otras no lo son.
         </span>
