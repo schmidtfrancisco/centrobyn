@@ -10,6 +10,7 @@ import tools.jackson.core.JacksonException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /** Traduce las excepciones de los controladores a Problem Details. */
 @RestControllerAdvice
@@ -25,17 +26,18 @@ public class ApiExceptionHandler {
     /**
      * Cuerpo ilegible: JSON mal formado o un valor del tipo equivocado (por
      * ejemplo, un tipo de cuenta que no existe). Si se sabe qué campo falló,
-     * se informa en {@code details.fields}.
+     * se informa en {@code details.fields}; un campo anidado va con su ruta
+     * separada por puntos ({@code person.birthDate}).
      */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiProblem> handle(HttpMessageNotReadableException exception) {
-        List<String> fields = exception.getCause() instanceof JacksonException jackson
+        String path = exception.getCause() instanceof JacksonException jackson
                 ? jackson.getPath().stream()
                         .map(JacksonException.Reference::getPropertyName)
                         .filter(Objects::nonNull)
-                        .limit(1)
-                        .toList()
-                : List.of();
+                        .collect(Collectors.joining("."))
+                : "";
+        List<String> fields = path.isEmpty() ? List.of() : List.of(path);
         return toResponse(validationError(fields));
     }
 

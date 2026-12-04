@@ -553,7 +553,7 @@ class MemberCategoryIntegrationTests {
         return jdbc.queryForObject("""
                 INSERT INTO members (person_id, member_number, member_category_id, status, joined_on, left_on)
                 VALUES (?, ?, ?, ?::member_status, DATE '2024-01-10', ?) RETURNING id
-                """, Integer.class, insertPerson(), "T-" + people, categoryId,
+                """, Integer.class, insertPerson(), 1000 + people, categoryId,
                 active ? "ACTIVE" : "INACTIVE", active ? null : Date.valueOf("2025-06-30"));
     }
 

@@ -109,3 +109,12 @@ export const MENU: MenuSection[] = [
     ],
   },
 ];
+
+/**
+ * Pantallas que no son una opción del menú, con su miga de pan. Mientras se
+ * está en una, queda marcada la opción del menú de la que cuelga su ruta.
+ */
+export const SUBPAGES: { pattern: RegExp; breadcrumb: string }[] = [
+  { pattern: /^socios\/nuevo$/, breadcrumb: 'Socios / Nuevo socio' },
+  { pattern: /^socios\/\d+$/, breadcrumb: 'Socios / Ficha del socio' },
+];

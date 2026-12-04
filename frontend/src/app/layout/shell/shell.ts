@@ -4,7 +4,7 @@ import { LucideDynamicIcon } from '@lucide/angular';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AuthService, UserRole } from '../../core/auth/auth.service';
-import { MENU } from './menu';
+import { MENU, SUBPAGES } from './menu';
 
 /** Nombre de cada rol tal como se muestra debajo del usuario. */
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -54,6 +54,10 @@ export class Shell {
   /** Miga de pan: la sección del menú y la opción activa. */
   protected readonly breadcrumb = computed(() => {
     const path = this.path();
+    const subpage = SUBPAGES.find((page) => page.pattern.test(path));
+    if (subpage) {
+      return subpage.breadcrumb;
+    }
     for (const section of this.menu) {
       const item = section.items.find((i) => i.path === path);
       if (item) {

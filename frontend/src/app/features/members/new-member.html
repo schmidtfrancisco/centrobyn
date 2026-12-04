@@ -1,0 +1,964 @@
+<!-- Encabezado -->
+<div class="flex flex-col gap-4 border-b pb-6">
+  <a routerLink="/socios" [class]="linkButton + ' self-start'">
+    <svg lucideArrowLeft [size]="16" aria-hidden="true"></svg>
+    Volver al padrón
+  </a>
+  <div class="flex items-center gap-3">
+    <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
+      <svg lucideUserPlus [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
+    </span>
+    <h1 class="text-3xl font-semibold tracking-title">Nuevo socio</h1>
+  </div>
+</div>
+
+@if (created(); as member) {
+  <!-- Alta registrada -->
+  <section
+    role="status"
+    class="flex w-full max-w-[860px] flex-col items-center gap-4 rounded-lg border bg-white p-8 text-center"
+  >
+    <span class="flex size-11 items-center justify-center rounded-full bg-success-bg text-success">
+      <svg lucideCircleCheck [size]="24" aria-hidden="true"></svg>
+    </span>
+    <div class="flex flex-col gap-1">
+      <h2 class="text-xl font-semibold">Socio dado de alta</h2>
+      <p class="text-sm text-neutral-500">
+        {{ member.person.lastName }}, {{ member.person.firstName }} ·
+        {{ memberLabel(member.memberNumber) }} · {{ member.category.name }}
+        @if (member.familyGroup; as group) {
+          · Grupo {{ group.name }}
+        }
+      </p>
+    </div>
+    <div class="flex gap-3">
+      <a routerLink="/socios" [class]="secondaryButton">
+        <svg lucideArrowLeft [size]="16" aria-hidden="true"></svg>
+        Volver al padrón
+      </a>
+      <button
+        type="button"
+        class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold text-white hover:bg-neutral-700"
+        (click)="startOver()"
+      >
+        <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+        Registrar otro socio
+      </button>
+    </div>
+  </section>
+} @else {
+  <form novalidate class="flex flex-1 flex-col gap-6" (submit)="$event.preventDefault(); submit()">
+    <div class="flex w-full max-w-[860px] flex-col gap-6">
+      @if (failure(); as failure) {
+        <div
+          role="alert"
+          class="flex gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+        >
+          <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+          <span>
+            {{
+              failure === 'forbidden'
+                ? 'Solo secretaría y administración pueden dar de alta socios.'
+                : 'No pudimos registrar el alta. Probá de nuevo en unos minutos.'
+            }}
+          </span>
+        </div>
+      }
+
+      <!-- 1 · Persona -->
+      <section
+        aria-labelledby="ns-step-person"
+        class="flex flex-col gap-4 rounded-lg border bg-white p-6"
+      >
+        @if (personMode() === 'create') {
+          <div class="flex items-start justify-between gap-4">
+            <ng-container
+              *ngTemplateOutlet="
+                stepHeader;
+                context: {
+                  number: 1,
+                  done: false,
+                  id: 'ns-step-person',
+                  title: 'Datos de la persona',
+                  subtitle: 'Persona nueva — completá los datos para crearla.',
+                }
+              "
+            />
+            <button type="button" [class]="linkButton" (click)="backToPersonSearch()">
+              <svg lucideSearch [size]="16" aria-hidden="true"></svg>
+              Volver a buscar
+            </button>
+          </div>
+          <ng-container
+            *ngTemplateOutlet="
+              personFields;
+              context: { form: person, prefix: 'person', idPrefix: 'ns' }
+            "
+          />
+        } @else {
+          <ng-container
+            *ngTemplateOutlet="
+              stepHeader;
+              context: {
+                number: 1,
+                done: personMode() === 'selected' && !selectedIncomplete() && !alreadyMember(),
+                id: 'ns-step-person',
+                title: 'Buscar o crear persona',
+              }
+            "
+          />
+          @if (personMode() === 'search') {
+            <app-person-search
+              inputId="ns-buscar"
+              label="Persona"
+              mode="member"
+              [invalid]="!!error('person')"
+              (selected)="selectPerson($event)"
+              (create)="createPerson()"
+            >
+              <app-field-error [message]="error('person')" />
+            </app-person-search>
+          } @else if (selectedPerson(); as selected) {
+            <ng-container
+              *ngTemplateOutlet="selectedCard; context: { person: selected, clear: 'person' }"
+            />
+            @if (alreadyMember(); as member) {
+              <div
+                role="alert"
+                data-error
+                tabindex="-1"
+                class="flex items-center justify-between gap-4 rounded-lg border border-danger-border bg-danger-bg px-4 py-3 text-sm text-danger"
+              >
+                <div class="flex items-center gap-2">
+                  <svg lucideCircleX [size]="16" aria-hidden="true" class="flex-none"></svg>
+                  <span>
+                    @if (member.status === 'ACTIVE') {
+                      Esta persona ya es socia ({{ memberLabel(member.memberNumber) }}).
+                    } @else {
+                      Esta persona es un socio dado de baja ({{
+                        memberLabel(member.memberNumber)
+                      }}). Para volver a darlo de alta, reactivalo desde su ficha.
+                    }
+                  </span>
+                </div>
+                <a
+                  [routerLink]="['/socios', member.id]"
+                  class="inline-flex flex-none items-center gap-1.5 font-semibold whitespace-nowrap hover:underline"
+                >
+                  Ver ficha
+                </a>
+              </div>
+            } @else if (selectedIncomplete()) {
+              <div
+                class="flex items-center gap-2 rounded-lg border border-warning-border bg-warning-bg px-4 py-3 text-sm text-warning"
+              >
+                <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="flex-none"></svg>
+                <span
+                  >A esta persona le faltan datos para ser socio. Completalos para continuar.</span
+                >
+              </div>
+              <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+                @if (needsDocument()) {
+                  <ng-container
+                    *ngTemplateOutlet="
+                      documentFields;
+                      context: { form: person, prefix: 'person', idPrefix: 'ns' }
+                    "
+                  />
+                }
+                @if (needsBirthDate()) {
+                  <div class="flex min-w-0 flex-col gap-1.5">
+                    <label for="ns-nac" class="field-label">Fecha de nacimiento</label>
+                    <app-date-field
+                      inputId="ns-nac"
+                      label="la fecha de nacimiento"
+                      [max]="today"
+                      [invalid]="!!error('person.birthDate')"
+                      describedBy="ns-nac-error"
+                      [value]="person.birthDate()"
+                      (valueChange)="onDate('person.birthDate', person.birthDate, $event)"
+                      (focusout)="touch('person.birthDate')"
+                    />
+                    <app-field-error errorId="ns-nac-error" [message]="error('person.birthDate')" />
+                  </div>
+                }
+              </div>
+            }
+          }
+        }
+      </section>
+
+      <!-- 2 · Categoría y alta -->
+      <section
+        aria-labelledby="ns-step-category"
+        class="flex flex-col gap-4 rounded-lg border bg-white p-6"
+      >
+        <ng-container
+          *ngTemplateOutlet="
+            stepHeader;
+            context: { number: 2, done: false, id: 'ns-step-category', title: 'Categoría y alta' }
+          "
+        />
+        <div class="grid grid-cols-3 gap-x-6 gap-y-4">
+          <div class="flex min-w-0 flex-col gap-1.5">
+            <label for="ns-cat" class="field-label">Categoría</label>
+            <div class="relative">
+              <select
+                #categorySelect
+                id="ns-cat"
+                [class]="selectClass + ' ' + border('categoryId')"
+                [class.text-neutral-500]="categoryId() === null"
+                [attr.aria-invalid]="error('categoryId') ? true : null"
+                [attr.aria-describedby]="error('categoryId') ? 'ns-cat-error' : null"
+                (change)="onCategory(categorySelect.value)"
+                (blur)="touch('categoryId')"
+              >
+                <option value="" [selected]="categoryId() === null">
+                  {{ categoriesStatus() === 'loading' ? 'Cargando…' : 'Elegí una categoría' }}
+                </option>
+                @for (c of activeCategories(); track c.id) {
+                  <option [value]="c.id" [selected]="c.id === categoryId()">{{ c.name }}</option>
+                }
+              </select>
+              <svg
+                lucideChevronDown
+                [size]="16"
+                aria-hidden="true"
+                class="pointer-events-none absolute top-3 right-3 text-neutral-600"
+              ></svg>
+            </div>
+            <app-field-error errorId="ns-cat-error" [message]="error('categoryId')" />
+            @if (categoriesStatus() === 'error') {
+              <div class="text-xs text-danger">No pudimos cargar las categorías.</div>
+            }
+          </div>
+
+          <div class="flex min-w-0 flex-col gap-1.5">
+            <label for="ns-alta" class="field-label">Fecha de alta</label>
+            <app-date-field
+              inputId="ns-alta"
+              label="la fecha de alta"
+              [max]="today"
+              [invalid]="!!error('joinedOn')"
+              describedBy="ns-alta-error"
+              [value]="joinedOn()"
+              (valueChange)="onDate('joinedOn', joinedOn, $event)"
+              (focusout)="touch('joinedOn')"
+            />
+            <app-field-error errorId="ns-alta-error" [message]="error('joinedOn')" />
+          </div>
+
+          <div class="flex min-w-0 flex-col gap-1.5">
+            <label for="ns-nsocio" class="field-label">N° de socio</label>
+            <input
+              #numberInput
+              id="ns-nsocio"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              [class]="inputClass + ' tabular-nums ' + border('memberNumber')"
+              [value]="memberNumber()"
+              [attr.aria-invalid]="error('memberNumber') ? true : null"
+              [attr.aria-describedby]="error('memberNumber') ? 'ns-nsocio-error' : null"
+              (input)="onMemberNumber(numberInput)"
+              (blur)="touch('memberNumber')"
+            />
+            <app-field-error errorId="ns-nsocio-error" [message]="error('memberNumber')" />
+          </div>
+        </div>
+
+        @if (enrollmentBlocked()) {
+          <div
+            role="alert"
+            class="flex items-center justify-between gap-4 rounded-lg border border-danger-border bg-danger-bg px-4 py-3"
+          >
+            <div class="flex items-center gap-2 text-sm font-semibold text-danger">
+              <svg lucideCircleX [size]="16" aria-hidden="true" class="flex-none"></svg>
+              <span>{{ enrollmentMessages[enrollmentProblem()!] }}</span>
+            </div>
+            @if (enrollmentProblem() === 'NOT_SET') {
+              <a
+                routerLink="/configuracion"
+                class="inline-flex flex-none items-center gap-1.5 text-sm font-semibold whitespace-nowrap text-danger hover:underline"
+              >
+                Ir a Configuración del club
+              </a>
+            } @else {
+              <a
+                routerLink="/conceptos"
+                class="inline-flex flex-none items-center gap-1.5 text-sm font-semibold whitespace-nowrap text-danger hover:underline"
+              >
+                Ir a Conceptos y precios
+              </a>
+            }
+          </div>
+        } @else if (periodProblem(); as period) {
+          <div
+            role="alert"
+            data-error
+            tabindex="-1"
+            class="flex items-center justify-between gap-4 rounded-lg border border-danger-border bg-danger-bg px-4 py-3"
+          >
+            <div class="flex items-center gap-2 text-sm font-semibold text-danger">
+              <svg lucideCircleX [size]="16" aria-hidden="true" class="flex-none"></svg>
+              <span>
+                No se puede dar de alta en una categoría que cobra inscripción: el período de
+                {{ periodLabel(period) }} no existe o ya se generó.
+              </span>
+            </div>
+            <a
+              routerLink="/periodos"
+              class="inline-flex flex-none items-center gap-1.5 text-sm font-semibold whitespace-nowrap text-danger hover:underline"
+            >
+              Ir a Períodos
+            </a>
+          </div>
+        } @else if (enrollmentNotice(); as amount) {
+          <div
+            class="flex items-center gap-2 rounded-lg border border-info-border bg-info-bg px-4 py-3 text-sm text-pretty text-info"
+          >
+            <svg lucideInfo [size]="16" aria-hidden="true" class="flex-none"></svg>
+            <span>
+              Se va a generar un cargo de inscripción de
+              <strong class="font-semibold tabular-nums">{{ amount }}</strong>
+              @if (billedToName(); as name) {
+                a nombre de <strong class="font-semibold">{{ name }}</strong
+                >.
+              } @else if (isMinor()) {
+                a nombre de su responsable.
+              } @else {
+                a nombre del socio.
+              }
+            </span>
+          </div>
+        }
+      </section>
+
+      <!-- 3 · Responsable (solo menores) -->
+      @if (isMinor()) {
+        <section
+          aria-labelledby="ns-step-guardian"
+          class="flex flex-col gap-4 rounded-lg border bg-white p-6"
+          [class.opacity-50]="enrollmentBlocked()"
+          [attr.inert]="enrollmentBlocked() ? true : null"
+        >
+          @if (guardianMode() === 'create') {
+            <div class="flex items-start justify-between gap-4">
+              <ng-container
+                *ngTemplateOutlet="
+                  stepHeader;
+                  context: {
+                    number: 3,
+                    done: false,
+                    id: 'ns-step-guardian',
+                    title: 'Responsable',
+                    subtitle:
+                      'Persona nueva — para un responsable, teléfono y email son obligatorios.',
+                  }
+                "
+              />
+              <button type="button" [class]="linkButton" (click)="backToGuardianSearch()">
+                <svg lucideSearch [size]="16" aria-hidden="true"></svg>
+                Volver a buscar
+              </button>
+            </div>
+            <ng-container
+              *ngTemplateOutlet="
+                personFields;
+                context: { form: guardian, prefix: 'guardian.person', idPrefix: 'r' }
+              "
+            />
+          } @else {
+            <ng-container
+              *ngTemplateOutlet="
+                stepHeader;
+                context: {
+                  number: 3,
+                  done: guardianMode() === 'selected',
+                  id: 'ns-step-guardian',
+                  title: 'Responsable',
+                  subtitle: 'El socio es menor de edad: indicá quién es su responsable principal.',
+                }
+              "
+            />
+            @if (guardianMode() === 'search') {
+              @let guardianError =
+                guardianRequired()
+                  ? 'Un socio menor de edad necesita un responsable.'
+                  : error('guardian');
+              <app-person-search
+                inputId="ns-resp"
+                label="Persona responsable"
+                mode="guardian"
+                [invalid]="!!guardianError"
+                (selected)="selectGuardian($event)"
+                (create)="createGuardian()"
+              >
+                <app-field-error [message]="guardianError" />
+              </app-person-search>
+            } @else if (selectedGuardian(); as selected) {
+              <ng-container
+                *ngTemplateOutlet="selectedCard; context: { person: selected, clear: 'guardian' }"
+              />
+              <app-field-error [message]="error('guardian')" />
+            }
+          }
+
+          <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <label for="ns-vinculo" class="field-label">Vínculo</label>
+              <div class="relative">
+                <select
+                  #relationshipSelect
+                  id="ns-vinculo"
+                  [class]="selectClass + ' ' + border('guardian.relationship')"
+                  (change)="relationship.set(relationshipSelect.value)"
+                >
+                  @for (r of relationships; track r) {
+                    <option [value]="r" [selected]="r === relationship()">{{ r }}</option>
+                  }
+                </select>
+                <svg
+                  lucideChevronDown
+                  [size]="16"
+                  aria-hidden="true"
+                  class="pointer-events-none absolute top-3 right-3 text-neutral-600"
+                ></svg>
+              </div>
+            </div>
+          </div>
+        </section>
+      }
+
+      <!-- 4 · Grupo familiar -->
+      <section
+        aria-labelledby="ns-step-group"
+        class="flex flex-col gap-4 rounded-lg border bg-white p-6"
+        [class.opacity-50]="enrollmentBlocked()"
+        [attr.inert]="enrollmentBlocked() ? true : null"
+      >
+        <div class="flex items-start justify-between gap-4">
+          <ng-container
+            *ngTemplateOutlet="
+              stepHeader;
+              context: {
+                number: groupStep(),
+                done: groupMode() === 'selected',
+                id: 'ns-step-group',
+                title: 'Grupo familiar',
+                subtitle: 'El alta se puede confirmar sin grupo.',
+                optional: true,
+              }
+            "
+          />
+          @if (groupMode() === 'create') {
+            <button type="button" [class]="linkButton" (click)="backToGroupSearch()">
+              <svg lucideSearch [size]="16" aria-hidden="true"></svg>
+              Volver a buscar
+            </button>
+          }
+        </div>
+
+        @switch (groupMode()) {
+          @case ('search') {
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <label for="ns-grupo" class="field-label">Grupo</label>
+              <div class="relative">
+                <svg
+                  lucideSearch
+                  [size]="16"
+                  aria-hidden="true"
+                  class="pointer-events-none absolute top-3 left-3 text-neutral-500"
+                ></svg>
+                <input
+                  #groupInput
+                  id="ns-grupo"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Buscar grupo por nombre o integrante…"
+                  class="h-10 w-full rounded-md border bg-white pr-3 pl-9 text-sm outline-none"
+                  [class]="border('familyGroup.id')"
+                  [value]="groupQuery()"
+                  (input)="onGroupQuery(groupInput.value)"
+                />
+              </div>
+              <app-field-error [message]="error('familyGroup.id')" />
+            </div>
+
+            @if (groupStatus() === 'loading') {
+              <div role="status" class="flex items-center gap-2 text-sm text-neutral-500">
+                <span
+                  class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+                  aria-hidden="true"
+                ></span>
+                Buscando…
+              </div>
+            } @else if (groupStatus() === 'error') {
+              <p role="alert" class="text-sm text-danger">
+                No pudimos buscar grupos familiares. Probá de nuevo en unos minutos.
+              </p>
+            } @else if (groupStatus() === 'ready' && groupOptions().length === 0) {
+              <div
+                class="flex flex-col items-center gap-2 rounded-lg border bg-white px-4 py-6 text-center"
+              >
+                <div class="flex items-center gap-2 text-sm text-neutral-500">
+                  <svg lucideSearchX [size]="16" aria-hidden="true"></svg>
+                  <span>No se encontraron grupos familiares</span>
+                </div>
+                <button type="button" [class]="linkButton" (click)="createGroup()">
+                  <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+                  Crear grupo familiar nuevo
+                </button>
+              </div>
+            }
+
+            @if (groupStatus() !== 'loading' && groupOptions().length > 0) {
+              <ul
+                aria-label="Grupos familiares"
+                class="flex flex-col overflow-hidden rounded-lg border bg-white"
+              >
+                @for (group of groupOptions(); track group.id) {
+                  <li class="border-b last:border-b-0">
+                    <button
+                      type="button"
+                      class="flex w-full cursor-pointer items-center justify-between gap-4 bg-white px-4 py-3 text-left hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900"
+                      (click)="selectGroup(group)"
+                    >
+                      <div class="flex min-w-0 items-center gap-3">
+                        <span
+                          class="flex size-7 flex-none items-center justify-center rounded-full bg-neutral-100 text-neutral-600"
+                        >
+                          <svg lucideUsersRound [size]="16" aria-hidden="true"></svg>
+                        </span>
+                        <div class="flex min-w-0 flex-col gap-0.5">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-sm font-semibold">{{ group.name }}</span>
+                            @if (isSuggested(group)) {
+                              <ng-container *ngTemplateOutlet="suggestedBadge" />
+                            }
+                          </div>
+                          <div class="text-xs text-neutral-500">{{ groupMembers(group) }}</div>
+                        </div>
+                      </div>
+                      <span
+                        class="inline-flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap"
+                      >
+                        <svg lucideCheck [size]="16" aria-hidden="true"></svg>
+                        Seleccionar
+                      </span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+
+            @if (groupStatus() !== 'ready' || groupOptions().length > 0) {
+              <div class="flex">
+                <button type="button" [class]="linkButton" (click)="createGroup()">
+                  <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+                  Crear grupo familiar nuevo
+                </button>
+              </div>
+            }
+          }
+          @case ('selected') {
+            @if (selectedGroup(); as group) {
+              <div
+                class="flex items-center justify-between gap-4 rounded-lg border border-neutral-900 bg-white px-4 py-3"
+              >
+                <div class="flex min-w-0 items-center gap-3">
+                  <span
+                    class="flex size-9 flex-none items-center justify-center rounded-full bg-neutral-100 text-neutral-600"
+                  >
+                    <svg lucideUsersRound [size]="20" aria-hidden="true"></svg>
+                  </span>
+                  <div class="flex min-w-0 flex-col gap-0.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-sm font-semibold">{{ group.name }}</span>
+                      @if (isSuggested(group)) {
+                        <ng-container *ngTemplateOutlet="suggestedBadge" />
+                      }
+                    </div>
+                    <div class="text-xs text-neutral-500">{{ groupMembers(group) }}</div>
+                  </div>
+                </div>
+                <button type="button" [class]="linkButton" (click)="clearGroup()">
+                  <svg lucideX [size]="16" aria-hidden="true"></svg>
+                  Quitar
+                </button>
+              </div>
+              <app-field-error [message]="error('familyGroup.id')" />
+            }
+          }
+          @case ('create') {
+            <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+              <div class="flex min-w-0 flex-col gap-1.5">
+                <label for="ns-grupo-nombre" class="field-label">Nombre del grupo</label>
+                <input
+                  #groupNameInput
+                  id="ns-grupo-nombre"
+                  type="text"
+                  autocomplete="off"
+                  maxlength="80"
+                  [class]="inputClass + ' ' + border('familyGroup.name')"
+                  [value]="groupName()"
+                  [attr.aria-invalid]="error('familyGroup.name') ? true : null"
+                  [attr.aria-describedby]="
+                    error('familyGroup.name') ? 'ns-grupo-nombre-error' : null
+                  "
+                  (input)="groupName.set(groupNameInput.value); edited('familyGroup.name')"
+                  (blur)="touch('familyGroup.name')"
+                />
+                <app-field-error
+                  errorId="ns-grupo-nombre-error"
+                  [message]="error('familyGroup.name')"
+                />
+                <div class="help-text">Armado con el apellido del socio. Editable.</div>
+              </div>
+            </div>
+          }
+        }
+      </section>
+    </div>
+
+    <!-- Acciones -->
+    <div
+      class="sticky bottom-0 -mx-8 -mb-8 mt-auto flex items-center justify-end gap-3 border-t bg-white px-8 py-4"
+    >
+      <a
+        routerLink="/socios"
+        class="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold text-neutral-900 hover:border-neutral-900 hover:bg-neutral-100"
+      >
+        <svg lucideX [size]="16" aria-hidden="true"></svg>
+        Cancelar
+      </a>
+      <button
+        type="submit"
+        class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold text-white enabled:hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+        [disabled]="!canSubmit()"
+      >
+        @if (saving()) {
+          <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+          Registrando alta…
+        } @else {
+          <svg lucideCheck [size]="16" aria-hidden="true"></svg>
+          Confirmar alta
+        }
+      </button>
+    </div>
+  </form>
+}
+
+<!-- ---- Plantillas ---------------------------------------------------------------- -->
+
+<!-- Encabezado de un paso: número (o check si está listo), título y bajada. -->
+<ng-template
+  #stepHeader
+  let-number="number"
+  let-done="done"
+  let-id="id"
+  let-title="title"
+  let-subtitle="subtitle"
+  let-optional="optional"
+>
+  <div class="flex items-start gap-3">
+    @if (done) {
+      <span
+        class="flex size-7 flex-none items-center justify-center rounded-full bg-success-bg text-success"
+        aria-hidden="true"
+      >
+        <svg lucideCheck [size]="16"></svg>
+      </span>
+    } @else {
+      <span
+        class="flex size-7 flex-none items-center justify-center rounded-full bg-neutral-100 text-sm font-semibold text-neutral-600"
+        aria-hidden="true"
+      >
+        {{ number }}
+      </span>
+    }
+    <div class="flex flex-col gap-1 pt-0.5">
+      <div class="flex items-center gap-2">
+        <h2 [id]="id" class="text-xl leading-6 font-semibold">{{ title }}</h2>
+        @if (optional) {
+          <span [class]="neutralBadge">
+            <svg lucideTag [size]="14" aria-hidden="true"></svg>
+            Opcional
+          </span>
+        }
+      </div>
+      @if (subtitle) {
+        <div class="help-text">{{ subtitle }}</div>
+      }
+    </div>
+  </div>
+</ng-template>
+
+<!-- Persona elegida en un buscador. -->
+<ng-template #selectedCard let-person="person" let-clear="clear">
+  <div
+    class="flex items-center justify-between gap-4 rounded-lg border border-neutral-900 bg-white px-4 py-3"
+  >
+    <div class="flex min-w-0 items-center gap-3">
+      <span
+        class="flex size-9 flex-none items-center justify-center rounded-full bg-neutral-100 text-neutral-600"
+      >
+        <svg lucideUserRound [size]="20" aria-hidden="true"></svg>
+      </span>
+      <div class="flex min-w-0 flex-col gap-0.5">
+        <div class="text-sm font-semibold">{{ person.lastName }}, {{ person.firstName }}</div>
+        <div class="text-xs text-neutral-500">{{ meta(person) }}</div>
+      </div>
+    </div>
+    <button
+      type="button"
+      [class]="linkButton"
+      (click)="clear === 'person' ? clearPerson() : clearGuardian()"
+    >
+      <svg lucideX [size]="16" aria-hidden="true"></svg>
+      Quitar
+    </button>
+  </div>
+</ng-template>
+
+<ng-template #suggestedBadge>
+  <span
+    class="inline-flex items-center gap-1 rounded-md border border-info-border bg-info-bg px-2 py-0.5 text-xs font-semibold text-info"
+  >
+    <svg lucideSparkles [size]="14" aria-hidden="true"></svg>
+    Sugerido
+  </span>
+</ng-template>
+
+<!-- Tipo y número de documento, con el aviso de documento repetido. -->
+<ng-template #documentFields let-form="form" let-prefix="prefix" let-idPrefix="idPrefix">
+  <div class="flex min-w-0 flex-col gap-1.5">
+    <label [for]="idPrefix + '-tipodoc'" class="field-label">Tipo de documento</label>
+    <div class="relative">
+      <select
+        #typeSelect
+        [id]="idPrefix + '-tipodoc'"
+        [class]="selectClass + ' ' + border(prefix + '.documentType')"
+        (change)="setDocumentType(form, typeSelect.value); edited(prefix + '.documentNumber')"
+      >
+        @for (type of documentTypes; track type[0]) {
+          <option [value]="type[0]" [selected]="type[0] === form.documentType()">
+            {{ type[1] }}
+          </option>
+        }
+      </select>
+      <svg
+        lucideChevronDown
+        [size]="16"
+        aria-hidden="true"
+        class="pointer-events-none absolute top-3 right-3 text-neutral-600"
+      ></svg>
+    </div>
+  </div>
+  <div class="flex min-w-0 flex-col gap-1.5">
+    @let documentField = prefix + '.documentNumber';
+    @let duplicate = duplicateDocument()?.field === documentField ? duplicateDocument() : null;
+    <label [for]="idPrefix + '-numdoc'" class="field-label">Número de documento</label>
+    <input
+      #documentInput
+      type="text"
+      autocomplete="off"
+      maxlength="20"
+      [id]="idPrefix + '-numdoc'"
+      [class]="
+        inputClass + ' tabular-nums ' + (duplicate ? 'border-danger' : border(documentField))
+      "
+      [value]="form.documentNumber()"
+      [attr.aria-invalid]="duplicate || error(documentField) ? true : null"
+      [attr.aria-describedby]="idPrefix + '-numdoc-error'"
+      (input)="form.documentNumber.set(documentInput.value); edited(documentField)"
+      (blur)="touch(documentField)"
+    />
+    @if (duplicate) {
+      <div [id]="idPrefix + '-numdoc-error'" class="flex items-center gap-1.5 text-xs text-danger">
+        <svg lucideCircleX [size]="14" aria-hidden="true" class="flex-none"></svg>
+        <span>
+          Este documento ya pertenece a
+          <strong class="font-semibold">{{ holderLabel(duplicate.holder) }}</strong>
+          @if (duplicate.holder.member; as member) {
+            ({{ memberLabel(member.memberNumber) }})
+          }
+        </span>
+      </div>
+      <div class="flex">
+        <button type="button" [class]="secondaryButton" (click)="selectHolder()">
+          <svg lucideCheck [size]="16" aria-hidden="true"></svg>
+          Seleccionar esta persona
+        </button>
+      </div>
+    } @else {
+      <app-field-error [errorId]="idPrefix + '-numdoc-error'" [message]="error(documentField)" />
+    }
+  </div>
+</ng-template>
+
+<!-- Datos de una persona nueva (el socio o su responsable). -->
+<ng-template #personFields let-form="form" let-prefix="prefix" let-idPrefix="idPrefix">
+  @let contactRequired = prefix === 'guardian.person';
+  @let emailMatch = contactRequired ? guardianEmailMatch() : personEmailMatch();
+  <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label [for]="idPrefix + '-nombre'" class="field-label">Nombre</label>
+      <input
+        #firstNameInput
+        type="text"
+        autocomplete="off"
+        maxlength="60"
+        [id]="idPrefix + '-nombre'"
+        [class]="inputClass + ' ' + border(prefix + '.firstName')"
+        [value]="form.firstName()"
+        [attr.aria-invalid]="error(prefix + '.firstName') ? true : null"
+        [attr.aria-describedby]="idPrefix + '-nombre-error'"
+        (input)="form.firstName.set(firstNameInput.value); edited(prefix + '.firstName')"
+        (blur)="touch(prefix + '.firstName')"
+      />
+      <app-field-error
+        [errorId]="idPrefix + '-nombre-error'"
+        [message]="error(prefix + '.firstName')"
+      />
+    </div>
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label [for]="idPrefix + '-apellido'" class="field-label">Apellido</label>
+      <input
+        #lastNameInput
+        type="text"
+        autocomplete="off"
+        maxlength="60"
+        [id]="idPrefix + '-apellido'"
+        [class]="inputClass + ' ' + border(prefix + '.lastName')"
+        [value]="form.lastName()"
+        [attr.aria-invalid]="error(prefix + '.lastName') ? true : null"
+        [attr.aria-describedby]="idPrefix + '-apellido-error'"
+        (input)="form.lastName.set(lastNameInput.value); edited(prefix + '.lastName')"
+        (blur)="touch(prefix + '.lastName')"
+      />
+      <app-field-error
+        [errorId]="idPrefix + '-apellido-error'"
+        [message]="error(prefix + '.lastName')"
+      />
+    </div>
+
+    <ng-container
+      *ngTemplateOutlet="
+        documentFields;
+        context: { form: form, prefix: prefix, idPrefix: idPrefix }
+      "
+    />
+
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label [for]="idPrefix + '-nac'" class="field-label">Fecha de nacimiento</label>
+      <app-date-field
+        [inputId]="idPrefix + '-nac'"
+        label="la fecha de nacimiento"
+        [max]="today"
+        [invalid]="!!error(prefix + '.birthDate')"
+        [describedBy]="idPrefix + '-nac-error'"
+        [value]="form.birthDate()"
+        (valueChange)="onDate(prefix + '.birthDate', form.birthDate, $event)"
+        (focusout)="touch(prefix + '.birthDate')"
+      />
+      <app-field-error
+        [errorId]="idPrefix + '-nac-error'"
+        [message]="error(prefix + '.birthDate')"
+      />
+    </div>
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label [for]="idPrefix + '-email'" class="field-label">
+        Email
+        @if (!contactRequired) {
+          <span class="font-normal text-neutral-500"> · opcional</span>
+        }
+      </label>
+      <input
+        #emailInput
+        type="email"
+        autocomplete="off"
+        maxlength="120"
+        [id]="idPrefix + '-email'"
+        [class]="inputClass + ' ' + border(prefix + '.email')"
+        [value]="form.email()"
+        [attr.aria-invalid]="error(prefix + '.email') ? true : null"
+        [attr.aria-describedby]="idPrefix + '-email-error'"
+        (input)="form.email.set(emailInput.value); edited(prefix + '.email')"
+        (blur)="checkEmail(contactRequired ? 'guardian' : 'person')"
+      />
+      <app-field-error [errorId]="idPrefix + '-email-error'" [message]="error(prefix + '.email')" />
+    </div>
+
+    @if (emailMatch; as match) {
+      @let selectable = contactRequired || !match.member;
+      <div
+        class="col-span-2 flex items-center justify-between gap-4 rounded-lg border border-warning-border bg-warning-bg px-4 py-3"
+      >
+        <div class="flex items-center gap-2 text-sm text-pretty text-warning">
+          <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="flex-none"></svg>
+          <span>
+            Ya existe una persona con este mail:
+            <strong class="font-semibold">{{ match.lastName }}, {{ match.firstName }}</strong
+            >{{
+              selectable
+                ? '. ¿Usar esa persona en lugar de crear una nueva?'
+                : ' (' + memberLabel(match.member!.memberNumber) + '), que ya es socio.'
+            }}
+          </span>
+        </div>
+        @if (selectable) {
+          <button
+            type="button"
+            [class]="secondaryButton"
+            (click)="contactRequired ? selectGuardian(match) : selectPerson(match)"
+          >
+            <svg lucideUndo2 [size]="16" aria-hidden="true"></svg>
+            Usar esta persona
+          </button>
+        }
+      </div>
+    }
+
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label [for]="idPrefix + '-tel'" class="field-label">
+        Teléfono
+        @if (!contactRequired) {
+          <span class="font-normal text-neutral-500"> · opcional</span>
+        }
+      </label>
+      <input
+        #phoneInput
+        type="tel"
+        autocomplete="off"
+        maxlength="30"
+        [id]="idPrefix + '-tel'"
+        [class]="inputClass + ' tabular-nums ' + border(prefix + '.phone')"
+        [value]="form.phone()"
+        [attr.aria-invalid]="error(prefix + '.phone') ? true : null"
+        [attr.aria-describedby]="idPrefix + '-tel-error'"
+        (input)="form.phone.set(phoneInput.value); edited(prefix + '.phone')"
+        (blur)="touch(prefix + '.phone')"
+      />
+      <app-field-error [errorId]="idPrefix + '-tel-error'" [message]="error(prefix + '.phone')" />
+    </div>
+    @if (!contactRequired) {
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <label [for]="idPrefix + '-dir'" class="field-label">
+          Dirección<span class="font-normal text-neutral-500"> · opcional</span>
+        </label>
+        <input
+          #addressInput
+          type="text"
+          autocomplete="off"
+          maxlength="150"
+          [id]="idPrefix + '-dir'"
+          [class]="inputClass + ' ' + border(prefix + '.address')"
+          [value]="form.address()"
+          (input)="form.address.set(addressInput.value); edited(prefix + '.address')"
+        />
+        <app-field-error [message]="error(prefix + '.address')" />
+      </div>
+    }
+  </div>
+</ng-template>

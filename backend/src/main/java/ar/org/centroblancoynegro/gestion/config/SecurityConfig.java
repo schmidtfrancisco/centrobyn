@@ -4,8 +4,10 @@ import ar.org.centroblancoynegro.gestion.auth.CsrfCookieFilter;
 import ar.org.centroblancoynegro.gestion.auth.ForbiddenHandler;
 import ar.org.centroblancoynegro.gestion.auth.LoginHandlers;
 import ar.org.centroblancoynegro.gestion.auth.LoginUserDetailsService;
+import ar.org.centroblancoynegro.gestion.familygroups.FamilyGroupController;
 import ar.org.centroblancoynegro.gestion.financialaccounts.FinancialAccountController;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryController;
+import ar.org.centroblancoynegro.gestion.members.MemberController;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -69,6 +71,8 @@ public class SecurityConfig {
                                                    ForbiddenHandler forbiddenHandler) throws Exception {
         String financialAccounts = FinancialAccountController.PATH;
         String memberCategories = MemberCategoryController.PATH;
+        String members = MemberController.PATH;
+        String familyGroups = FamilyGroupController.PATH;
         http
                 .authenticationManager(new ProviderManager(
                         authenticationProvider(userDetailsService, passwordEncoder)))
@@ -86,6 +90,10 @@ public class SecurityConfig {
                                 .authenticated()
                         .requestMatchers(memberCategories, memberCategories + "/**")
                                 .hasRole("ADMIN")
+                        // Socios y grupos familiares (US-1): secretaría y administrador.
+                        // El buscador de personas lo puede usar cualquiera con sesión.
+                        .requestMatchers(members, members + "/**", familyGroups, familyGroups + "/**")
+                                .hasAnyRole("ADMIN", "STAFF")
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         // La pantalla de ingreso es de Angular: así Spring no genera la suya.

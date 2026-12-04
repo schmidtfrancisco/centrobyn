@@ -1,11 +1,24 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/auth/auth.guards';
 import { MENU } from './layout/shell/menu';
+import type { ComingSoonAction } from './features/coming-soon/coming-soon';
 
 const APP_NAME = 'Centro Blanco y Negro';
 
 /** Opciones del menú que ya tienen pantalla propia. */
 const featureRoutes: Routes = [
+  {
+    path: 'socios/nuevo',
+    title: `Nuevo socio · ${APP_NAME}`,
+    loadComponent: () => import('./features/members/new-member').then((m) => m.NewMember),
+  },
+  {
+    // La ficha del socio es de otra historia; hasta entonces, el lugar provisorio.
+    path: 'socios/:id',
+    title: `Ficha del socio · ${APP_NAME}`,
+    data: { label: 'Ficha del socio' },
+    loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
+  },
   {
     path: 'categorias',
     title: `Categorías · ${APP_NAME}`,
@@ -25,13 +38,18 @@ const featureRoutes: Routes = [
   },
 ];
 
+/** Acciones que ya funcionan desde una opción del menú que todavía no tiene pantalla. */
+const COMING_SOON_ACTIONS: Record<string, ComingSoonAction> = {
+  socios: { label: 'Nuevo socio', path: '/socios/nuevo' },
+};
+
 /** Opciones del menú que todavía no tienen pantalla propia. */
 const comingSoonRoutes: Routes = MENU.flatMap((section) => section.items)
   .filter((item) => item.path !== '' && !featureRoutes.some((route) => route.path === item.path))
   .map((item) => ({
     path: item.path,
     title: `${item.label} · ${APP_NAME}`,
-    data: { label: item.label },
+    data: { label: item.label, action: COMING_SOON_ACTIONS[item.path] ?? null },
     loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
   }));
 

@@ -1,5 +1,6 @@
 package ar.org.centroblancoynegro.gestion.users;
 
+import ar.org.centroblancoynegro.gestion.people.Person;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;

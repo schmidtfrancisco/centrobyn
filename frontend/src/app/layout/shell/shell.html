@@ -23,7 +23,7 @@
               [routerLink]="'/' + item.path"
               routerLinkActive
               #link="routerLinkActive"
-              [routerLinkActiveOptions]="{ exact: true }"
+              [routerLinkActiveOptions]="{ exact: item.path === '' }"
               ariaCurrentWhenActive="page"
               class="flex items-center gap-3 px-3 py-1.5 text-sm"
               [class]="
