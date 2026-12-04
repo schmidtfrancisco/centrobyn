@@ -55,7 +55,7 @@ CREATE INDEX ix_fg_name ON family_groups (name);
 CREATE TABLE members (
   id                    INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   person_id             INT           NOT NULL,
-  member_number         VARCHAR(20)   NOT NULL,
+  member_number         INT           NOT NULL,
   member_category_id    INT           NOT NULL,
   category_overridden   BOOLEAN       NOT NULL DEFAULT false,
   status                member_status NOT NULL,
