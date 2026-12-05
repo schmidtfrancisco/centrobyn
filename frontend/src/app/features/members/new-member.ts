@@ -11,21 +11,23 @@ import {
 import { RouterLink } from '@angular/router';
 import {
   LucideArrowLeft,
+  LucideBadgeDollarSign,
   LucideCheck,
   LucideChevronDown,
   LucideCircleCheck,
+  LucideCircleDashed,
   LucideCircleX,
+  LucideEye,
   LucideInfo,
+  LucideLightbulb,
   LucideLoaderCircle,
   LucidePlus,
   LucideSearch,
   LucideSearchX,
-  LucideSparkles,
-  LucideTag,
   LucideTriangleAlert,
-  LucideUndo2,
+  LucideUser,
+  LucideUserCheck,
   LucideUserPlus,
-  LucideUserRound,
   LucideUsersRound,
   LucideX,
 } from '@lucide/angular';
@@ -133,21 +135,23 @@ interface DocumentHolder {
     FieldError,
     PersonSearch,
     LucideArrowLeft,
+    LucideBadgeDollarSign,
     LucideCheck,
     LucideChevronDown,
     LucideCircleCheck,
+    LucideCircleDashed,
     LucideCircleX,
+    LucideEye,
     LucideInfo,
+    LucideLightbulb,
     LucideLoaderCircle,
     LucidePlus,
     LucideSearch,
     LucideSearchX,
-    LucideSparkles,
-    LucideTag,
     LucideTriangleAlert,
-    LucideUndo2,
+    LucideUser,
+    LucideUserCheck,
     LucideUserPlus,
-    LucideUserRound,
     LucideUsersRound,
     LucideX,
   ],
@@ -363,6 +367,28 @@ export class NewMember implements OnInit, OnDestroy {
     }
     return errors;
   });
+
+  /** Paso completo: ya hay persona y no le queda ningún error, propio ni del servidor. */
+  private stepComplete(prefix: 'person' | 'guardian'): boolean {
+    const inStep = (field: string) => field === prefix || field.startsWith(prefix + '.');
+    const duplicate = this.duplicateDocument();
+    return (
+      !Object.keys(this.clientErrors()).some(inStep) &&
+      !Object.keys(this.serverErrors()).some(inStep) &&
+      !(duplicate && inStep(duplicate.field))
+    );
+  }
+
+  protected readonly personDone = computed(
+    () =>
+      this.personMode() !== 'search' &&
+      this.alreadyMember() === null &&
+      this.stepComplete('person'),
+  );
+
+  protected readonly guardianDone = computed(
+    () => this.guardianMode() !== 'search' && this.stepComplete('guardian'),
+  );
 
   protected readonly canSubmit = computed(
     () =>

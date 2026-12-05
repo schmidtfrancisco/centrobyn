@@ -118,6 +118,10 @@ describe('NewMember', () => {
 
   async function fillNewPerson(birth = '01/05/1990'): Promise<void> {
     await click('Crear persona nueva');
+    await fillNewPersonFields(birth);
+  }
+
+  async function fillNewPersonFields(birth = '01/05/1990'): Promise<void> {
     await type('#ns-nombre', 'Rodrigo Emanuel');
     await type('#ns-apellido', 'Sosa Bianchi');
     await type('#ns-numdoc', '48312905');
@@ -275,6 +279,35 @@ describe('NewMember', () => {
     ]);
     await settle();
     expect(text()).toContain('Esta persona ya es socia (N° 0204).');
+  });
+
+  const stepDone = (id: string) =>
+    el.querySelector(`section[aria-labelledby="${id}"] .bg-success-bg`) !== null;
+
+  it('marca el paso 1 como listo cuando la persona nueva tiene todos los datos', async () => {
+    await render();
+    await click('Crear persona nueva');
+    expect(stepDone('ns-step-person')).toBe(false);
+    await fillNewPersonFields();
+    expect(stepDone('ns-step-person')).toBe(true);
+    await type('#ns-nombre', '');
+    expect(stepDone('ns-step-person')).toBe(false);
+  });
+
+  it('marca el paso 3 como listo cuando el responsable nuevo tiene todos los datos', async () => {
+    await render();
+    await fillNewPerson(CHILD_BIRTH);
+    await click('Crear persona nueva');
+    await type('#r-nombre', 'Gabriela Noemí');
+    await type('#r-apellido', 'Bianchi');
+    await type('#r-numdoc', '31204660');
+    await type('#r-nac', '09/05/1985');
+    await type('#r-tel', '351 602-7734');
+    expect(stepDone('ns-step-guardian')).toBe(false);
+    await type('#r-email', 'gabi@correo.com');
+    http.expectOne('/api/people/search?email=gabi@correo.com').flush([]);
+    await settle();
+    expect(stepDone('ns-step-guardian')).toBe(true);
   });
 
   // ---- Persona existente ---------------------------------------------------
@@ -492,17 +525,15 @@ describe('NewMember', () => {
   it('sin concepto de inscripción configurado no deja confirmar', async () => {
     await render();
     await choose('#ns-cat', '2');
-    http
-      .expectOne('/api/members/enrollment-fee')
-      .flush(
-        {
-          status: 409,
-          title: 'Error',
-          code: 'ENROLLMENT_NOT_CONFIGURED',
-          details: { reason: 'NOT_SET' },
-        },
-        { status: 409, statusText: 'Conflict' },
-      );
+    http.expectOne('/api/members/enrollment-fee').flush(
+      {
+        status: 409,
+        title: 'Error',
+        code: 'ENROLLMENT_NOT_CONFIGURED',
+        details: { reason: 'NOT_SET' },
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
     await settle();
 
     expect(text()).toContain('falta configurar el concepto de inscripción del club');

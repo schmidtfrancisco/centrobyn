@@ -1,15 +1,15 @@
 import { Component, OnDestroy, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  LucideBriefcase,
   LucideBuilding2,
   LucideCheck,
-  LucideCircleCheck,
-  LucideExternalLink,
-  LucidePlus,
-  LucidePower,
+  LucideEye,
+  LucideGraduationCap,
   LucideSearch,
   LucideSearchX,
+  LucideUserCheck,
+  LucideUserPlus,
+  LucideUserX,
 } from '@lucide/angular';
 import { formatPerson } from '../../shared/format/person';
 import { MembersService, PersonResult } from './members.service';
@@ -28,15 +28,15 @@ export const SEARCH_DELAY_MS = 250;
   selector: 'app-person-search',
   imports: [
     RouterLink,
-    LucideBriefcase,
     LucideBuilding2,
     LucideCheck,
-    LucideCircleCheck,
-    LucideExternalLink,
-    LucidePlus,
-    LucidePower,
+    LucideEye,
+    LucideGraduationCap,
     LucideSearch,
     LucideSearchX,
+    LucideUserCheck,
+    LucideUserPlus,
+    LucideUserX,
   ],
   host: { class: 'flex flex-col gap-4' },
   template: `
@@ -93,7 +93,7 @@ export const SEARCH_DELAY_MS = 250;
               <span>No se encontraron personas</span>
             </div>
             <button type="button" [class]="linkButton" (click)="create.emit()">
-              <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+              <svg lucideUserPlus [size]="16" aria-hidden="true"></svg>
               Crear persona nueva
             </button>
           </div>
@@ -114,12 +114,12 @@ export const SEARCH_DELAY_MS = 250;
                         }}</span>
                         @if (person.member!.status === 'ACTIVE') {
                           <span [class]="neutralBadge">
-                            <svg lucideCircleCheck [size]="14" aria-hidden="true"></svg>
+                            <svg lucideUserCheck [size]="14" aria-hidden="true"></svg>
                             Ya es socio
                           </span>
                         } @else {
                           <span [class]="neutralBadge">
-                            <svg lucidePower [size]="14" aria-hidden="true"></svg>
+                            <svg lucideUserX [size]="14" aria-hidden="true"></svg>
                             Socio dado de baja
                           </span>
                         }
@@ -132,7 +132,7 @@ export const SEARCH_DELAY_MS = 250;
                       }
                     </div>
                     <a [routerLink]="['/socios', person.member!.id]" [class]="linkButton">
-                      <svg lucideExternalLink [size]="16" aria-hidden="true"></svg>
+                      <svg lucideEye [size]="16" aria-hidden="true"></svg>
                       Ver ficha
                     </a>
                   </div>
@@ -147,13 +147,13 @@ export const SEARCH_DELAY_MS = 250;
                         <span class="text-sm font-semibold">{{ name(person) }}</span>
                         @if (person.member) {
                           <span [class]="neutralBadge">
-                            <svg lucideCircleCheck [size]="14" aria-hidden="true"></svg>
+                            <svg lucideUserCheck [size]="14" aria-hidden="true"></svg>
                             Socio
                           </span>
                         }
                         @if (person.isTeacher) {
                           <span [class]="neutralBadge">
-                            <svg lucideBriefcase [size]="14" aria-hidden="true"></svg>
+                            <svg lucideGraduationCap [size]="14" aria-hidden="true"></svg>
                             Profesor
                           </span>
                         }
@@ -179,7 +179,7 @@ export const SEARCH_DELAY_MS = 250;
           </ul>
           <div class="flex">
             <button type="button" [class]="linkButton" (click)="create.emit()">
-              <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+              <svg lucideUserPlus [size]="16" aria-hidden="true"></svg>
               Crear persona nueva
             </button>
           </div>
@@ -188,7 +188,7 @@ export const SEARCH_DELAY_MS = 250;
       @default {
         <div class="flex">
           <button type="button" [class]="linkButton" (click)="create.emit()">
-            <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+            <svg lucideUserPlus [size]="16" aria-hidden="true"></svg>
             Crear persona nueva
           </button>
         </div>
