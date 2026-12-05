@@ -635,6 +635,7 @@ export class NewMember implements OnInit, OnDestroy {
       birthDate: null,
       email: null,
       phone: null,
+      address: null,
       member: duplicate.holder.member ? { ...duplicate.holder.member, status: 'ACTIVE' } : null,
       isTeacher: false,
       thirdParty: null,

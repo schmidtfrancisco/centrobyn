@@ -13,6 +13,7 @@ public final class PeopleDtos {
     /**
      * Una persona del buscador, con los roles que ya tiene en el club.
      *
+     * @param address    lo muestra la persona elegida para vincular a un tercero (US-64)
      * @param member     {@code null} si no es ni fue socia
      * @param thirdParty {@code null} si no es tercero
      */
@@ -25,6 +26,7 @@ public final class PeopleDtos {
             LocalDate birthDate,
             String email,
             String phone,
+            String address,
             MemberSummary member,
             @JsonProperty("isTeacher") boolean isTeacher,
             ThirdPartySummary thirdParty) {

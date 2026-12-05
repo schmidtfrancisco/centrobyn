@@ -16,6 +16,7 @@ export interface PersonResult {
   birthDate: string | null;
   email: string | null;
   phone: string | null;
+  address: string | null;
   member: { id: number; memberNumber: number; status: MemberStatus } | null;
   isTeacher: boolean;
   thirdParty: { id: number; legalName: string } | null;

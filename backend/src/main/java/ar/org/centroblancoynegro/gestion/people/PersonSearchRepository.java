@@ -27,7 +27,7 @@ public class PersonSearchRepository {
 
     private static final String SELECT = """
             SELECT p.id, p.first_name, p.last_name, p.document_type::text AS document_type,
-                   p.document_number, p.birth_date, p.email, p.phone,
+                   p.document_number, p.birth_date, p.email, p.phone, p.address,
                    m.id AS member_id, m.member_number, m.status::text AS member_status,
                    EXISTS (SELECT 1 FROM teachers t WHERE t.person_id = p.id) AS is_teacher,
                    tp.id AS third_party_id, tp.legal_name AS third_party_name
@@ -95,6 +95,7 @@ public class PersonSearchRepository {
                 birthDate == null ? null : birthDate.toLocalDate(),
                 rs.getString("email"),
                 rs.getString("phone"),
+                rs.getString("address"),
                 member,
                 rs.getBoolean("is_teacher"),
                 thirdParty);

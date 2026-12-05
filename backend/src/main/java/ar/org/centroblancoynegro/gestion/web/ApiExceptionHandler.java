@@ -5,6 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import tools.jackson.core.JacksonException;
 
 import java.util.List;
@@ -39,6 +40,12 @@ public class ApiExceptionHandler {
                 : "";
         List<String> fields = path.isEmpty() ? List.of() : List.of(path);
         return toResponse(validationError(fields));
+    }
+
+    /** Un parámetro de la dirección con un valor del tipo equivocado (por ejemplo, {@code page=abc}). */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiProblem> handle(MethodArgumentTypeMismatchException exception) {
+        return toResponse(validationError(List.of(exception.getName())));
     }
 
     public static ApiProblem validationError(List<String> fields) {

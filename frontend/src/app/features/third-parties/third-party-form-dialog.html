@@ -1,0 +1,400 @@
+@let inputBase = 'h-10 w-full rounded-md border bg-white px-3 text-sm outline-none';
+@let inputOk = 'border-neutral-200 hover:border-neutral-300 focus:border-neutral-900';
+<app-modal
+  [title]="isEdit() ? 'Editar tercero' : 'Nuevo tercero'"
+  [icon]="isEdit() ? icons.edit : icons.create"
+  (closed)="closed.emit()"
+>
+  @switch (loadStatus()) {
+    @case ('loading') {
+      <div role="status" class="flex items-center justify-center gap-2 py-8 text-sm text-neutral-500">
+        <span
+          class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+          aria-hidden="true"
+        ></span>
+        Cargando el tercero…
+      </div>
+    }
+    @case ('error') {
+      <div
+        role="alert"
+        class="flex gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+      >
+        <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+        <span>No pudimos cargar el tercero. Cerrá y volvé a intentar en unos minutos.</span>
+      </div>
+    }
+    @default {
+      <form id="third-party-form" class="contents" novalidate (submit)="submit($event)">
+        @if (failed()) {
+          <div
+            role="alert"
+            class="flex gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+          >
+            <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+            <span>No pudimos guardar el tercero. Probá de nuevo en unos minutos.</span>
+          </div>
+        }
+
+        <!-- Razón social -->
+        <div class="flex flex-col gap-1.5">
+          <label for="tp-legal-name" class="field-label">Razón social</label>
+          <input
+            #legalNameInput
+            id="tp-legal-name"
+            type="text"
+            autocomplete="off"
+            maxlength="120"
+            placeholder="Ferretería Ríos"
+            [class]="inputBase + ' ' + (legalNameMissing() ? 'border-danger' : inputOk)"
+            [value]="legalName()"
+            [attr.aria-invalid]="legalNameMissing() ? true : null"
+            [attr.aria-describedby]="legalNameMissing() ? 'tp-legal-name-error' : null"
+            (input)="legalName.set(legalNameInput.value)"
+            (blur)="legalNameTouched.set(true)"
+          />
+          @if (legalNameMissing()) {
+            <div id="tp-legal-name-error" class="flex items-center gap-1.5 text-xs text-danger">
+              <svg lucideCircleX [size]="14" aria-hidden="true" class="flex-none"></svg>
+              <span>La razón social es obligatoria.</span>
+            </div>
+          }
+        </div>
+
+        <!-- CUIT -->
+        <div class="flex flex-col gap-1.5">
+          <label for="tp-tax-id" class="field-label">
+            CUIT<span class="font-normal text-neutral-500"> · opcional</span>
+          </label>
+          <input
+            #taxIdInput
+            id="tp-tax-id"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            spellcheck="false"
+            maxlength="20"
+            placeholder="30-12345678-9"
+            [class]="inputBase + ' ' + (taxIdError() ? 'border-danger' : inputOk)"
+            [value]="taxId()"
+            [attr.aria-invalid]="taxIdError() ? true : null"
+            [attr.aria-describedby]="taxIdError() ? 'tp-tax-id-error' : null"
+            (input)="onTaxId(taxIdInput.value)"
+            (blur)="onTaxIdBlur()"
+          />
+          @if (taxIdError(); as error) {
+            <div id="tp-tax-id-error" class="flex items-center gap-1.5 text-xs text-danger">
+              <svg lucideCircleX [size]="14" aria-hidden="true" class="flex-none"></svg>
+              @if (error.kind === 'duplicate') {
+                <span>
+                  Ya existe un tercero con este CUIT:
+                  <span class="font-semibold">{{ error.thirdParty.legalName }}</span>.
+                </span>
+              } @else {
+                <span>El CUIT tiene que tener 11 números, con o sin guiones.</span>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="h-px flex-none bg-neutral-200"></div>
+        <div class="subsection-title">Contacto</div>
+
+        <!-- Vínculo con una persona -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-4">
+            <span id="tp-link-label" class="field-label">Vincular a una persona registrada</span>
+            <button
+              type="button"
+              role="switch"
+              aria-labelledby="tp-link-label"
+              [attr.aria-checked]="linking()"
+              class="relative h-5 w-9 flex-none cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+              [class]="linking() ? 'bg-neutral-900' : 'bg-neutral-300'"
+              (click)="toggleLinking()"
+            >
+              <span
+                class="absolute top-0.5 size-4 rounded-full bg-white transition-[left]"
+                [class]="linking() ? 'left-[18px]' : 'left-0.5'"
+              ></span>
+            </button>
+          </div>
+          <div class="help-text text-pretty">
+            Usamos el email, teléfono y dirección de la ficha de la persona.
+          </div>
+        </div>
+
+        @if (linking()) {
+          @if (hasOwnContact()) {
+            <div
+              role="status"
+              class="flex gap-2 rounded-lg border border-warning-border bg-warning-bg p-3 text-sm text-warning"
+            >
+              <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+              <span class="text-pretty">
+                Al vincular, el email, teléfono y dirección que cargaste se reemplazan por los de la
+                persona.
+              </span>
+            </div>
+          }
+
+          @if (person(); as chosen) {
+            <div class="flex flex-col gap-1.5">
+              <div class="field-label">Persona</div>
+              <div class="flex flex-col gap-3 rounded-lg border bg-neutral-50 p-4">
+                <div class="flex items-center justify-between gap-3">
+                  <div class="text-sm font-semibold">
+                    {{ formatPerson(chosen) }}
+                    @if (document(chosen); as doc) {
+                      <span class="font-normal text-neutral-500">· {{ doc }}</span>
+                    }
+                  </div>
+                  <span class="flex text-neutral-500" title="Datos de la ficha">
+                    <svg lucideLock [size]="16" aria-hidden="true"></svg>
+                  </span>
+                </div>
+                <dl class="flex flex-col gap-2 text-sm">
+                  <div class="flex justify-between gap-4">
+                    <dt class="font-semibold text-neutral-500">Email</dt>
+                    <dd class="text-right" [class.text-neutral-500]="!chosen.email">
+                      {{ chosen.email || 'Sin email' }}
+                    </dd>
+                  </div>
+                  <div class="flex justify-between gap-4">
+                    <dt class="font-semibold text-neutral-500">Teléfono</dt>
+                    <dd class="text-right" [class.text-neutral-500]="!chosen.phone">
+                      {{ chosen.phone || 'Sin teléfono' }}
+                    </dd>
+                  </div>
+                  <div class="flex justify-between gap-4">
+                    <dt class="font-semibold text-neutral-500">Dirección</dt>
+                    <dd class="text-right" [class.text-neutral-500]="!chosen.address">
+                      {{ chosen.address || 'Sin dirección' }}
+                    </dd>
+                  </div>
+                </dl>
+                <div class="flex">
+                  <button
+                    type="button"
+                    class="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border bg-white px-3 text-sm font-semibold whitespace-nowrap hover:border-neutral-300 hover:bg-neutral-100"
+                    (click)="unlink()"
+                  >
+                    <svg lucideUnlink [size]="16" aria-hidden="true"></svg>
+                    Quitar vínculo
+                  </button>
+                </div>
+              </div>
+              @if (personConflict(); as other) {
+                <div role="alert" class="flex items-center gap-1.5 text-xs text-danger">
+                  <svg lucideCircleX [size]="14" aria-hidden="true" class="flex-none"></svg>
+                  <span>
+                    Esta persona ya está vinculada a
+                    <span class="font-semibold">{{ other.legalName }}</span>. Elegí otra o quitá el vínculo.
+                  </span>
+                </div>
+              } @else {
+                <div class="help-text text-pretty">
+                  Estos datos vienen de la ficha de la persona y no se editan acá.
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="flex flex-col gap-1.5">
+              <label for="tp-person" class="field-label">Persona</label>
+              <div class="relative">
+                <svg
+                  lucideSearch
+                  [size]="16"
+                  aria-hidden="true"
+                  class="pointer-events-none absolute top-3 left-3 text-neutral-500"
+                ></svg>
+                <input
+                  #personInput
+                  id="tp-person"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Buscá por apellido, nombre o DNI"
+                  [class]="inputBase + ' pl-9 ' + inputOk"
+                  [value]="personQuery()"
+                  (input)="onPersonQuery(personInput.value)"
+                />
+              </div>
+              @switch (personStatus()) {
+                @case ('loading') {
+                  <div role="status" class="flex items-center gap-2 py-1 text-sm text-neutral-500">
+                    <span
+                      class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+                      aria-hidden="true"
+                    ></span>
+                    Buscando…
+                  </div>
+                }
+                @case ('error') {
+                  <p role="alert" class="text-sm text-danger">
+                    No pudimos buscar personas. Probá de nuevo en unos minutos.
+                  </p>
+                }
+                @case ('ready') {
+                  @if (personResults().length === 0) {
+                    <div
+                      class="flex flex-col items-center gap-2 rounded-lg border bg-white px-4 py-6 text-center"
+                    >
+                      <span
+                        class="flex size-9 items-center justify-center rounded-full bg-neutral-100 text-neutral-600"
+                      >
+                        <svg lucideSearchX [size]="16" aria-hidden="true"></svg>
+                      </span>
+                      <div class="flex flex-col gap-0.5">
+                        <div class="text-sm font-semibold">No encontramos personas</div>
+                        <div class="text-xs text-neutral-500">Probá con otro apellido o con el DNI</div>
+                      </div>
+                    </div>
+                  } @else {
+                    <div
+                      role="listbox"
+                      aria-label="Personas encontradas"
+                      class="flex max-h-64 flex-col overflow-y-auto rounded-lg border bg-white p-1"
+                    >
+                      @for (result of personResults(); track result.id) {
+                        @if (linkedElsewhere(result); as other) {
+                          <div
+                            role="option"
+                            aria-disabled="true"
+                            aria-selected="false"
+                            class="flex cursor-not-allowed items-center justify-between gap-4 rounded-md px-3 py-2"
+                          >
+                            <span class="flex min-w-0 flex-col gap-0.5">
+                              <span class="text-sm font-semibold text-neutral-400">
+                                {{ formatPerson(result) }}
+                              </span>
+                              <span class="text-xs text-neutral-400">{{ personMeta(result) }}</span>
+                            </span>
+                            <span class="flex items-center gap-1.5 text-xs whitespace-nowrap text-neutral-500">
+                              <svg lucideLock [size]="14" aria-hidden="true"></svg>
+                              Ya vinculada a {{ other.legalName }}
+                            </span>
+                          </div>
+                        } @else {
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected="false"
+                            class="flex w-full cursor-pointer items-center justify-between gap-4 rounded-md px-3 py-2 text-left hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900"
+                            (click)="choosePerson(result)"
+                          >
+                            <span class="flex min-w-0 flex-col gap-0.5">
+                              <span class="text-sm font-semibold">{{ formatPerson(result) }}</span>
+                              <span class="text-xs text-neutral-500">{{ personMeta(result) }}</span>
+                            </span>
+                            <span class="text-sm font-semibold">Seleccionar</span>
+                          </button>
+                        }
+                      }
+                    </div>
+                  }
+                }
+              }
+            </div>
+          }
+        } @else {
+          <div class="flex flex-col gap-1.5">
+            <label for="tp-email" class="field-label">
+              Email<span class="font-normal text-neutral-500"> · opcional</span>
+            </label>
+            <input
+              #emailInput
+              id="tp-email"
+              type="email"
+              autocomplete="off"
+              maxlength="120"
+              placeholder="contacto@empresa.com.ar"
+              [class]="inputBase + ' ' + inputOk"
+              [value]="email()"
+              (input)="email.set(emailInput.value)"
+            />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="tp-phone" class="field-label">
+              Teléfono<span class="font-normal text-neutral-500"> · opcional</span>
+            </label>
+            <input
+              #phoneInput
+              id="tp-phone"
+              type="tel"
+              autocomplete="off"
+              maxlength="30"
+              placeholder="351 000-0000"
+              [class]="inputBase + ' ' + inputOk"
+              [value]="phone()"
+              (input)="phone.set(phoneInput.value)"
+            />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="tp-address" class="field-label">
+              Dirección<span class="font-normal text-neutral-500"> · opcional</span>
+            </label>
+            <input
+              #addressInput
+              id="tp-address"
+              type="text"
+              autocomplete="off"
+              maxlength="150"
+              placeholder="Calle, número, localidad"
+              [class]="inputBase + ' ' + inputOk"
+              [value]="address()"
+              (input)="address.set(addressInput.value)"
+            />
+          </div>
+        }
+
+        <div class="h-px flex-none bg-neutral-200"></div>
+
+        <!-- Notas -->
+        <div class="flex flex-col gap-1.5">
+          <label for="tp-notes" class="field-label">
+            Notas<span class="font-normal text-neutral-500"> · opcional</span>
+          </label>
+          <textarea
+            #notesInput
+            id="tp-notes"
+            rows="3"
+            placeholder="Condiciones, horarios de entrega, referencias…"
+            class="min-h-[88px] w-full rounded-md border bg-white p-3 text-sm outline-none"
+            [class]="inputOk"
+            [value]="notes()"
+            (input)="notes.set(notesInput.value)"
+          ></textarea>
+        </div>
+      </form>
+    }
+  }
+
+  <ng-container modal-footer>
+    <button
+      type="button"
+      class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border bg-white px-4 text-sm font-semibold whitespace-nowrap hover:border-neutral-300 hover:bg-neutral-100"
+      (click)="closed.emit()"
+    >
+      <svg lucideX [size]="16" aria-hidden="true"></svg>
+      Cancelar
+    </button>
+    <button
+      type="submit"
+      form="third-party-form"
+      class="inline-flex h-10 items-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white enabled:cursor-pointer enabled:hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+      [disabled]="!canSubmit()"
+    >
+      @if (saving()) {
+        <span
+          class="inline-block size-3.5 animate-spin rounded-full border-2 border-white/35 border-t-white"
+          aria-hidden="true"
+        ></span>
+      } @else if (isEdit()) {
+        <svg lucideSave [size]="16" aria-hidden="true"></svg>
+      } @else {
+        <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+      }
+      {{ isEdit() ? 'Guardar cambios' : 'Crear tercero' }}
+    </button>
+  </ng-container>
+</app-modal>

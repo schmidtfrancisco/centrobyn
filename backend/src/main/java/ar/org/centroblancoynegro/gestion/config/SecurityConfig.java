@@ -8,6 +8,7 @@ import ar.org.centroblancoynegro.gestion.familygroups.FamilyGroupController;
 import ar.org.centroblancoynegro.gestion.financialaccounts.FinancialAccountController;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryController;
 import ar.org.centroblancoynegro.gestion.members.MemberController;
+import ar.org.centroblancoynegro.gestion.thirdparties.ThirdPartyController;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -73,6 +74,7 @@ public class SecurityConfig {
         String memberCategories = MemberCategoryController.PATH;
         String members = MemberController.PATH;
         String familyGroups = FamilyGroupController.PATH;
+        String thirdParties = ThirdPartyController.PATH;
         http
                 .authenticationManager(new ProviderManager(
                         authenticationProvider(userDetailsService, passwordEncoder)))
@@ -93,6 +95,11 @@ public class SecurityConfig {
                         // Socios y grupos familiares (US-1): secretaría y administrador.
                         // El buscador de personas lo puede usar cualquiera con sesión.
                         .requestMatchers(members, members + "/**", familyGroups, familyGroups + "/**")
+                                .hasAnyRole("ADMIN", "STAFF")
+                        // Terceros (US-64): los administra la secretaría; el contador los ve.
+                        .requestMatchers(HttpMethod.GET, thirdParties, thirdParties + "/**")
+                                .hasAnyRole("ADMIN", "STAFF", "ACCOUNTANT")
+                        .requestMatchers(thirdParties, thirdParties + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
                         .anyRequest().authenticated())
                 .formLogin(form -> form

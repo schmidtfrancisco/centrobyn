@@ -28,6 +28,7 @@ function person(overrides: Partial<PersonResult> = {}): PersonResult {
     birthDate: '1985-05-09',
     email: 'gabi@correo.com',
     phone: '351 602-7734',
+    address: null,
     member: null,
     isTeacher: false,
     thirdParty: null,

@@ -36,6 +36,11 @@ const featureRoutes: Routes = [
     loadComponent: () =>
       import('./features/financial-accounts/financial-accounts').then((m) => m.FinancialAccounts),
   },
+  {
+    path: 'terceros',
+    title: `Terceros · ${APP_NAME}`,
+    loadComponent: () => import('./features/third-parties/third-parties').then((m) => m.ThirdParties),
+  },
 ];
 
 /** Acciones que ya funcionan desde una opción del menú que todavía no tiene pantalla. */

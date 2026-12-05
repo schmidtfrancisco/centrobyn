@@ -1,0 +1,336 @@
+<div class="flex items-center justify-between gap-6 border-b pb-6">
+  <div class="flex items-center gap-3">
+    <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
+      <svg lucideBuilding2 [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
+    </span>
+    <h1 class="text-3xl font-semibold tracking-title">Terceros</h1>
+  </div>
+  @if (canManage()) {
+    <button
+      type="button"
+      class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+      (click)="open({ kind: 'create' })"
+    >
+      <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+      Nuevo tercero
+    </button>
+  }
+</div>
+
+@if (actionError(); as message) {
+  <div
+    role="alert"
+    class="flex gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+  >
+    <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+    <span>{{ message }}</span>
+  </div>
+}
+
+<div class="relative">
+  <svg
+    lucideSearch
+    [size]="16"
+    aria-hidden="true"
+    class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-neutral-500"
+  ></svg>
+  <input
+    #searchInput
+    type="text"
+    autocomplete="off"
+    aria-label="Buscar terceros"
+    placeholder="Buscar por razón social o CUIT…"
+    class="h-10 w-full rounded-md border border-neutral-300 bg-white pr-4 pl-9 text-sm outline-none focus:border-neutral-900"
+    [value]="query()"
+    (input)="onQuery(searchInput.value)"
+  />
+</div>
+
+@switch (status()) {
+  @case ('loading') {
+    <div role="status" class="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500">
+      <span
+        class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+        aria-hidden="true"
+      ></span>
+      Cargando los terceros…
+    </div>
+  }
+  @case ('error') {
+    <div class="flex flex-col items-center gap-3 py-16 text-center">
+      <p class="text-sm text-neutral-500">No pudimos cargar los terceros.</p>
+      <button
+        type="button"
+        class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border bg-white px-4 text-sm font-semibold hover:bg-neutral-100"
+        (click)="retry()"
+      >
+        <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+        Reintentar
+      </button>
+    </div>
+  }
+  @default {
+    @let columns =
+      canManage()
+        ? 'grid-cols-[minmax(240px,1fr)_160px_260px_96px_40px]'
+        : 'grid-cols-[minmax(240px,1fr)_160px_260px_96px]';
+    <div role="table" aria-label="Terceros" class="flex flex-col rounded-lg border bg-white">
+      <div
+        role="row"
+        class="table-header grid h-10 items-center gap-x-4 rounded-t-[7px] border-b bg-neutral-100 px-3"
+        [class]="columns"
+      >
+        <div role="columnheader" aria-sort="ascending" class="flex items-center gap-1 whitespace-nowrap">
+          Razón social
+          <svg lucideArrowUp [size]="14" aria-hidden="true" class="text-neutral-500"></svg>
+        </div>
+        <div role="columnheader">CUIT</div>
+        <div role="columnheader">Persona vinculada</div>
+        <div role="columnheader">Estado</div>
+        @if (canManage()) {
+          <div role="columnheader"><span class="sr-only">Acciones</span></div>
+        }
+      </div>
+
+      @for (item of items(); track item.id; let last = $last) {
+        <div
+          role="row"
+          tabindex="0"
+          class="grid h-11 cursor-pointer items-center gap-x-4 px-3 text-sm last:rounded-b-[7px] hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900"
+          [class]="columns"
+          [class.border-b]="!last"
+          [class.border-neutral-100]="!last"
+          [attr.aria-label]="'Ver ' + item.legalName"
+          (click)="open({ kind: 'view', id: item.id })"
+          (keydown)="onRowKey($event, item)"
+        >
+          <div role="cell" class="truncate font-semibold" [title]="item.legalName">
+            {{ item.legalName }}
+          </div>
+          <div role="cell">
+            @if (item.taxId) {
+              {{ formatTaxId(item.taxId) }}
+            } @else {
+              <span class="text-neutral-400">—</span>
+            }
+          </div>
+          <div role="cell" class="flex min-w-0 items-center gap-2">
+            @if (item.person; as person) {
+              <svg lucideUserRound [size]="16" aria-hidden="true" class="flex-none text-neutral-500"></svg>
+              <span class="truncate">{{ formatPerson(person) }}</span>
+            } @else {
+              <span class="text-neutral-400">—</span>
+            }
+          </div>
+          <div role="cell">
+            @if (item.isActive) {
+              <span
+                class="inline-flex items-center gap-1 rounded-md border border-success-border bg-success-bg px-2 py-0.5 text-xs font-semibold text-success"
+              >
+                <svg lucideCircleCheck [size]="14" aria-hidden="true"></svg>
+                Activo
+              </span>
+            } @else {
+              <span
+                class="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-600"
+              >
+                <svg lucidePower [size]="14" aria-hidden="true"></svg>
+                Inactivo
+              </span>
+            }
+          </div>
+          @if (canManage()) {
+            <div role="cell" class="relative flex justify-end" data-row-menu>
+              @if (reactivatingId() === item.id) {
+                <span class="flex size-7 items-center justify-center" role="status">
+                  <span
+                    class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+                    aria-hidden="true"
+                  ></span>
+                  <span class="sr-only">Reactivando…</span>
+                </span>
+              } @else {
+                <button
+                  type="button"
+                  aria-haspopup="menu"
+                  [attr.aria-expanded]="openMenuId() === item.id"
+                  [attr.aria-label]="'Acciones de ' + item.legalName"
+                  class="flex size-7 cursor-pointer items-center justify-center rounded-md border text-sm font-semibold hover:border-neutral-200 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+                  [class]="
+                    openMenuId() === item.id
+                      ? 'border-neutral-200 bg-neutral-100 text-neutral-900'
+                      : 'border-transparent text-neutral-500'
+                  "
+                  (click)="toggleMenu(item.id, $event)"
+                  (keydown)="$event.stopPropagation()"
+                >
+                  ···
+                </button>
+              }
+
+              @if (openMenuId() === item.id) {
+                <div
+                  role="menu"
+                  [attr.aria-label]="'Acciones de ' + item.legalName"
+                  class="absolute top-[calc(100%+4px)] right-0 z-50 flex w-[220px] flex-col rounded-lg border bg-white p-1 text-left"
+                  (click)="$event.stopPropagation()"
+                  (keydown)="$event.stopPropagation()"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-neutral-100"
+                    (click)="open({ kind: 'edit', id: item.id, thirdParty: null })"
+                  >
+                    <svg lucidePencil [size]="16" aria-hidden="true" class="flex-none"></svg>
+                    Editar
+                  </button>
+                  @if (item.isActive) {
+                    <div role="separator" class="my-1 h-px bg-neutral-200"></div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm text-danger hover:bg-danger-bg"
+                      (click)="open({ kind: 'deactivate', thirdParty: item })"
+                    >
+                      <svg lucidePower [size]="16" aria-hidden="true" class="flex-none"></svg>
+                      Desactivar
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-neutral-100"
+                      (click)="reactivate(item)"
+                    >
+                      <svg lucideRotateCcw [size]="16" aria-hidden="true" class="flex-none"></svg>
+                      Reactivar
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      } @empty {
+        @if (query().trim()) {
+          <div class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+            <span class="flex size-9 items-center justify-center rounded-full bg-neutral-100">
+              <svg lucideSearchX [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+            </span>
+            <div class="text-base font-semibold">No encontramos terceros</div>
+            <p class="text-sm text-neutral-500">Probá con otra parte de la razón social o con el CUIT.</p>
+          </div>
+        } @else {
+          <div class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+            <span class="flex size-9 items-center justify-center rounded-full bg-neutral-100">
+              <svg lucideBuilding2 [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+            </span>
+            <div class="text-base font-semibold">Todavía no hay terceros</div>
+            <p class="text-sm text-neutral-500">
+              Cargá los proveedores y quienes le pagan al club sin ser socios.
+            </p>
+          </div>
+        }
+      }
+    </div>
+
+    <div class="flex items-center justify-between gap-6 border-t pt-4">
+      <div class="flex items-center gap-6">
+        <div class="text-sm text-neutral-500" aria-live="polite">
+          Mostrando
+          <span class="font-semibold text-neutral-900">{{ range().from }}–{{ range().to }}</span>
+          de
+          <span class="font-semibold text-neutral-900">{{ total() }}</span>
+          {{ total() === 1 ? 'tercero' : 'terceros' }}
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="tp-page-size" class="text-xs text-neutral-500">Por página</label>
+          <div class="relative">
+            <select
+              #sizeSelect
+              id="tp-page-size"
+              class="h-8 cursor-pointer appearance-none rounded-md border border-neutral-300 bg-white pr-8 pl-3 text-sm outline-none focus:border-neutral-900"
+              (change)="onSize(sizeSelect.value)"
+            >
+              @for (option of pageSizes; track option) {
+                <option [value]="option" [selected]="option === size()">{{ option }}</option>
+              }
+            </select>
+            <svg
+              lucideChevronDown
+              [size]="16"
+              aria-hidden="true"
+              class="pointer-events-none absolute top-2 right-2 text-neutral-500"
+            ></svg>
+          </div>
+        </div>
+      </div>
+      <nav aria-label="Páginas" class="flex items-center gap-1">
+        <button
+          type="button"
+          class="inline-flex h-8 min-w-8 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3 text-sm font-semibold enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+          [disabled]="page() === 0"
+          (click)="goTo(page() - 1)"
+        >
+          <svg lucideChevronLeft [size]="16" aria-hidden="true"></svg>
+          Anterior
+        </button>
+        @for (link of pageLinks(); track $index) {
+          @if (link === 'gap') {
+            <span class="px-1 text-sm text-neutral-500" aria-hidden="true">…</span>
+          } @else {
+            <button
+              type="button"
+              class="h-8 min-w-8 rounded-md border px-3 text-sm font-semibold"
+              [class]="
+                link === page()
+                  ? 'border-neutral-900 bg-neutral-900 text-white'
+                  : 'cursor-pointer border-neutral-300 bg-white hover:bg-neutral-100'
+              "
+              [attr.aria-current]="link === page() ? 'page' : null"
+              [attr.aria-label]="'Página ' + (link + 1)"
+              (click)="goTo(link)"
+            >
+              {{ link + 1 }}
+            </button>
+          }
+        }
+        <button
+          type="button"
+          class="inline-flex h-8 min-w-8 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3 text-sm font-semibold enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+          [disabled]="page() >= pageCount() - 1"
+          (click)="goTo(page() + 1)"
+        >
+          Siguiente
+          <svg lucideChevronRight [size]="16" aria-hidden="true"></svg>
+        </button>
+      </nav>
+    </div>
+  }
+}
+
+@let current = dialog();
+@if (current?.kind === 'create') {
+  <app-third-party-form-dialog (saved)="onChanged()" (closed)="closeDialog()" />
+} @else if (current?.kind === 'view') {
+  <app-third-party-view-dialog
+    [thirdPartyId]="current.id"
+    [canEdit]="canManage()"
+    (edit)="open({ kind: 'edit', id: current.id, thirdParty: $event })"
+    (closed)="closeDialog()"
+  />
+} @else if (current?.kind === 'edit') {
+  <app-third-party-form-dialog
+    [thirdPartyId]="current.id"
+    [thirdParty]="current.thirdParty"
+    (saved)="onChanged()"
+    (closed)="closeDialog()"
+  />
+} @else if (current?.kind === 'deactivate') {
+  <app-third-party-deactivate-dialog
+    [thirdParty]="current.thirdParty"
+    (deactivated)="onChanged()"
+    (closed)="closeDialog()"
+  />
+}
