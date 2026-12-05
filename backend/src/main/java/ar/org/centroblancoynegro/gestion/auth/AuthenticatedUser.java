@@ -8,6 +8,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -16,6 +17,9 @@ import java.util.Set;
  *
  * <p>Cada rol se publica como la autoridad {@code ROLE_<rol>}, para poder
  * usar {@code hasRole("ADMIN")}.
+ *
+ * <p>Dos instancias son iguales si son del mismo usuario: así el registro de
+ * sesiones junta todas las sesiones de un usuario, aunque haya entrado varias veces.
  */
 public final class AuthenticatedUser implements UserDetails, CredentialsContainer {
 
@@ -89,5 +93,15 @@ public final class AuthenticatedUser implements UserDetails, CredentialsContaine
     /** Roles ordenados como en el enum, para respuestas estables. */
     public List<UserRole> sortedRoles() {
         return roles.stream().sorted().toList();
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof AuthenticatedUser user && Objects.equals(id, user.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(id);
     }
 }

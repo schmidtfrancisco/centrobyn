@@ -1,4 +1,12 @@
-import { ageOn, formatDate, maskDate, parseDate, todayIso } from './date';
+import {
+  ageOn,
+  formatDate,
+  formatDateTime,
+  formatTimeOrDay,
+  maskDate,
+  parseDate,
+  todayIso,
+} from './date';
 
 describe('fechas', () => {
   it('formatea y lee DD/MM/AAAA', () => {
@@ -28,5 +36,18 @@ describe('fechas', () => {
   it('hoy es la fecha de Argentina, no la de UTC', () => {
     // 02:00 UTC del 11/09 = 23:00 del 10/09 en Argentina.
     expect(todayIso(new Date('2026-09-11T02:00:00Z'))).toBe('2026-09-10');
+  });
+
+  it('muestra un instante con fecha y hora en la zona del club', () => {
+    // 20:40 UTC son las 17:40 en Buenos Aires.
+    expect(formatDateTime('2026-08-12T20:40:00Z')).toBe('12/08/2026 17:40');
+    // 02:30 UTC del 13 todavía es el 12 en el club.
+    expect(formatDateTime('2026-08-13T02:30:00Z')).toBe('12/08/2026 23:30');
+  });
+
+  it('muestra solo la hora si el instante es de hoy en el club', () => {
+    const now = new Date('2026-12-05T15:00:00Z');
+    expect(formatTimeOrDay('2026-12-05T21:45:00Z', now)).toBe('18:45');
+    expect(formatTimeOrDay('2026-12-06T21:45:00Z', now)).toBe('06/12 18:45');
   });
 });

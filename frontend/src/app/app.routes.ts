@@ -39,7 +39,13 @@ const featureRoutes: Routes = [
   {
     path: 'terceros',
     title: `Terceros · ${APP_NAME}`,
-    loadComponent: () => import('./features/third-parties/third-parties').then((m) => m.ThirdParties),
+    loadComponent: () =>
+      import('./features/third-parties/third-parties').then((m) => m.ThirdParties),
+  },
+  {
+    path: 'usuarios',
+    title: `Usuarios · ${APP_NAME}`,
+    loadComponent: () => import('./features/users/users').then((m) => m.Users),
   },
 ];
 

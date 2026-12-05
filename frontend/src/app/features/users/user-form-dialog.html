@@ -1,0 +1,385 @@
+@let inputBase = 'h-10 w-full rounded-md border bg-white px-3 text-sm outline-none';
+@let inputOk = 'border-neutral-200 hover:border-neutral-300 focus:border-neutral-900';
+@let secondaryButton =
+  'inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-neutral-200 bg-white px-4 text-sm font-semibold whitespace-nowrap text-neutral-900 enabled:hover:border-neutral-300 enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50';
+@let linkButton =
+  'inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold whitespace-nowrap text-neutral-900 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+<app-modal
+  [title]="isEdit() ? 'Editar usuario' : 'Nuevo usuario'"
+  [icon]="isEdit() ? icons.edit : icons.create"
+  (closed)="closed.emit()"
+>
+  <form id="user-form" class="contents" novalidate (submit)="submit($event)">
+    @if (failed()) {
+      <div
+        role="alert"
+        class="flex gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+      >
+        <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+        <span>No pudimos guardar el usuario. Probá de nuevo en unos minutos.</span>
+      </div>
+    }
+
+    <!-- Persona -->
+    @if (user(); as editing) {
+      <div class="flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-3 rounded-lg border bg-neutral-50 p-4">
+          <div class="flex min-w-0 flex-col gap-1">
+            <div class="text-sm font-semibold">{{ formatPerson(editing.person) }}</div>
+            <div class="text-xs text-neutral-500">{{ userPersonMeta(editing.person) }}</div>
+          </div>
+          <span class="flex text-neutral-500" title="No se edita acá">
+            <svg lucideLock [size]="16" aria-hidden="true"></svg>
+          </span>
+        </div>
+        <div class="help-text text-pretty">
+          Los datos personales se editan en la persona, no acá.
+        </div>
+      </div>
+    } @else if (personMode() === 'new') {
+      <div class="flex flex-col gap-4">
+        <div class="flex items-center justify-between gap-3">
+          <div class="subsection-title">Persona nueva</div>
+          <button type="button" [class]="linkButton" (click)="backToSearch()">
+            <svg lucideSearch [size]="16" aria-hidden="true"></svg>
+            Volver a buscar
+          </button>
+        </div>
+        <app-new-person-fields
+          idPrefix="nu"
+          [(firstName)]="firstName"
+          [(lastName)]="lastName"
+          [(documentType)]="documentType"
+          [(documentNumber)]="documentNumber"
+          [firstNameError]="nameMissing().firstName ? 'El nombre es obligatorio.' : null"
+          [lastNameError]="nameMissing().lastName ? 'El apellido es obligatorio.' : null"
+          [documentError]="documentError()"
+        />
+      </div>
+    } @else if (selected(); as person) {
+      <div class="flex flex-col gap-1.5">
+        <div class="field-label">Persona</div>
+        <div
+          class="flex items-center justify-between gap-4 rounded-lg border border-neutral-900 bg-white p-4"
+        >
+          <div class="flex min-w-0 flex-col gap-1">
+            <div class="text-sm font-semibold">{{ formatPerson(person) }}</div>
+            <div class="text-xs text-neutral-500">{{ resultMeta(person) }}</div>
+          </div>
+          <button
+            type="button"
+            class="inline-flex h-8 cursor-pointer items-center rounded-md border border-neutral-200 bg-white px-3 text-sm font-semibold whitespace-nowrap hover:border-neutral-300 hover:bg-neutral-100"
+            (click)="changePerson()"
+          >
+            Cambiar
+          </button>
+        </div>
+        @if (personHasUser()) {
+          <app-field-error message="Esta persona ya tiene usuario. Elegí otra." />
+        }
+      </div>
+    } @else {
+      <div class="flex flex-col gap-1.5">
+        <label for="nu-persona" class="field-label">Persona</label>
+        <div class="relative">
+          <svg
+            lucideSearch
+            [size]="16"
+            aria-hidden="true"
+            class="pointer-events-none absolute top-3 left-3 text-neutral-500"
+          ></svg>
+          <input
+            #personInput
+            id="nu-persona"
+            type="text"
+            role="combobox"
+            autocomplete="off"
+            aria-controls="nu-personas"
+            placeholder="Buscá por apellido, nombre o DNI"
+            [attr.aria-expanded]="personStatus() !== 'idle'"
+            [class]="
+              inputBase + ' pl-9 ' + (personStatus() !== 'idle' ? 'border-neutral-900' : inputOk)
+            "
+            [value]="personQuery()"
+            (input)="onPersonQuery(personInput.value)"
+          />
+          @if (personStatus() !== 'idle') {
+            <div
+              id="nu-personas"
+              role="listbox"
+              aria-label="Resultados"
+              class="absolute top-11 right-0 left-0 z-50 flex max-h-72 flex-col overflow-y-auto rounded-lg border bg-white p-1"
+            >
+              @switch (personStatus()) {
+                @case ('loading') {
+                  <div
+                    role="status"
+                    class="flex items-center gap-2 px-3 py-2 text-sm text-neutral-500"
+                  >
+                    <span
+                      class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+                      aria-hidden="true"
+                    ></span>
+                    Buscando…
+                  </div>
+                }
+                @case ('error') {
+                  <p role="alert" class="px-3 py-2 text-sm text-danger">
+                    No pudimos buscar personas. Probá de nuevo en unos minutos.
+                  </p>
+                }
+                @default {
+                  @if (personResults().length === 0) {
+                    <div class="flex flex-col items-center gap-3 px-4 py-6 text-center">
+                      <span
+                        class="flex size-9 items-center justify-center rounded-full bg-neutral-100 text-neutral-600"
+                      >
+                        <svg lucideSearchX [size]="16" aria-hidden="true"></svg>
+                      </span>
+                      <div class="flex flex-col gap-0.5">
+                        <div class="text-base font-semibold">No encontramos a nadie</div>
+                        <p class="text-sm text-neutral-500">
+                          Probá con otro apellido o con el DNI, o creala desde acá.
+                        </p>
+                      </div>
+                      <button type="button" [class]="secondaryButton" (click)="createPerson()">
+                        <svg lucideUserPlus [size]="16" aria-hidden="true"></svg>
+                        Crear persona nueva
+                      </button>
+                    </div>
+                  } @else {
+                    @for (result of personResults(); track result.id) {
+                      @if (result.user; as existing) {
+                        <div
+                          role="option"
+                          aria-disabled="true"
+                          aria-selected="false"
+                          class="flex cursor-not-allowed items-center justify-between gap-4 rounded-md px-3 py-2"
+                        >
+                          <span class="flex min-w-0 flex-col gap-0.5">
+                            <span class="text-sm font-semibold text-neutral-400">
+                              {{ formatPerson(result) }}
+                            </span>
+                            <span class="text-xs text-neutral-400">{{ resultMeta(result) }}</span>
+                          </span>
+                          <span
+                            class="flex items-center gap-1.5 text-xs whitespace-nowrap text-neutral-400"
+                          >
+                            <svg lucideLock [size]="14" aria-hidden="true"></svg>
+                            {{
+                              existing.isActive
+                                ? 'Ya tiene usuario'
+                                : 'Ya tiene usuario, desactivado'
+                            }}
+                          </span>
+                        </div>
+                      } @else {
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected="false"
+                          class="flex w-full cursor-pointer items-center justify-between gap-4 rounded-md px-3 py-2 text-left hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900"
+                          (click)="choosePerson(result)"
+                        >
+                          <span class="flex min-w-0 flex-col gap-0.5">
+                            <span class="text-sm font-semibold">{{ formatPerson(result) }}</span>
+                            <span class="text-xs text-neutral-500">{{ resultMeta(result) }}</span>
+                          </span>
+                          <span class="text-sm font-semibold whitespace-nowrap">Seleccionar</span>
+                        </button>
+                      }
+                    }
+                    <div role="separator" class="my-1 h-px flex-none bg-neutral-200"></div>
+                    <button
+                      type="button"
+                      class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-semibold whitespace-nowrap hover:bg-neutral-100"
+                      (click)="createPerson()"
+                    >
+                      <svg lucideUserPlus [size]="16" aria-hidden="true"></svg>
+                      Crear persona nueva
+                    </button>
+                  }
+                }
+              }
+            </div>
+          }
+        </div>
+        <div class="help-text">Socias o no: cualquier persona registrada en el club.</div>
+      </div>
+    }
+
+    <!-- Correo -->
+    <div class="flex flex-col gap-1.5">
+      <label for="nu-correo" class="field-label">Correo</label>
+      <input
+        #emailInput
+        id="nu-correo"
+        type="text"
+        inputmode="email"
+        autocomplete="off"
+        spellcheck="false"
+        maxlength="120"
+        placeholder="Ej.: nombre@correo.com.ar"
+        [class]="inputBase + ' ' + (emailError() || emailDuplicate() ? 'border-danger' : inputOk)"
+        [value]="email()"
+        [attr.aria-invalid]="emailError() || emailDuplicate() ? true : null"
+        [attr.aria-describedby]="emailError() || emailDuplicate() ? 'nu-correo-error' : null"
+        (input)="onEmail(emailInput.value)"
+      />
+      @if (emailDuplicate(); as holder) {
+        <div id="nu-correo-error" class="flex items-center gap-1.5 text-xs text-danger">
+          <svg lucideCircleX [size]="14" aria-hidden="true" class="flex-none"></svg>
+          <span>
+            Este correo ya lo usa <span class="font-semibold">{{ formatPerson(holder) }}</span
+            >.
+          </span>
+        </div>
+      } @else if (emailError(); as message) {
+        <app-field-error errorId="nu-correo-error" [message]="message" />
+      } @else if (emailIsSuggested() && !isEdit()) {
+        <div class="help-text text-pretty">
+          Lo tomamos del contacto de la persona. Podés cambiarlo.
+        </div>
+      }
+    </div>
+
+    <div class="h-px flex-none bg-neutral-200"></div>
+
+    <!-- Roles -->
+    <div role="group" aria-labelledby="nu-roles" class="flex flex-col gap-1.5">
+      <div id="nu-roles" class="subsection-title">Roles</div>
+      <div class="flex flex-col">
+        @for (option of roleOptions; track option.role) {
+          @let checked = hasRole(option.role);
+          @if (isLocked(option.role)) {
+            <div
+              aria-disabled="true"
+              class="flex h-10 cursor-not-allowed items-center gap-3 text-sm text-neutral-500"
+            >
+              <span
+                role="checkbox"
+                aria-checked="true"
+                aria-disabled="true"
+                [attr.aria-label]="option.label"
+                class="flex size-4 flex-none items-center justify-center rounded-xs border border-neutral-400 bg-neutral-400 text-white"
+              >
+                <svg lucideCheck [size]="12" aria-hidden="true"></svg>
+              </span>
+              <span class="flex-1">{{ option.label }}</span>
+              <svg lucideLock [size]="14" aria-hidden="true" class="text-neutral-400"></svg>
+            </div>
+          } @else {
+            <button
+              type="button"
+              role="checkbox"
+              [attr.aria-checked]="checked"
+              class="flex h-10 cursor-pointer items-center gap-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+              (click)="toggleRole(option.role)"
+            >
+              <span
+                class="flex size-4 flex-none items-center justify-center rounded-xs border text-white"
+                [class]="
+                  checked ? 'border-neutral-900 bg-neutral-900' : 'border-neutral-300 bg-white'
+                "
+              >
+                @if (checked) {
+                  <svg lucideCheck [size]="12" aria-hidden="true"></svg>
+                }
+              </span>
+              <span>{{ option.label }}</span>
+            </button>
+          }
+        }
+      </div>
+      <div class="help-text text-pretty">
+        {{ isSelf() ? 'No podés quitarte el rol de administrador.' : 'Elegí al menos uno.' }}
+      </div>
+    </div>
+
+    <!-- Avisos -->
+    @if (collectorWarning(); as person) {
+      <div
+        role="status"
+        class="flex gap-2 rounded-lg border border-warning-border bg-warning-bg p-3 text-sm text-warning"
+      >
+        <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+        <span class="text-pretty">
+          <span class="font-semibold">{{ person.name }}</span> todavía no tiene alta en Cobradores:
+          no va a ver ninguna cartera hasta que se la des.
+        </span>
+      </div>
+    }
+    @if (isEdit()) {
+      @if (rolesChanged()) {
+        <div
+          role="status"
+          class="flex gap-2 rounded-lg border border-info-border bg-info-bg p-3 text-sm text-info"
+        >
+          <svg lucideInfo [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+          <span class="text-pretty">
+            @if (isSelf()) {
+              Al guardar se cierran tus sesiones abiertas, también esta. Volvé a entrar para usar
+              los roles nuevos.
+            } @else {
+              Al guardar se cierran sus sesiones abiertas. Cuando vuelva a entrar va a tener los
+              roles nuevos.
+            }
+          </span>
+        </div>
+      }
+      @if (emailChanged() && trimmedEmail()) {
+        <div
+          role="status"
+          class="flex gap-2 rounded-lg border border-info-border bg-info-bg p-3 text-sm text-info"
+        >
+          <svg lucideInfo [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+          <span class="text-pretty">
+            Va a entrar con el correo nuevo; con el anterior ya no va a poder.
+            @if (user()?.status === 'PENDING') {
+              El enlace que tenía pendiente deja de servir.
+            }
+          </span>
+        </div>
+      }
+    } @else if (chosenPerson() && trimmedEmail()) {
+      <div
+        role="status"
+        class="flex gap-2 rounded-lg border border-info-border bg-info-bg p-3 text-sm text-info"
+      >
+        <svg lucideInfo [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+        <span class="text-pretty">
+          Le vamos a mandar un correo a <span class="font-semibold">{{ trimmedEmail() }}</span> con
+          un enlace para que defina su contraseña. El enlace vence en 12 horas.
+        </span>
+      </div>
+    }
+  </form>
+
+  <ng-container modal-footer>
+    <button type="button" [class]="secondaryButton" [disabled]="saving()" (click)="closed.emit()">
+      <svg lucideX [size]="16" aria-hidden="true"></svg>
+      Cancelar
+    </button>
+    <button
+      type="submit"
+      form="user-form"
+      class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white enabled:hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+      [disabled]="!canSubmit()"
+      [attr.aria-busy]="saving() ? true : null"
+    >
+      @if (saving()) {
+        <span
+          class="inline-block size-3.5 animate-spin rounded-full border-2 border-white/35 border-t-white"
+          aria-hidden="true"
+        ></span>
+        {{ isEdit() ? 'Guardando cambios…' : 'Creando usuario…' }}
+      } @else if (isEdit()) {
+        <svg lucideSave [size]="16" aria-hidden="true"></svg>
+        Guardar cambios
+      } @else {
+        <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+        Crear usuario
+      }
+    </button>
+  </ng-container>
+</app-modal>

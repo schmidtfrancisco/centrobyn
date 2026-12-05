@@ -24,6 +24,8 @@ public interface UserRepository extends JpaRepository<User, Integer> {
             """)
     Optional<User> findForLogin(@Param("email") String normalizedEmail);
 
+    Optional<User> findByPersonId(Integer personId);
+
     @Modifying
     @Query("update User u set u.lastLoginAt = :at where u.id = :id")
     int updateLastLoginAt(@Param("id") Integer id, @Param("at") Instant at);

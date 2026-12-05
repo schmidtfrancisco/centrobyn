@@ -1,6 +1,7 @@
 package ar.org.centroblancoynegro.gestion.config;
 
 import ar.org.centroblancoynegro.gestion.auth.CsrfCookieFilter;
+import ar.org.centroblancoynegro.gestion.auth.ExpiredSessionHandler;
 import ar.org.centroblancoynegro.gestion.auth.ForbiddenHandler;
 import ar.org.centroblancoynegro.gestion.auth.LoginHandlers;
 import ar.org.centroblancoynegro.gestion.auth.LoginUserDetailsService;
@@ -9,6 +10,7 @@ import ar.org.centroblancoynegro.gestion.financialaccounts.FinancialAccountContr
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryController;
 import ar.org.centroblancoynegro.gestion.members.MemberController;
 import ar.org.centroblancoynegro.gestion.thirdparties.ThirdPartyController;
+import ar.org.centroblancoynegro.gestion.users.UserController;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -19,17 +21,22 @@ import org.springframework.security.authentication.AccountStatusUserDetailsCheck
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 /**
  * Seguridad de la API.
  *
  * <ul>
  *   <li>Sesión en la memoria del backend (sin Spring Session), en una cookie
- *       HttpOnly. Se permiten varias sesiones abiertas por usuario.</li>
+ *       HttpOnly. Se permiten varias sesiones abiertas por usuario, y se
+ *       registran para poder cerrarlas todas (al desactivar a un usuario o
+ *       cambiarle los roles).</li>
  *   <li>Al entrar se genera un identificador de sesión nuevo (protección contra
  *       la fijación de sesión, el comportamiento por defecto).</li>
  *   <li>CSRF con el token en la cookie XSRF-TOKEN, que vuelve en el encabezado
@@ -47,6 +54,18 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+    }
+
+    /** Las sesiones abiertas de cada usuario, en memoria. */
+    @Bean
+    public SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
+
+    /** Avisa al registro cuando una sesión se cierra o vence, para que la olvide. */
+    @Bean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
     }
 
     /**
@@ -69,12 +88,15 @@ public class SecurityConfig {
                                                    LoginUserDetailsService userDetailsService,
                                                    PasswordEncoder passwordEncoder,
                                                    LoginHandlers loginHandlers,
-                                                   ForbiddenHandler forbiddenHandler) throws Exception {
+                                                   ForbiddenHandler forbiddenHandler,
+                                                   SessionRegistry sessionRegistry,
+                                                   ExpiredSessionHandler expiredSessionHandler) throws Exception {
         String financialAccounts = FinancialAccountController.PATH;
         String memberCategories = MemberCategoryController.PATH;
         String members = MemberController.PATH;
         String familyGroups = FamilyGroupController.PATH;
         String thirdParties = ThirdPartyController.PATH;
+        String users = UserController.PATH;
         http
                 .authenticationManager(new ProviderManager(
                         authenticationProvider(userDetailsService, passwordEncoder)))
@@ -101,6 +123,8 @@ public class SecurityConfig {
                                 .hasAnyRole("ADMIN", "STAFF", "ACCOUNTANT")
                         .requestMatchers(thirdParties, thirdParties + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
+                        // Usuarios y roles (US-96): solo el administrador.
+                        .requestMatchers(users, users + "/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         // La pantalla de ingreso es de Angular: así Spring no genera la suya.
@@ -113,6 +137,11 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(loginHandlers)
                         .accessDeniedHandler(forbiddenHandler))
+                // Sin límite de sesiones por usuario; el registro permite cerrarlas desde afuera.
+                .sessionManagement(session -> session
+                        .maximumSessions(-1)
+                        .sessionRegistry(sessionRegistry)
+                        .expiredSessionStrategy(expiredSessionHandler))
                 .csrf(csrf -> csrf.spa())
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
                 // Sin pedidos guardados: es una API, no hay a dónde volver después de entrar.

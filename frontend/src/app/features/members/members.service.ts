@@ -20,6 +20,10 @@ export interface PersonResult {
   member: { id: number; memberNumber: number; status: MemberStatus } | null;
   isTeacher: boolean;
   thirdParty: { id: number; legalName: string } | null;
+  /** Es cobrador activo. */
+  isCollector: boolean;
+  /** Su usuario, activo o desactivado; `null` si no tiene. */
+  user: { id: number; isActive: boolean } | null;
 }
 
 /** Grupo familiar con los socios que lo forman (`GET /api/family-groups`). */

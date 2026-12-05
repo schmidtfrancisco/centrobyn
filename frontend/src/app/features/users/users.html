@@ -1,0 +1,296 @@
+@let menuItem =
+  'flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap hover:bg-neutral-100';
+@let dangerItem =
+  'flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap text-danger hover:bg-danger-bg';
+@let badge =
+  'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap';
+<div class="flex items-center justify-between gap-6 border-b pb-6">
+  <div class="flex items-center gap-3">
+    <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
+      <svg lucideUserCog [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
+    </span>
+    <h1 class="text-3xl font-semibold tracking-title">Usuarios</h1>
+  </div>
+  @if (status() === 'ready') {
+    <button
+      type="button"
+      class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+      (click)="open({ kind: 'create' })"
+    >
+      <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+      Nuevo usuario
+    </button>
+  }
+</div>
+
+@if (actionError(); as message) {
+  <div
+    role="alert"
+    class="flex gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+  >
+    <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+    <span>{{ message }}</span>
+  </div>
+}
+
+@switch (status()) {
+  @case ('loading') {
+    <div
+      role="status"
+      class="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"
+    >
+      <span
+        class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+        aria-hidden="true"
+      ></span>
+      Cargando los usuarios…
+    </div>
+  }
+  @case ('error') {
+    <div class="flex flex-col items-center gap-3 py-16 text-center">
+      <p class="text-sm text-neutral-500">No pudimos cargar los usuarios.</p>
+      <button
+        type="button"
+        class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold hover:border-neutral-900 hover:bg-neutral-100"
+        (click)="retry()"
+      >
+        <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+        Reintentar
+      </button>
+    </div>
+  }
+  @case ('forbidden') {
+    <div class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+      <span class="flex size-9 items-center justify-center rounded-full bg-neutral-100">
+        <svg lucideShieldX [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+      </span>
+      <div class="text-base font-semibold">No tenés acceso a los usuarios</div>
+      <p class="text-sm text-neutral-500">
+        Los usuarios y sus roles los administra el administrador.
+      </p>
+    </div>
+  }
+  @default {
+    @let columns = 'grid-cols-[minmax(160px,1fr)_224px_152px_184px_128px_28px]';
+    <div role="table" aria-label="Usuarios" class="flex flex-col rounded-lg border bg-white">
+      <div
+        role="row"
+        class="table-header grid h-10 items-center gap-x-4 rounded-t-[7px] border-b bg-neutral-100 px-3"
+        [class]="columns"
+      >
+        <div role="columnheader">Nombre</div>
+        <div role="columnheader">Correo</div>
+        <div role="columnheader">Roles</div>
+        <div role="columnheader">Estado</div>
+        <div role="columnheader" class="text-right">Último ingreso</div>
+        <div role="columnheader"><span class="sr-only">Acciones</span></div>
+      </div>
+
+      @for (user of users(); track user.id; let last = $last) {
+        @let self = isSelf(user);
+        @let name = formatPerson(user.person);
+        <div
+          role="row"
+          class="grid h-11 items-center gap-x-4 px-3 text-sm last:rounded-b-[7px] hover:bg-neutral-100"
+          [class]="columns"
+          [class.border-b]="!last"
+          [class.border-neutral-100]="!last"
+        >
+          <div role="cell" class="flex min-w-0 items-center gap-2">
+            <span class="truncate font-semibold" [title]="name">{{ name }}</span>
+            @if (self) {
+              <span [class]="badge + ' border-neutral-200 bg-neutral-100 text-neutral-600'">
+                <svg lucideUserRound [size]="14" aria-hidden="true"></svg>
+                Vos
+              </span>
+            }
+          </div>
+          <div role="cell" class="truncate" [title]="user.email">{{ user.email }}</div>
+          <div role="cell" class="truncate" [title]="formatRoles(user.roles)">
+            {{ formatRoles(user.roles) }}
+          </div>
+          <div role="cell">
+            @switch (user.status) {
+              @case ('ACTIVE') {
+                <span [class]="badge + ' border-success-border bg-success-bg text-success'">
+                  <svg lucideCircleCheck [size]="14" aria-hidden="true"></svg>
+                  Activo
+                </span>
+              }
+              @case ('PENDING') {
+                <span [class]="badge + ' border-warning-border bg-warning-bg text-warning'">
+                  <svg lucideMail [size]="14" aria-hidden="true"></svg>
+                  Sin activar
+                </span>
+              }
+              @case ('LOCKED') {
+                <span [class]="badge + ' border-danger-border bg-danger-bg text-danger'">
+                  <svg lucideLock [size]="14" aria-hidden="true"></svg>
+                  Bloqueado hasta {{ user.lockedUntil ? formatTimeOrDay(user.lockedUntil) : '' }}
+                </span>
+              }
+              @case ('INACTIVE') {
+                <span [class]="badge + ' border-neutral-200 bg-neutral-100 text-neutral-600'">
+                  <svg lucidePower [size]="14" aria-hidden="true"></svg>
+                  Desactivado
+                </span>
+              }
+            }
+          </div>
+          <div role="cell" class="text-right whitespace-nowrap">
+            @if (user.lastLoginAt) {
+              {{ formatDateTime(user.lastLoginAt) }}
+            } @else {
+              <span class="text-neutral-500">Nunca</span>
+            }
+          </div>
+          <div role="cell" class="relative flex justify-end" data-row-menu>
+            <button
+              type="button"
+              aria-haspopup="menu"
+              [attr.aria-expanded]="openMenuId() === user.id"
+              [attr.aria-label]="'Acciones de ' + name"
+              class="flex size-7 cursor-pointer items-center justify-center rounded-md border text-sm font-semibold hover:border-neutral-200 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+              [class]="
+                openMenuId() === user.id
+                  ? 'border-neutral-200 bg-neutral-100 text-neutral-900'
+                  : 'border-transparent text-neutral-500'
+              "
+              (click)="toggleMenu(user.id, $event)"
+            >
+              ···
+            </button>
+
+            @if (openMenuId() === user.id) {
+              <div
+                role="menu"
+                [attr.aria-label]="'Acciones de ' + name"
+                class="absolute top-[calc(100%+4px)] right-0 z-50 flex w-max min-w-[220px] flex-col rounded-lg border bg-white p-1 text-left"
+                (click)="$event.stopPropagation()"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  [class]="menuItem"
+                  (click)="open({ kind: 'edit', user })"
+                >
+                  <svg lucidePencil [size]="16" aria-hidden="true" class="flex-none"></svg>
+                  Editar
+                </button>
+                @if (user.status === 'INACTIVE') {
+                  <button
+                    type="button"
+                    role="menuitem"
+                    [class]="menuItem"
+                    (click)="open({ kind: 'action', action: 'reactivate', user })"
+                  >
+                    <svg lucideRotateCcw [size]="16" aria-hidden="true" class="flex-none"></svg>
+                    Reactivar
+                  </button>
+                } @else {
+                  @if (user.status === 'LOCKED') {
+                    <button
+                      type="button"
+                      role="menuitem"
+                      [class]="menuItem"
+                      (click)="open({ kind: 'action', action: 'unlock', user })"
+                    >
+                      <svg lucideLockOpen [size]="16" aria-hidden="true" class="flex-none"></svg>
+                      Desbloquear
+                    </button>
+                  }
+                  @if (user.status === 'PENDING') {
+                    <button
+                      type="button"
+                      role="menuitem"
+                      [class]="menuItem"
+                      (click)="open({ kind: 'action', action: 'invite', user })"
+                    >
+                      <svg lucideSend [size]="16" aria-hidden="true" class="flex-none"></svg>
+                      Reenviar invitación
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      role="menuitem"
+                      [class]="menuItem"
+                      (click)="open({ kind: 'action', action: 'reset', user })"
+                    >
+                      <svg lucideSend [size]="16" aria-hidden="true" class="flex-none"></svg>
+                      Enviar enlace para cambiar la contraseña
+                    </button>
+                  }
+                  <div role="separator" class="my-1 h-px bg-neutral-200"></div>
+                  @if (self) {
+                    <div class="flex flex-col">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled
+                        aria-disabled="true"
+                        aria-describedby="users-self-deactivate-note"
+                        class="flex w-full cursor-not-allowed items-center gap-2 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap text-neutral-400"
+                      >
+                        <svg lucideLock [size]="16" aria-hidden="true" class="flex-none"></svg>
+                        Desactivar
+                      </button>
+                      <div
+                        id="users-self-deactivate-note"
+                        class="px-3 pb-2 pl-9 text-xs whitespace-nowrap text-neutral-500"
+                      >
+                        No podés desactivar tu propio usuario
+                      </div>
+                    </div>
+                  } @else {
+                    <button
+                      type="button"
+                      role="menuitem"
+                      [class]="dangerItem"
+                      (click)="open({ kind: 'action', action: 'deactivate', user })"
+                    >
+                      <svg lucidePower [size]="16" aria-hidden="true" class="flex-none"></svg>
+                      Desactivar
+                    </button>
+                  }
+                }
+              </div>
+            }
+          </div>
+        </div>
+      } @empty {
+        <div class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+          <span class="flex size-9 items-center justify-center rounded-full bg-neutral-100">
+            <svg lucideUserCog [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+          </span>
+          <div class="text-base font-semibold">Todavía no hay usuarios</div>
+          <p class="text-sm text-neutral-500">
+            Dales usuario a las personas que tienen que entrar al sistema.
+          </p>
+        </div>
+      }
+    </div>
+  }
+}
+
+@let current = dialog();
+@if (current?.kind === 'create') {
+  <app-user-form-dialog
+    [currentUserId]="currentUserId()"
+    (saved)="onChanged($event)"
+    (closed)="closeDialog()"
+  />
+} @else if (current?.kind === 'edit') {
+  <app-user-form-dialog
+    [user]="current.user"
+    [currentUserId]="currentUserId()"
+    (saved)="onChanged($event)"
+    (closed)="closeDialog()"
+  />
+} @else if (current?.kind === 'action') {
+  <app-user-action-dialog
+    [user]="current.user"
+    [kind]="current.action"
+    (done)="onChanged($event)"
+    (closed)="closeDialog()"
+  />
+}

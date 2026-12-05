@@ -639,6 +639,8 @@ export class NewMember implements OnInit, OnDestroy {
       member: duplicate.holder.member ? { ...duplicate.holder.member, status: 'ACTIVE' } : null,
       isTeacher: false,
       thirdParty: null,
+      isCollector: false,
+      user: null,
     };
     this.duplicateDocument.set(null);
     if (isGuardian) {

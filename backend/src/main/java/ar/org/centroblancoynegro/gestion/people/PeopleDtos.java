@@ -16,6 +16,8 @@ public final class PeopleDtos {
      * @param address    lo muestra la persona elegida para vincular a un tercero (US-64)
      * @param member     {@code null} si no es ni fue socia
      * @param thirdParty {@code null} si no es tercero
+     * @param isCollector si es cobrador activo (US-96 avisa si se le da el rol sin serlo)
+     * @param user       su usuario, activo o desactivado; {@code null} si no tiene (US-96)
      */
     public record PersonSearchResult(
             Integer id,
@@ -29,7 +31,9 @@ public final class PeopleDtos {
             String address,
             MemberSummary member,
             @JsonProperty("isTeacher") boolean isTeacher,
-            ThirdPartySummary thirdParty) {
+            ThirdPartySummary thirdParty,
+            @JsonProperty("isCollector") boolean isCollector,
+            UserSummary user) {
     }
 
     /** @param status {@code ACTIVE} o {@code INACTIVE} (dado de baja) */
@@ -37,5 +41,8 @@ public final class PeopleDtos {
     }
 
     public record ThirdPartySummary(Integer id, String legalName) {
+    }
+
+    public record UserSummary(Integer id, @JsonProperty("isActive") boolean isActive) {
     }
 }

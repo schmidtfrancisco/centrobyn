@@ -3,6 +3,7 @@ package ar.org.centroblancoynegro.gestion.people;
 import ar.org.centroblancoynegro.gestion.people.PeopleDtos.MemberSummary;
 import ar.org.centroblancoynegro.gestion.people.PeopleDtos.PersonSearchResult;
 import ar.org.centroblancoynegro.gestion.people.PeopleDtos.ThirdPartySummary;
+import ar.org.centroblancoynegro.gestion.people.PeopleDtos.UserSummary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -15,7 +16,8 @@ import java.util.Locale;
 
 /**
  * Buscador de personas: va contra {@code people}, no contra los roles. Cada
- * resultado dice además si la persona ya es socia, profesora o tercero.
+ * resultado dice además si la persona ya es socia, profesora, tercero,
+ * cobradora o usuaria.
  */
 @Repository
 public class PersonSearchRepository {
@@ -30,9 +32,12 @@ public class PersonSearchRepository {
                    p.document_number, p.birth_date, p.email, p.phone, p.address,
                    m.id AS member_id, m.member_number, m.status::text AS member_status,
                    EXISTS (SELECT 1 FROM teachers t WHERE t.person_id = p.id) AS is_teacher,
-                   tp.id AS third_party_id, tp.legal_name AS third_party_name
+                   tp.id AS third_party_id, tp.legal_name AS third_party_name,
+                   EXISTS (SELECT 1 FROM collectors c WHERE c.person_id = p.id AND c.is_active) AS is_collector,
+                   u.id AS user_id, u.is_active AS user_active
             FROM people p
             LEFT JOIN members m ON m.person_id = p.id
+            LEFT JOIN users u ON u.person_id = p.id
             LEFT JOIN LATERAL (SELECT t.id, t.legal_name FROM third_parties t
                                WHERE t.person_id = p.id ORDER BY t.id LIMIT 1) tp ON true
             """;
@@ -86,6 +91,8 @@ public class PersonSearchRepository {
         int thirdPartyId = rs.getInt("third_party_id");
         ThirdPartySummary thirdParty = rs.wasNull() ? null
                 : new ThirdPartySummary(thirdPartyId, rs.getString("third_party_name"));
+        int userId = rs.getInt("user_id");
+        UserSummary user = rs.wasNull() ? null : new UserSummary(userId, rs.getBoolean("user_active"));
         return new PersonSearchResult(
                 rs.getInt("id"),
                 rs.getString("first_name"),
@@ -98,6 +105,8 @@ public class PersonSearchRepository {
                 rs.getString("address"),
                 member,
                 rs.getBoolean("is_teacher"),
-                thirdParty);
+                thirdParty,
+                rs.getBoolean("is_collector"),
+                user);
     }
 }

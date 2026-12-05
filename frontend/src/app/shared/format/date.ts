@@ -84,3 +84,41 @@ export function ageOn(birthIso: string, onIso: string): number {
   const [y, m, d] = onIso.split('-').map(Number);
   return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
 }
+
+const CLUB_DATE_TIME = new Intl.DateTimeFormat('es-AR', {
+  timeZone: CLUB_TIME_ZONE,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** Las partes de un instante en la zona del club, con dos cifras. */
+function clubParts(instant: string): Record<'day' | 'month' | 'year' | 'hour' | 'minute', string> {
+  const parts = Object.fromEntries(
+    CLUB_DATE_TIME.formatToParts(new Date(instant)).map((part) => [part.type, part.value]),
+  );
+  return {
+    day: parts['day'],
+    month: parts['month'],
+    year: parts['year'],
+    hour: parts['hour'],
+    minute: parts['minute'],
+  };
+}
+
+/** Instante → `12/08/2026 17:40`, en la hora del club. */
+export function formatDateTime(instant: string): string {
+  const p = clubParts(instant);
+  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
+}
+
+/** Instante → `18:45` si es hoy en el club; si no, `13/12 18:45`. */
+export function formatTimeOrDay(instant: string, now: Date = new Date()): string {
+  const p = clubParts(instant);
+  const today = todayIso(now);
+  const time = `${p.hour}:${p.minute}`;
+  return `${p.year}-${p.month}-${p.day}` === today ? time : `${p.day}/${p.month} ${time}`;
+}
