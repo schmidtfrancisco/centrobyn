@@ -1,0 +1,376 @@
+@let card = 'flex flex-col gap-6 rounded-lg border bg-white p-8';
+@let input = 'h-10 w-full rounded-md border bg-white px-3 text-sm tabular-nums outline-none';
+@let ok = 'border-neutral-200 hover:border-neutral-300 focus:border-neutral-900';
+@let suffix =
+  'pointer-events-none absolute top-0 right-3 flex h-10 items-center text-sm text-neutral-500';
+@let warningBanner =
+  'flex items-start gap-2 rounded-lg border border-warning-border bg-warning-bg p-3 text-sm text-warning';
+
+<div class="flex items-center gap-3 border-b pb-6">
+  <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
+    <svg lucideSettings [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
+  </span>
+  <h1 class="text-3xl font-semibold tracking-title">Configuración del club</h1>
+</div>
+
+@switch (status()) {
+  @case ('loading') {
+    <div
+      role="status"
+      class="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"
+    >
+      <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+      Cargando la configuración…
+    </div>
+  }
+  @case ('error') {
+    <div class="flex flex-col items-center gap-3 py-16 text-center">
+      <p class="text-sm text-neutral-500">No pudimos cargar la configuración del club.</p>
+      <button
+        type="button"
+        class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold hover:border-neutral-900 hover:bg-neutral-100"
+        (click)="load()"
+      >
+        <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+        Reintentar
+      </button>
+    </div>
+  }
+  @case ('forbidden') {
+    <div class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+      <span class="flex size-9 items-center justify-center rounded-full bg-neutral-100">
+        <svg lucideShieldX [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+      </span>
+      <div class="text-base font-semibold">No tenés acceso a la configuración del club</div>
+      <p class="text-sm text-neutral-500">La configuración del club la edita el administrador.</p>
+    </div>
+  }
+  @default {
+    <form
+      class="flex flex-1 flex-col gap-6"
+      novalidate
+      (submit)="$event.preventDefault(); requestSave()"
+    >
+      <div class="flex w-[720px] flex-col gap-6 self-center">
+        @if (warnings().length > 0 || saveError()) {
+          <div class="flex flex-col gap-2">
+            @if (saveError(); as message) {
+              <div
+                role="alert"
+                class="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+              >
+                <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+                <span class="text-pretty">{{ message }}</span>
+              </div>
+            }
+            @for (warning of warnings(); track warning) {
+              <div role="status" [class]="warningBanner">
+                <svg
+                  lucideTriangleAlert
+                  [size]="16"
+                  aria-hidden="true"
+                  class="mt-0.5 flex-none"
+                ></svg>
+                <span class="text-pretty">{{ warning }}</span>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Club -->
+        <section [class]="card" aria-labelledby="cs-club">
+          <h2 id="cs-club" class="subsection-title">Club</h2>
+          <div class="flex flex-col gap-1.5">
+            <label for="cs-name" class="field-label">Nombre del club</label>
+            <input
+              id="cs-name"
+              type="text"
+              maxlength="120"
+              autocomplete="off"
+              [class]="input + ' ' + (errors().clubName ? 'border-danger' : ok)"
+              [value]="clubName()"
+              (input)="clubName.set($any($event.target).value); edited('clubName')"
+            />
+            <app-field-error [message]="errors().clubName ?? null" />
+          </div>
+        </section>
+
+        <!-- Plazos de cobranza -->
+        <section [class]="card" aria-labelledby="cs-terms">
+          <h2 id="cs-terms" class="subsection-title">Plazos de cobranza</h2>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="cs-grace" class="field-label">Días de tolerancia</label>
+            <div class="relative w-40">
+              <input
+                id="cs-grace"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                aria-describedby="cs-grace-help"
+                [attr.aria-invalid]="errors().gracePeriodDays ? true : null"
+                [class]="input + ' pr-12 ' + (errors().gracePeriodDays ? 'border-danger' : ok)"
+                [value]="grace()"
+                (input)="grace.set($any($event.target).value); edited('gracePeriodDays')"
+              />
+              <span [class]="suffix">días</span>
+            </div>
+            @if (errors().gracePeriodDays; as message) {
+              <app-field-error errorId="cs-grace-help" [message]="message" />
+            } @else {
+              <div id="cs-grace-help" class="help-text text-pretty">
+                Entre 0 y 90. Cuántos días después del vencimiento un socio con deuda sigue
+                figurando al día.
+              </div>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="cs-due" class="field-label">Día de vencimiento</label>
+            <div class="w-40">
+              <input
+                id="cs-due"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                aria-describedby="cs-due-help"
+                [attr.aria-invalid]="errors().paymentDueDay ? true : null"
+                [class]="input + ' ' + (errors().paymentDueDay ? 'border-danger' : ok)"
+                [value]="dueDay()"
+                (input)="dueDay.set($any($event.target).value); edited('paymentDueDay')"
+              />
+            </div>
+            @if (errors().paymentDueDay; as message) {
+              <app-field-error errorId="cs-due-help" [message]="message" />
+            } @else {
+              <div id="cs-due-help" class="help-text text-pretty">
+                Entre 1 y 28, para que exista en todos los meses. Los períodos ya creados conservan
+                el vencimiento que tenían.
+              </div>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="cs-morosity" class="field-label">Morosidad prolongada</label>
+            <div class="relative w-40">
+              <input
+                id="cs-morosity"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                aria-describedby="cs-morosity-help"
+                [attr.aria-invalid]="errors().morosityProlongedDays ? true : null"
+                [class]="
+                  input + ' pr-12 ' + (errors().morosityProlongedDays ? 'border-danger' : ok)
+                "
+                [value]="morosity()"
+                (input)="morosity.set($any($event.target).value); edited('morosityProlongedDays')"
+              />
+              <span [class]="suffix">días</span>
+            </div>
+            @if (errors().morosityProlongedDays; as message) {
+              <app-field-error errorId="cs-morosity-help" [message]="message" />
+            } @else {
+              <div id="cs-morosity-help" class="help-text text-pretty">
+                Tiene que ser mayor que la tolerancia. Pasado este plazo, el socio figura entre los
+                candidatos a baja.
+              </div>
+            }
+          </div>
+        </section>
+
+        <!-- Valores por defecto -->
+        @let current = saved();
+        <section [class]="card" aria-labelledby="cs-defaults">
+          <h2 id="cs-defaults" class="subsection-title">Valores por defecto</h2>
+
+          <div class="flex flex-col gap-1.5">
+            <span id="cs-category-label" class="field-label">Categoría de socio pleno</span>
+            <app-option-select
+              labelId="cs-category-label"
+              describedBy="cs-category-help"
+              placeholder="Elegí una categoría"
+              emptyText="No hay categorías activas."
+              [options]="categoryOptions()"
+              [value]="categoryId()"
+              [currentLabel]="
+                current?.fullMemberCategory?.id === categoryId()
+                  ? (current?.fullMemberCategory?.name ?? null)
+                  : null
+              "
+              [inactiveBadge]="
+                current?.fullMemberCategory?.id === categoryId() &&
+                current?.fullMemberCategory?.isActive === false
+                  ? 'Inactiva'
+                  : null
+              "
+              [disabled]="categoryLocked()"
+              [invalid]="!!errors().fullMemberCategoryId"
+              (changed)="categoryId.set($event); edited('fullMemberCategoryId')"
+            />
+            @if (errors().fullMemberCategoryId; as message) {
+              <app-field-error errorId="cs-category-help" [message]="message" />
+            } @else if (categoryLocked()) {
+              <div id="cs-category-help" class="help-text text-pretty">
+                No se puede cambiar porque ya hay grupos creados: sus tarifas de socio pleno
+                dependen de esta categoría.
+              </div>
+            } @else {
+              <div id="cs-category-help" class="help-text">
+                Su tarifa es la que se usa al crear los grupos.
+              </div>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <span id="cs-concept-label" class="field-label">Concepto de inscripción</span>
+            <app-option-select
+              labelId="cs-concept-label"
+              describedBy="cs-concept-help"
+              placeholder="Elegí un concepto"
+              emptyText="No hay conceptos esporádicos activos."
+              [options]="conceptOptions()"
+              [value]="conceptId()"
+              [currentLabel]="
+                current?.enrollmentConcept?.id === conceptId()
+                  ? (current?.enrollmentConcept?.name ?? null)
+                  : null
+              "
+              [inactiveBadge]="
+                current?.enrollmentConcept?.id === conceptId() &&
+                current?.enrollmentConcept?.isActive === false
+                  ? 'Inactivo'
+                  : null
+              "
+              [invalid]="!!errors().enrollmentConceptId"
+              (changed)="conceptId.set($event); edited('enrollmentConceptId')"
+            />
+            @if (errors().enrollmentConceptId; as message) {
+              <app-field-error errorId="cs-concept-help" [message]="message" />
+            } @else {
+              <div id="cs-concept-help" class="help-text">
+                Los cargos de inscripción ya generados conservan su concepto.
+              </div>
+            }
+          </div>
+        </section>
+
+        <!-- Talonario de recibos -->
+        <section [class]="card" aria-labelledby="cs-books">
+          <h2 id="cs-books" class="subsection-title">Talonario de recibos</h2>
+          @for (book of receiptBooks; track book.key) {
+            @let field = bookField(book.key);
+            <div
+              class="flex flex-col gap-2"
+              role="group"
+              [attr.aria-labelledby]="'cs-book-' + book.key"
+            >
+              <div [id]="'cs-book-' + book.key" class="text-sm font-semibold">{{ book.label }}</div>
+              @if (bookEditable(book.key)) {
+                <div class="flex flex-col gap-1.5">
+                  <label [for]="'cs-first-' + book.key" class="field-label">
+                    Número del primer recibo
+                  </label>
+                  <div class="w-40">
+                    <input
+                      [id]="'cs-first-' + book.key"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="off"
+                      [attr.aria-describedby]="'cs-first-help-' + book.key"
+                      [attr.aria-invalid]="errors()[field] ? true : null"
+                      [class]="input + ' ' + (errors()[field] ? 'border-danger' : ok)"
+                      [value]="firstNumbers[book.key]()"
+                      (input)="firstNumbers[book.key].set($any($event.target).value); edited(field)"
+                    />
+                  </div>
+                  @if (errors()[field]; as message) {
+                    <app-field-error [errorId]="'cs-first-help-' + book.key" [message]="message" />
+                  } @else {
+                    <div [id]="'cs-first-help-' + book.key" class="help-text text-pretty">
+                      {{ firstReceiptHelp(book.key) }}
+                    </div>
+                  }
+                </div>
+              } @else {
+                <div class="flex flex-col gap-1.5">
+                  <div class="field-label">Próximo recibo</div>
+                  <div class="flex h-10 items-center gap-1.5 text-sm font-semibold tabular-nums">
+                    <svg lucideLock [size]="16" aria-hidden="true" class="flex-none"></svg>
+                    N° {{ formatReceiptNumber(current!.receiptBooks[book.key].nextNumber) }}
+                  </div>
+                  <div class="help-text text-pretty">
+                    Ya se emitieron recibos: la numeración sigue sola y no se puede cambiar.
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </section>
+      </div>
+
+      <!-- Acciones -->
+      <div
+        class="sticky -bottom-8 z-10 -mx-8 -mb-8 mt-auto flex flex-none items-center justify-end gap-2 border-t bg-white px-8 py-4"
+      >
+        @if (justSaved()) {
+          <div role="status" class="mr-1 flex items-center gap-2 text-sm text-success">
+            <svg lucideCircleCheck [size]="16" aria-hidden="true"></svg>
+            Cambios guardados
+          </div>
+        }
+        <button
+          type="button"
+          class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold whitespace-nowrap text-neutral-900 enabled:hover:border-neutral-900 enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+          [disabled]="!dirty() || saving()"
+          (click)="discard()"
+        >
+          <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+          Descartar cambios
+        </button>
+        <button
+          type="submit"
+          class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-neutral-900 bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white enabled:hover:border-neutral-700 enabled:hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+          [disabled]="!canSave()"
+        >
+          @if (saving()) {
+            <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+            Guardando…
+          } @else {
+            <svg lucideSave [size]="16" aria-hidden="true"></svg>
+            Guardar cambios
+          }
+        </button>
+      </div>
+    </form>
+
+    @if (confirmingTolerance()) {
+      <app-modal
+        title="Cambiar los días de tolerancia"
+        size="confirm"
+        [icon]="toleranceIcon"
+        (closed)="confirmingTolerance.set(false)"
+      >
+        <p class="text-sm text-pretty">{{ toleranceMessage() }}</p>
+        <ng-container modal-footer>
+          <button
+            type="button"
+            class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-neutral-200 bg-white px-4 text-sm font-semibold whitespace-nowrap text-neutral-900 hover:border-neutral-300 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+            (click)="confirmingTolerance.set(false)"
+          >
+            <svg lucideX [size]="16" aria-hidden="true"></svg>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+            (click)="save()"
+          >
+            <svg lucideSave [size]="16" aria-hidden="true"></svg>
+            Guardar cambios
+          </button>
+        </ng-container>
+      </app-modal>
+    }
+  }
+}

@@ -5,6 +5,8 @@ import ar.org.centroblancoynegro.gestion.auth.ExpiredSessionHandler;
 import ar.org.centroblancoynegro.gestion.auth.ForbiddenHandler;
 import ar.org.centroblancoynegro.gestion.auth.LoginHandlers;
 import ar.org.centroblancoynegro.gestion.auth.LoginUserDetailsService;
+import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptController;
+import ar.org.centroblancoynegro.gestion.clubsettings.ClubSettingsController;
 import ar.org.centroblancoynegro.gestion.familygroups.FamilyGroupController;
 import ar.org.centroblancoynegro.gestion.financialaccounts.FinancialAccountController;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryController;
@@ -97,6 +99,8 @@ public class SecurityConfig {
         String familyGroups = FamilyGroupController.PATH;
         String thirdParties = ThirdPartyController.PATH;
         String users = UserController.PATH;
+        String clubSettings = ClubSettingsController.PATH;
+        String billableConcepts = BillableConceptController.PATH;
         http
                 .authenticationManager(new ProviderManager(
                         authenticationProvider(userDetailsService, passwordEncoder)))
@@ -125,6 +129,11 @@ public class SecurityConfig {
                                 .hasAnyRole("ADMIN", "STAFF")
                         // Usuarios y roles (US-96): solo el administrador.
                         .requestMatchers(users, users + "/**").hasRole("ADMIN")
+                        // Configuración del club (US-99): solo el administrador.
+                        .requestMatchers(clubSettings, clubSettings + "/**").hasRole("ADMIN")
+                        // Conceptos cobrables: los ve cualquiera con sesión (otras pantallas los eligen).
+                        .requestMatchers(HttpMethod.GET, billableConcepts, billableConcepts + "/**")
+                                .authenticated()
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         // La pantalla de ingreso es de Angular: así Spring no genera la suya.

@@ -47,6 +47,12 @@ const featureRoutes: Routes = [
     title: `Usuarios · ${APP_NAME}`,
     loadComponent: () => import('./features/users/users').then((m) => m.Users),
   },
+  {
+    path: 'configuracion',
+    title: `Configuración del club · ${APP_NAME}`,
+    loadComponent: () =>
+      import('./features/club-settings/club-settings').then((m) => m.ClubSettingsPage),
+  },
 ];
 
 /** Acciones que ya funcionan desde una opción del menú que todavía no tiene pantalla. */
