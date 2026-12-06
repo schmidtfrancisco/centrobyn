@@ -19,10 +19,13 @@ CREATE TABLE disciplines (
   is_active                  BOOLEAN        NOT NULL DEFAULT true,
   suggested_fee_amount       DECIMAL(12,2),
   default_income_account_id  INT,
+  color_hex                  CHAR(7)        NOT NULL DEFAULT '#9CA3AF',
+  icon                       VARCHAR(40)    NOT NULL,
   created_at                 TIMESTAMPTZ    NOT NULL DEFAULT now(),
   updated_at                 TIMESTAMPTZ    NOT NULL DEFAULT now(),
 
   CONSTRAINT ux_disciplines_code UNIQUE (code),
+  CONSTRAINT ck_disciplines_color CHECK (color_hex ~ '^#[0-9A-Fa-f]{6}$'),
   CONSTRAINT fk_disciplines_income_account
     FOREIGN KEY (default_income_account_id) REFERENCES accounts (id),
 
@@ -30,6 +33,8 @@ CREATE TABLE disciplines (
   CONSTRAINT ck_disciplines_fee
     CHECK (suggested_fee_amount IS NULL OR suggested_fee_amount >= 0)
 );
+
+CREATE UNIQUE INDEX ux_disciplines_name ON disciplines (lower(name));
 
 
 -- ---------------------------------------------------------------------
