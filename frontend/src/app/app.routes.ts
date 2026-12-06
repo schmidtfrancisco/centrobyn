@@ -26,6 +26,11 @@ const featureRoutes: Routes = [
       import('./features/member-categories/member-categories').then((m) => m.MemberCategories),
   },
   {
+    path: 'disciplinas',
+    title: `Disciplinas · ${APP_NAME}`,
+    loadComponent: () => import('./features/disciplines/disciplines').then((m) => m.Disciplines),
+  },
+  {
     path: 'plan-de-cuentas',
     title: `Plan de cuentas · ${APP_NAME}`,
     loadComponent: () => import('./features/accounts/account-plan').then((m) => m.AccountPlan),

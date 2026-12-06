@@ -1,0 +1,251 @@
+<div class="flex items-center justify-between gap-6 border-b pb-6">
+  <div class="flex items-center gap-3">
+    <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
+      <svg lucideTrophy [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
+    </span>
+    <h1 class="text-3xl font-semibold tracking-title">Disciplinas</h1>
+  </div>
+  @if (canManage()) {
+    <button
+      type="button"
+      class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+      (click)="open({ kind: 'create' })"
+    >
+      <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+      Nueva disciplina
+    </button>
+  }
+</div>
+
+@if (actionError(); as message) {
+  <div
+    role="alert"
+    class="flex gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+  >
+    <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+    <span>{{ message }}</span>
+  </div>
+}
+
+@switch (status()) {
+  @case ('loading') {
+    <div
+      role="status"
+      class="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"
+    >
+      <span
+        class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+        aria-hidden="true"
+      ></span>
+      Cargando las disciplinas…
+    </div>
+  }
+  @case ('error') {
+    <div class="flex flex-col items-center gap-3 py-16 text-center">
+      <p class="text-sm text-neutral-500">No pudimos cargar las disciplinas.</p>
+      <button
+        type="button"
+        class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border bg-white px-4 text-sm font-semibold hover:bg-neutral-100"
+        (click)="retry()"
+      >
+        <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+        Reintentar
+      </button>
+    </div>
+  }
+  @default {
+    <div class="flex items-center gap-3">
+      <label for="show-inactive" class="cursor-pointer">Ver también las inactivas</label>
+      <button
+        id="show-inactive"
+        type="button"
+        role="switch"
+        [attr.aria-checked]="showInactive()"
+        class="relative h-5 w-9 flex-none cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+        [class]="showInactive() ? 'bg-neutral-900' : 'bg-neutral-300'"
+        (click)="showInactive.set(!showInactive())"
+      >
+        <span
+          class="absolute top-0.5 size-4 rounded-full bg-white transition-[left] duration-100"
+          [class]="showInactive() ? 'left-[18px]' : 'left-0.5'"
+        ></span>
+      </button>
+    </div>
+
+    @let columns =
+      canManage()
+        ? 'grid-cols-[96px_minmax(200px,1fr)_260px_140px_120px_28px]'
+        : 'grid-cols-[96px_minmax(200px,1fr)_260px_140px_120px]';
+    <div role="table" aria-label="Disciplinas" class="flex flex-col rounded-lg border bg-white">
+      <div
+        role="row"
+        class="table-header grid h-10 items-center gap-x-4 rounded-t-[7px] border-b bg-neutral-100 px-3"
+        [class]="columns"
+      >
+        <div role="columnheader">Código</div>
+        <div role="columnheader">Disciplina</div>
+        <div role="columnheader">Cuenta sugerida</div>
+        <div role="columnheader" class="text-right whitespace-nowrap">Precio sugerido</div>
+        <div role="columnheader">Estado</div>
+        @if (canManage()) {
+          <div role="columnheader"><span class="sr-only">Acciones</span></div>
+        }
+      </div>
+
+      @for (discipline of visible(); track discipline.id; let last = $last) {
+        <div
+          role="row"
+          class="grid h-11 items-center gap-x-4 px-3 text-sm hover:bg-neutral-100"
+          [class]="columns"
+          [class.rounded-b-[7px]]="last"
+          [class.border-b]="!last"
+          [class.border-neutral-100]="!last"
+        >
+          <div role="cell" class="truncate font-semibold" [title]="discipline.code ?? ''">
+            @if (discipline.code) {
+              {{ discipline.code }}
+            } @else {
+              <span class="font-normal text-neutral-400">—</span>
+            }
+          </div>
+          <div role="cell" class="flex min-w-0 items-start gap-2">
+            <app-discipline-icon
+              class="pt-0.5"
+              [icon]="discipline.icon"
+              [color]="discipline.colorHex"
+            />
+            <div class="flex min-w-0 flex-col">
+              <div class="truncate font-semibold" [title]="discipline.name">
+                {{ discipline.name }}
+              </div>
+              @if (discipline.description; as description) {
+                <div class="truncate text-xs text-neutral-500" [title]="description">
+                  {{ description }}
+                </div>
+              }
+            </div>
+          </div>
+          <div role="cell" class="truncate">
+            @if (discipline.incomeAccount; as account) {
+              <span [title]="account.numberCode + ' ' + account.name">
+                <span class="text-neutral-500">{{ account.numberCode }}</span> {{ account.name }}
+              </span>
+            } @else {
+              <span class="text-neutral-500">Sin sugerencia</span>
+            }
+          </div>
+          <div role="cell" class="text-right whitespace-nowrap">
+            @if (discipline.suggestedFeeAmount !== null) {
+              {{ formatMoney(discipline.suggestedFeeAmount) }}
+            } @else {
+              <span class="text-neutral-500">Sin sugerencia</span>
+            }
+          </div>
+          <div role="cell">
+            @if (discipline.isActive) {
+              <span
+                class="inline-flex items-center gap-1 rounded-md border border-success-border bg-success-bg px-2 py-0.5 text-xs font-semibold text-success"
+              >
+                <svg lucideCircleCheck [size]="14" aria-hidden="true"></svg>
+                Activa
+              </span>
+            } @else {
+              <span
+                class="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-600"
+              >
+                <svg lucidePower [size]="14" aria-hidden="true"></svg>
+                Inactiva
+              </span>
+            }
+          </div>
+          @if (canManage()) {
+            <div role="cell" class="relative flex justify-end" data-row-menu>
+              <button
+                type="button"
+                aria-haspopup="menu"
+                [attr.aria-expanded]="openMenuId() === discipline.id"
+                [attr.aria-label]="'Acciones de ' + discipline.name"
+                class="flex size-7 cursor-pointer items-center justify-center rounded-md border text-sm font-semibold hover:border-neutral-200 hover:bg-neutral-100 hover:text-neutral-900"
+                [class]="
+                  openMenuId() === discipline.id
+                    ? 'border-neutral-200 bg-neutral-100 text-neutral-900'
+                    : 'border-transparent text-neutral-500'
+                "
+                (click)="toggleMenu(discipline.id)"
+              >
+                ···
+              </button>
+
+              @if (openMenuId() === discipline.id) {
+                <div
+                  role="menu"
+                  [attr.aria-label]="'Acciones de ' + discipline.name"
+                  class="absolute top-[calc(100%+4px)] right-0 z-50 flex w-max min-w-[220px] flex-col rounded-lg border bg-white p-1 text-left text-neutral-900"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm whitespace-nowrap hover:bg-neutral-100"
+                    (click)="open({ kind: 'edit', discipline })"
+                  >
+                    <svg lucidePencil [size]="16" aria-hidden="true" class="flex-none"></svg>
+                    Editar
+                  </button>
+                  <!-- Desactivar y reactivar son de la US-18: se ven, pero todavía no están disponibles. -->
+                  @if (discipline.isActive) {
+                    <div role="separator" class="my-1 h-px bg-neutral-200"></div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled
+                      title="Todavía no disponible"
+                      class="flex w-full cursor-not-allowed items-center gap-2 rounded-md px-3 py-2 text-sm whitespace-nowrap text-danger opacity-50"
+                    >
+                      <svg lucidePower [size]="16" aria-hidden="true" class="flex-none"></svg>
+                      Desactivar
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled
+                      title="Todavía no disponible"
+                      class="flex w-full cursor-not-allowed items-center gap-2 rounded-md px-3 py-2 text-sm whitespace-nowrap opacity-50"
+                    >
+                      <svg lucideRotateCcw [size]="16" aria-hidden="true" class="flex-none"></svg>
+                      Reactivar
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      } @empty {
+        <div class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+          <span class="flex size-9 items-center justify-center rounded-full bg-neutral-100">
+            <svg lucideTrophy [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+          </span>
+          @if (disciplines().length) {
+            <div class="text-base font-semibold">No hay disciplinas activas</div>
+            <p class="text-sm text-neutral-500">
+              Para ver las demás, encendé «Ver también las inactivas».
+            </p>
+          } @else {
+            <div class="text-base font-semibold">Todavía no hay disciplinas</div>
+            <p class="text-sm text-neutral-500">Cuando se cree la primera, la vas a ver acá.</p>
+          }
+        </div>
+      }
+    </div>
+  }
+}
+
+@let current = dialog();
+@if (current) {
+  <app-discipline-form-dialog
+    [discipline]="current.kind === 'edit' ? current.discipline : null"
+    (saved)="onSaved()"
+    (closed)="closeDialog()"
+  />
+}

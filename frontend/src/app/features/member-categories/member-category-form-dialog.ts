@@ -25,6 +25,7 @@ import {
 import { asProblem } from '../../core/api/api-problem';
 import { Modal } from '../../shared/modal/modal';
 import { Account, AccountsService } from '../accounts/accounts.service';
+import { InvalidIncomeAccountReason, invalidIncomeReason } from '../accounts/income-account';
 import { planAccountOptions } from '../financial-accounts/plan-account-options';
 import { overlapMessage, overlappingCategories } from './age-range';
 import {
@@ -33,28 +34,11 @@ import {
   MemberCategoryRequest,
 } from './member-categories.service';
 
-/** Por qué la cuenta de ingreso elegida no se puede usar (igual al `reason` de la API). */
-export type InvalidIncomeAccountReason = 'INACTIVE' | 'NOT_POSTABLE' | 'NOT_INCOME';
-
 const INVALID_ACCOUNT_MESSAGES: Record<InvalidIncomeAccountReason, string> = {
   INACTIVE: 'Esta cuenta se desactivó. Elegí otra.',
   NOT_POSTABLE: 'Esta cuenta dejó de ser imputable. Elegí otra.',
   NOT_INCOME: 'Esta cuenta dejó de ser de ingreso. Elegí otra.',
 };
-
-/** `null` si la cuenta se puede usar como cuenta de ingreso: activa, imputable y de ingreso. */
-export function invalidIncomeReason(account: Account): InvalidIncomeAccountReason | null {
-  if (!account.isActive) {
-    return 'INACTIVE';
-  }
-  if (!account.isPostable) {
-    return 'NOT_POSTABLE';
-  }
-  if (account.accountType !== 'INCOME') {
-    return 'NOT_INCOME';
-  }
-  return null;
-}
 
 const AGE_MIN = 0;
 const AGE_MAX = 120;

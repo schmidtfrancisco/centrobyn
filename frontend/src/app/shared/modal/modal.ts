@@ -27,7 +27,7 @@ import { LucideDynamicIcon, LucideX, type LucideIcon } from '@lucide/angular';
         [class]="subtitle() ? 'items-start' : 'items-center'"
       >
         <span class="flex size-9 flex-none items-center justify-center rounded-full bg-neutral-100">
-          <svg [lucideIcon]="icon()" [size]="20" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icon()" [size]="iconSize()" aria-hidden="true"></svg>
         </span>
         @if (subtitle(); as subtitle) {
           <div class="flex min-w-0 flex-1 flex-col gap-0.5 pt-1">
@@ -58,6 +58,7 @@ import { LucideDynamicIcon, LucideX, type LucideIcon } from '@lucide/angular';
 export class Modal {
   readonly title = input.required<string>();
   readonly icon = input.required<LucideIcon>();
+  readonly iconSize = input(20);
   readonly subtitle = input<string | null>(null);
   readonly size = input<'form' | 'confirm'>('form');
   readonly closed = output<void>();

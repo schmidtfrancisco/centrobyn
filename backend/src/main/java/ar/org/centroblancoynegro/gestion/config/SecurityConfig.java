@@ -7,6 +7,7 @@ import ar.org.centroblancoynegro.gestion.auth.LoginHandlers;
 import ar.org.centroblancoynegro.gestion.auth.LoginUserDetailsService;
 import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptController;
 import ar.org.centroblancoynegro.gestion.clubsettings.ClubSettingsController;
+import ar.org.centroblancoynegro.gestion.disciplines.DisciplineController;
 import ar.org.centroblancoynegro.gestion.familygroups.FamilyGroupController;
 import ar.org.centroblancoynegro.gestion.financialaccounts.FinancialAccountController;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryController;
@@ -95,6 +96,7 @@ public class SecurityConfig {
                                                    ExpiredSessionHandler expiredSessionHandler) throws Exception {
         String financialAccounts = FinancialAccountController.PATH;
         String memberCategories = MemberCategoryController.PATH;
+        String disciplines = DisciplineController.PATH;
         String members = MemberController.PATH;
         String familyGroups = FamilyGroupController.PATH;
         String thirdParties = ThirdPartyController.PATH;
@@ -117,6 +119,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, memberCategories, memberCategories + "/**")
                                 .authenticated()
                         .requestMatchers(memberCategories, memberCategories + "/**")
+                                .hasRole("ADMIN")
+                        // Disciplinas (US-17): las ve cualquiera con sesión; las administra el administrador.
+                        .requestMatchers(HttpMethod.GET, disciplines, disciplines + "/**")
+                                .authenticated()
+                        .requestMatchers(disciplines, disciplines + "/**")
                                 .hasRole("ADMIN")
                         // Socios y grupos familiares (US-1): secretaría y administrador.
                         // El buscador de personas lo puede usar cualquiera con sesión.

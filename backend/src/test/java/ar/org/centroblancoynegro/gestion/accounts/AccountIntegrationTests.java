@@ -325,7 +325,7 @@ class AccountIntegrationTests {
     void delete_usedInConfiguration_isRejectedSayingWhere() throws Exception {
         jdbc.update("INSERT INTO member_categories (name, income_account_id) VALUES ('Cat. prueba', ?)", childId);
         Integer disciplineId = jdbc.queryForObject(
-                "INSERT INTO disciplines (name, default_income_account_id) VALUES ('Disc. prueba', ?) RETURNING id",
+                "INSERT INTO disciplines (name, icon, default_income_account_id) VALUES ('Disc. prueba', 'lucide:trophy', ?) RETURNING id",
                 Integer.class, childId);
         jdbc.update("INSERT INTO discipline_groups (discipline_id, name, income_account_id) VALUES (?, 'G', ?)",
                 disciplineId, childId);
@@ -350,7 +350,7 @@ class AccountIntegrationTests {
     @Test
     void delete_usedOnlyByAGroup_namesOnlyTheGroup() throws Exception {
         Integer disciplineId = jdbc.queryForObject(
-                "INSERT INTO disciplines (name) VALUES ('Disc. prueba') RETURNING id", Integer.class);
+                "INSERT INTO disciplines (name, icon) VALUES ('Disc. prueba', 'lucide:trophy') RETURNING id", Integer.class);
         jdbc.update("INSERT INTO discipline_groups (discipline_id, name, income_account_id) VALUES (?, 'G', ?)",
                 disciplineId, childId);
 
@@ -377,7 +377,7 @@ class AccountIntegrationTests {
     @Test
     void deactivating_doesNotUnassignTheGroup() throws Exception {
         Integer disciplineId = jdbc.queryForObject(
-                "INSERT INTO disciplines (name) VALUES ('Disc. prueba') RETURNING id", Integer.class);
+                "INSERT INTO disciplines (name, icon) VALUES ('Disc. prueba', 'lucide:trophy') RETURNING id", Integer.class);
         Integer groupId = jdbc.queryForObject(
                 "INSERT INTO discipline_groups (discipline_id, name, income_account_id) VALUES (?, 'G', ?) RETURNING id",
                 Integer.class, disciplineId, childId);

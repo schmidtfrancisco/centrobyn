@@ -670,7 +670,7 @@ class ClubSettingsIntegrationTests {
     }
 
     private void insertGroup(boolean active) {
-        int discipline = jdbc.queryForObject("INSERT INTO disciplines (name) VALUES ('Zq Vóley') RETURNING id",
+        int discipline = jdbc.queryForObject("INSERT INTO disciplines (name, icon) VALUES ('Zq Vóley', 'lucide:trophy') RETURNING id",
                 Integer.class);
         jdbc.update("INSERT INTO discipline_groups (discipline_id, name, is_active) VALUES (?, 'Zq Femenino', ?)",
                 discipline, active);
