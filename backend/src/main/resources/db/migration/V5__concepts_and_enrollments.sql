@@ -51,7 +51,10 @@ CREATE TABLE billable_concepts (
 
   -- Solo el concepto por defecto puede no tener nombre propio.
   CONSTRAINT ck_bc_named
-    CHECK (is_default OR name IS NOT NULL)
+    CHECK (is_default OR name IS NOT NULL),
+
+  CONSTRAINT ck_bc_activity_category_not_default
+    CHECK (charge_type <> 'ACTIVITY' OR member_category_id IS NULL OR NOT is_default)
 );
 
 CREATE UNIQUE INDEX ux_bc_code
@@ -65,6 +68,14 @@ CREATE INDEX ix_bc_group
 CREATE INDEX ix_bc_category
   ON billable_concepts (member_category_id)
   WHERE is_active AND member_category_id IS NOT NULL;
+
+CREATE UNIQUE INDEX ux_bc_group_name
+    ON billable_concepts (discipline_group_id, name)
+    WHERE is_active AND discipline_group_id IS NOT NULL AND name IS NOT NULL;
+
+CREATE UNIQUE INDEX ux_bc_category_name
+    ON billable_concepts (member_category_id, name)
+    WHERE is_active AND member_category_id IS NOT NULL AND discipline_group_id IS NULL AND name IS NOT NULL;
 
 -- Un solo concepto por defecto por grupo y por categoria
 CREATE UNIQUE INDEX ux_bc_default_group
