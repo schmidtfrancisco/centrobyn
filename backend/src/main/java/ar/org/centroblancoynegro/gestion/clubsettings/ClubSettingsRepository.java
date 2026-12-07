@@ -97,6 +97,15 @@ public class ClubSettingsRepository {
         return jdbc.queryForObject(SELECT + " FOR UPDATE", SETTINGS);
     }
 
+    /**
+     * La fila tal como va a seguir hasta el final de la transacción: mientras
+     * dura, nadie puede cambiar la configuración. Varias transacciones pueden
+     * leerla así a la vez.
+     */
+    public Settings findForShare() {
+        return jdbc.queryForObject(SELECT + " FOR SHARE", SETTINGS);
+    }
+
     public void update(Settings settings) {
         jdbc.update(UPDATE, settings.clubName(), settings.gracePeriodDays(), settings.paymentDueDay(),
                 settings.morosityProlongedDays(), settings.fullMemberCategoryId(), settings.enrollmentConceptId(),

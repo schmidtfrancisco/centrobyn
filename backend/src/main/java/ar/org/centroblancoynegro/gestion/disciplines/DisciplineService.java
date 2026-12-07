@@ -2,7 +2,7 @@ package ar.org.centroblancoynegro.gestion.disciplines;
 
 import ar.org.centroblancoynegro.gestion.accounts.Account;
 import ar.org.centroblancoynegro.gestion.accounts.AccountRepository;
-import ar.org.centroblancoynegro.gestion.accounts.AccountType;
+import ar.org.centroblancoynegro.gestion.accounts.IncomeAccounts;
 import ar.org.centroblancoynegro.gestion.disciplines.DisciplineDtos.AccountSummary;
 import ar.org.centroblancoynegro.gestion.disciplines.DisciplineDtos.DisciplineRequest;
 import ar.org.centroblancoynegro.gestion.disciplines.DisciplineDtos.DisciplineResponse;
@@ -136,7 +136,7 @@ public class DisciplineService {
 
         checkUnique(code, name, ownId);
         if (account != null) {
-            checkAccount(account);
+            IncomeAccounts.check(account);
         }
 
         return new Discipline.Data(code, name, clean(request.description()), request.icon(), request.colorHex(),
@@ -171,25 +171,6 @@ public class DisciplineService {
 
     private static Optional<Discipline> another(List<Discipline> found, Integer ownId) {
         return found.stream().filter(d -> !Objects.equals(d.getId(), ownId)).findFirst();
-    }
-
-    /**
-     * La cuenta tiene que estar activa, ser imputable y de ingreso. Se verifica
-     * al confirmar porque pudo cambiar después de abrir el formulario.
-     */
-    private static void checkAccount(Account account) {
-        String reason = null;
-        if (!account.isActive()) {
-            reason = "INACTIVE";
-        } else if (!account.isPostable()) {
-            reason = "NOT_POSTABLE";
-        } else if (account.getAccountType() != AccountType.INCOME) {
-            reason = "NOT_INCOME";
-        }
-        if (reason != null) {
-            throw new ApiException(new ApiProblem(409, "La cuenta de ingresos no se puede usar",
-                    "INVALID_ACCOUNT", Map.of("reason", reason)));
-        }
     }
 
     // ---- Respuesta -----------------------------------------------------------

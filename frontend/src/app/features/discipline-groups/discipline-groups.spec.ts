@@ -134,9 +134,9 @@ describe('DisciplineGroups', () => {
 
     const cells = rows().map((row) => Array.from(row.querySelectorAll('[role="cell"]')).map(text));
     expect(cells).toEqual([
-      ['Escuelita inicial', 'Ruiz, Vanina', '5 a 8 años', '14 / 12'],
-      ['Natación libre', 'Sin asignar', 'Sin límite', '5 (sin límite)'],
-      ['Sub-14', 'Ruiz, Vanina', '5 a 8 años', '8 / 8'],
+      ['Escuelita inicial', 'Ruiz, Vanina', '5 a 8 años', '14 / 12', ''],
+      ['Natación libre', 'Sin asignar', 'Sin límite', '5 (sin límite)', ''],
+      ['Sub-14', 'Ruiz, Vanina', '5 a 8 años', '8 / 8', ''],
     ]);
     // Solo avisa el que supera el cupo.
     expect(rows().map((r) => !!r.querySelector('[aria-label="Supera el cupo"]'))).toEqual([
@@ -146,11 +146,40 @@ describe('DisciplineGroups', () => {
     ]);
   });
 
-  it('cada grupo lleva a su ficha y hay una acción para crear', async () => {
+  it('cada grupo lleva a su ficha', async () => {
     await render([group()]);
     expect(rows()[0].querySelector('a')!.getAttribute('href')).toBe('/grupos/10');
-    const create = Array.from(el.querySelectorAll('a')).find((a) => text(a) === 'Nuevo grupo');
-    expect(create!.getAttribute('href')).toBe('/grupos/nuevo');
+  });
+
+  it('crea un grupo en un modal, que se puede cancelar', async () => {
+    await render([]);
+    await click(buttons('Nuevo grupo')[0]);
+    http.expectOne('/api/disciplines').flush([]);
+    http.expectOne('/api/accounts').flush([]);
+    await settle();
+    expect(el.querySelector('[role="dialog"]')!.getAttribute('aria-label')).toBe('Nuevo grupo');
+    await click(buttons('Cancelar')[0]);
+    expect(el.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('edita un grupo en un modal y al guardar vuelve a pedir el listado', async () => {
+    await render([group()]);
+    await click(el.querySelector('[aria-label="Editar Escuelita inicial"]') as HTMLElement);
+    const detail = { ...group(), incomeAccount: null, billingMonths: [3] };
+    http.expectOne(`${URL}/10`).flush(detail);
+    http.expectOne('/api/accounts').flush([]);
+    await settle();
+
+    const name = el.querySelector('#group-name') as HTMLInputElement;
+    name.value = 'Escuelita';
+    name.dispatchEvent(new Event('input'));
+    await settle();
+    await click(buttons('Guardar cambios')[0]);
+    http.expectOne({ method: 'PUT', url: `${URL}/10` }).flush({ ...detail, name: 'Escuelita' });
+    await settle();
+    expect(el.querySelector('[role="dialog"]')).toBeNull();
+    await respond('', [group({ name: 'Escuelita' })]);
+    expect(text(rows()[0])).toContain('Escuelita');
   });
 
   it('busca por nombre una sola vez, después de la última tecla', async () => {

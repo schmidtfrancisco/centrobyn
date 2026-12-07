@@ -37,13 +37,7 @@ const featureRoutes: Routes = [
       import('./features/discipline-groups/discipline-groups').then((m) => m.DisciplineGroups),
   },
   {
-    // El alta (US-19) y la ficha (US-22) son de otras historias; hasta entonces, el lugar provisorio.
-    path: 'grupos/nuevo',
-    title: `Nuevo grupo · ${APP_NAME}`,
-    data: { label: 'Nuevo grupo' },
-    loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
-  },
-  {
+    // La ficha del grupo (US-22) es de otra historia; hasta entonces, el lugar provisorio.
     path: 'grupos/:id',
     title: `Ficha del grupo · ${APP_NAME}`,
     data: { label: 'Ficha del grupo' },

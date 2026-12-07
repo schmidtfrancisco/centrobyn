@@ -1,0 +1,419 @@
+@let validBorder = 'border-neutral-200 hover:border-neutral-300 focus:border-neutral-900';
+
+<app-modal
+  [title]="isEdit() ? 'Editar grupo' : 'Nuevo grupo'"
+  [icon]="icon"
+  [iconSize]="16"
+  (closed)="close()"
+>
+  @if (settingsProblem(); as problem) {
+    <div
+      role="alert"
+      class="flex gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+    >
+      <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+      <div class="flex flex-col gap-1">
+        <span class="text-pretty">{{ problem }}</span>
+        @if (canConfigure()) {
+          <a routerLink="/configuracion" class="font-semibold underline underline-offset-2"
+            >Ir a Configuración del club</a
+          >
+        } @else {
+          <span>Pedíselo a un administrador.</span>
+        }
+      </div>
+    </div>
+  }
+  @for (alert of alerts(); track alert) {
+    <div
+      role="alert"
+      class="flex gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+    >
+      <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+      <span class="text-pretty">{{ alert }}</span>
+    </div>
+  }
+
+  @if (status() === 'loading') {
+    <div
+      role="status"
+      class="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"
+    >
+      <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+      Cargando el grupo…
+    </div>
+  } @else if (status() === 'ready') {
+    <form
+      id="discipline-group-form"
+      class="flex flex-col gap-6"
+      novalidate
+      [attr.inert]="saving() ? '' : null"
+      (submit)="submit($event)"
+    >
+      <div class="flex flex-col gap-4">
+        <div class="subsection-title">Grupo</div>
+
+        <!-- Disciplina -->
+        <div class="flex flex-col gap-1.5">
+          <div id="group-discipline" class="field-label">Disciplina</div>
+          @if (group(); as group) {
+            <div class="flex h-10 items-center gap-2 text-sm font-semibold">
+              <svg
+                lucideLock
+                [size]="14"
+                aria-hidden="true"
+                class="flex-none text-neutral-500"
+              ></svg>
+              <app-discipline-icon
+                [icon]="group.discipline.icon"
+                [color]="group.discipline.colorHex"
+              />
+              <span class="truncate">{{ group.discipline.name }}</span>
+            </div>
+            <div class="help-text">La disciplina no se puede cambiar.</div>
+          } @else {
+            <app-discipline-select
+              labelId="group-discipline"
+              [disciplines]="disciplines()"
+              [failed]="disciplinesFailed()"
+              [selected]="discipline()"
+              [invalid]="disciplineError() !== null"
+              (changed)="chooseDiscipline($event)"
+              (opened)="onDisciplinesOpened()"
+            />
+          }
+        </div>
+
+        <!-- Nombre -->
+        <div class="flex flex-col gap-1.5">
+          <label for="group-name" class="field-label">Nombre</label>
+          <input
+            #nameInput
+            id="group-name"
+            type="text"
+            autocomplete="off"
+            maxlength="60"
+            placeholder="Ej.: Sub-12 mixto"
+            class="h-10 w-full rounded-md border bg-white px-3 text-sm outline-none"
+            [class]="nameError() ? 'border-danger' : validBorder"
+            [value]="name()"
+            [attr.aria-invalid]="nameError() ? true : null"
+            [attr.aria-describedby]="nameError() ? 'group-name-error' : null"
+            (input)="onName(nameInput.value)"
+            (blur)="nameTouched.set(true)"
+          />
+          <app-field-error [message]="nameError()" errorId="group-name-error" />
+        </div>
+
+        <!-- Rango de edad -->
+        <div class="flex flex-col gap-1.5">
+          <div class="grid grid-cols-2 gap-x-4">
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <label for="group-min-age" class="field-label">
+                Edad mínima<span class="font-normal text-neutral-500"> · opcional</span>
+              </label>
+              <div class="relative">
+                <input
+                  #minInput
+                  id="group-min-age"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  class="h-10 w-full rounded-md border bg-white pr-13 pl-3 text-sm outline-none"
+                  [class]="ageError() ? 'border-danger' : validBorder"
+                  [value]="minAge()"
+                  [attr.aria-invalid]="ageError() ? true : null"
+                  [attr.aria-describedby]="ageError() ? 'group-age-error' : null"
+                  (input)="minAge.set(minInput.value)"
+                />
+                <span
+                  aria-hidden="true"
+                  class="pointer-events-none absolute top-2.5 right-3 text-sm text-neutral-500"
+                  >años</span
+                >
+              </div>
+            </div>
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <label for="group-max-age" class="field-label">
+                Edad máxima<span class="font-normal text-neutral-500"> · opcional</span>
+              </label>
+              <div class="relative">
+                <input
+                  #maxInput
+                  id="group-max-age"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  class="h-10 w-full rounded-md border bg-white pr-13 pl-3 text-sm outline-none"
+                  [class]="ageError() ? 'border-danger' : validBorder"
+                  [value]="maxAge()"
+                  [attr.aria-invalid]="ageError() ? true : null"
+                  [attr.aria-describedby]="ageError() ? 'group-age-error' : null"
+                  (input)="maxAge.set(maxInput.value)"
+                />
+                <span
+                  aria-hidden="true"
+                  class="pointer-events-none absolute top-2.5 right-3 text-sm text-neutral-500"
+                  >años</span
+                >
+              </div>
+            </div>
+          </div>
+          <app-field-error [message]="ageError()" errorId="group-age-error" />
+        </div>
+
+        <!-- Género -->
+        <div class="flex flex-col gap-1.5">
+          <div id="group-gender" class="field-label">
+            Género<span class="font-normal text-neutral-500"> · opcional</span>
+          </div>
+          <div
+            role="group"
+            aria-labelledby="group-gender"
+            aria-describedby="group-gender-help"
+            class="flex h-10 gap-0.5 rounded-md border bg-neutral-100 p-0.5"
+          >
+            @for (option of genders; track option.value) {
+              @let chosen = gender() === option.value;
+              <button
+                type="button"
+                [attr.aria-pressed]="chosen"
+                class="flex-1 cursor-pointer rounded-md border text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+                [class]="
+                  chosen
+                    ? 'border-neutral-900 bg-neutral-900 font-semibold text-white'
+                    : 'border-transparent hover:border-neutral-200 hover:bg-white'
+                "
+                (click)="toggleGender(option.value)"
+              >
+                {{ option.label }}
+              </button>
+            }
+          </div>
+          <div id="group-gender-help" class="help-text">
+            Tocá la opción elegida para dejarlo sin definir.
+          </div>
+        </div>
+
+        <!-- Cupo -->
+        <div class="flex flex-col gap-1.5">
+          <label for="group-capacity" class="field-label">
+            Cupo<span class="font-normal text-neutral-500"> · opcional</span>
+          </label>
+          <input
+            #capacityInput
+            id="group-capacity"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            aria-describedby="group-capacity-help"
+            class="h-10 w-full rounded-md border bg-white px-3 text-sm outline-none"
+            [class]="capacityError() ? 'border-danger' : validBorder"
+            [value]="capacity()"
+            [attr.aria-invalid]="capacityError() ? true : null"
+            (input)="capacity.set(capacityInput.value)"
+          />
+          @if (capacityError()) {
+            <app-field-error [message]="capacityError()" errorId="group-capacity-help" />
+          } @else {
+            <div id="group-capacity-help" class="help-text">Dejalo vacío si no hay límite.</div>
+          }
+          @if (capacityWarning(); as warning) {
+            <div
+              role="status"
+              class="flex gap-3 rounded-md border border-warning-border bg-warning-bg px-4 py-3 text-sm text-warning"
+            >
+              <svg lucideTriangleAlert [size]="20" aria-hidden="true" class="flex-none"></svg>
+              <div class="flex flex-col gap-1">
+                <span class="font-semibold">El cupo es menor que los inscriptos actuales</span>
+                <span class="text-pretty">{{ warning }}</span>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-4">
+        <div class="subsection-title">Cobro</div>
+
+        <!-- Cuenta de ingresos -->
+        <div class="flex flex-col gap-1.5">
+          <span id="group-account" class="field-label">
+            Cuenta de ingresos<span class="font-normal text-neutral-500"> · opcional</span>
+          </span>
+          <app-income-account-select
+            labelId="group-account"
+            placeholder="Elegí una cuenta"
+            [accounts]="planAccounts()"
+            [status]="planStatus()"
+            [selected]="selectedAccount()"
+            [invalid]="accountError() !== null"
+            (chosen)="chooseAccount($event)"
+          />
+          @if (planStatus() === 'error') {
+            <app-field-error
+              message="No pudimos cargar el plan de cuentas. Cerrá y volvé a abrir el formulario."
+            />
+          } @else if (accountSuggested()) {
+            <div class="help-text">Sugerida por la disciplina.</div>
+          }
+        </div>
+
+        @if (group(); as group) {
+          <!-- Lo que se cambia en otra pantalla -->
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="help-text flex items-center gap-1.5">
+              <svg lucideInfo [size]="14" aria-hidden="true" class="flex-none"></svg>
+              Los meses de cobro se cambian desde la ficha del grupo.
+            </span>
+            <a
+              [routerLink]="['/grupos', group.id]"
+              class="flex items-center gap-1.5 text-sm font-semibold hover:underline"
+            >
+              <svg lucideCalendar [size]="14" aria-hidden="true" class="flex-none"></svg>
+              Editar meses de cobro
+            </a>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="help-text flex items-center gap-1.5">
+              <svg lucideInfo [size]="14" aria-hidden="true" class="flex-none"></svg>
+              Los precios se cambian desde Conceptos y precios.
+            </span>
+            <a
+              routerLink="/conceptos"
+              class="flex items-center gap-1.5 text-sm font-semibold hover:underline"
+            >
+              <svg lucideTag [size]="14" aria-hidden="true" class="flex-none"></svg>
+              Ir a Conceptos y precios
+            </a>
+          </div>
+        } @else {
+          <!-- Precio -->
+          <div class="flex flex-col gap-1.5">
+            <label for="group-price" class="field-label">
+              Precio<span class="font-normal text-neutral-500"> · opcional</span>
+            </label>
+            <div class="relative">
+              <span
+                aria-hidden="true"
+                class="pointer-events-none absolute top-2.5 left-3 text-sm text-neutral-500"
+                >$</span
+              >
+              <input
+                #priceInput
+                id="group-price"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                aria-describedby="group-price-help"
+                class="h-10 w-full rounded-md border bg-white pr-3 pl-7 text-sm outline-none"
+                [class]="priceError() ? 'border-danger' : validBorder"
+                [value]="price()"
+                [attr.aria-invalid]="priceError() ? true : null"
+                (input)="price.set(priceInput.value)"
+                (blur)="formatPrice()"
+              />
+            </div>
+            @if (priceError()) {
+              <app-field-error [message]="priceError()" errorId="group-price-help" />
+            } @else {
+              <div id="group-price-help" class="help-text flex flex-col gap-1.5">
+                @if (priceSuggested()) {
+                  <span>Sugerido por la disciplina.</span>
+                }
+                <span
+                  >Dejalo vacío si todavía no tiene precio. Con 0, el grupo es sin arancel.</span
+                >
+              </div>
+            }
+          </div>
+
+          <!-- Meses de cobro -->
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-4">
+              <div id="group-months" class="field-label">Meses de cobro</div>
+              <div class="flex items-center gap-4">
+                <button
+                  type="button"
+                  class="cursor-pointer text-sm font-semibold hover:underline"
+                  (click)="selectAllMonths()"
+                >
+                  Todo el año
+                </button>
+                <button
+                  type="button"
+                  class="cursor-pointer text-sm font-semibold hover:underline"
+                  (click)="clearMonths()"
+                >
+                  Limpiar
+                </button>
+              </div>
+            </div>
+            <div
+              role="group"
+              aria-labelledby="group-months"
+              aria-describedby="group-months-help"
+              class="grid grid-cols-6 gap-2"
+            >
+              @for (month of months; track month.value) {
+                @let chosen = billingMonths().includes(month.value);
+                <button
+                  type="button"
+                  [attr.aria-pressed]="chosen"
+                  [attr.aria-label]="month.name"
+                  class="h-8 cursor-pointer rounded-md border text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+                  [class]="
+                    chosen
+                      ? 'border-neutral-900 bg-neutral-900 font-semibold text-white'
+                      : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-100'
+                  "
+                  (click)="toggleMonth(month.value)"
+                >
+                  {{ month.label }}
+                </button>
+              }
+            </div>
+            @if (monthsError()) {
+              <app-field-error [message]="monthsError()" errorId="group-months-help" />
+            } @else {
+              <div id="group-months-help" class="help-text">
+                Elegí los meses en que se generan cargos.
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </form>
+  }
+
+  <ng-container modal-footer>
+    <button
+      type="button"
+      class="inline-flex h-10 items-center gap-2 rounded-md border bg-white px-4 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 enabled:cursor-pointer enabled:hover:border-neutral-300 enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+      [disabled]="saving()"
+      (click)="close()"
+    >
+      <svg lucideX [size]="16" aria-hidden="true"></svg>
+      Cancelar
+    </button>
+    <button
+      type="submit"
+      form="discipline-group-form"
+      class="inline-flex h-10 items-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 enabled:cursor-pointer enabled:hover:bg-neutral-700"
+      [class]="saving() ? 'cursor-progress' : 'disabled:cursor-not-allowed disabled:opacity-50'"
+      [disabled]="!canSubmit()"
+      [attr.aria-busy]="saving() ? true : null"
+    >
+      @if (saving()) {
+        <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+        Guardando…
+      } @else if (isEdit()) {
+        <svg lucideSave [size]="16" aria-hidden="true"></svg>
+        Guardar cambios
+      } @else {
+        <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+        Crear grupo
+      }
+    </button>
+  </ng-container>
+</app-modal>

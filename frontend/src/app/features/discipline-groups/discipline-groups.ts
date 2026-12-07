@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import {
   LucideChevronRight,
   LucideFunnelX,
+  LucidePencil,
   LucidePlus,
   LucidePower,
   LucideRotateCcw,
@@ -18,13 +19,14 @@ import { DisciplineIcon } from '../../shared/discipline-icon/discipline-icon';
 import { formatPerson } from '../../shared/format/person';
 import { Discipline, DisciplinesService } from '../disciplines/disciplines.service';
 import { formatAgeRange } from '../member-categories/age-range';
-import { DisciplineFilter } from './discipline-filter';
+import { DisciplineGroupFormDialog } from './discipline-group-form-dialog';
 import {
   DisciplineGroupFilters,
   DisciplineGroupListItem,
   DisciplineGroupsService,
   GroupGender,
 } from './discipline-groups.service';
+import { DisciplineSelect } from './discipline-select';
 import { FilterToggle } from './filter-toggle';
 
 /** Espera después de la última tecla antes de buscar. */
@@ -45,6 +47,9 @@ const GENDER_OPTIONS: { value: GroupGender | null; label: string }[] = [
   { value: 'MIXED', label: 'Mixto' },
 ];
 
+/** El modal abierto sobre la pantalla, si hay uno: un alta o la edición de un grupo. */
+type Dialog = { group: DisciplineGroupListItem | null };
+
 /** Una disciplina con sus grupos, como bloque de la tabla. */
 interface DisciplineBlock {
   discipline: DisciplineGroupListItem['discipline'];
@@ -54,17 +59,20 @@ interface DisciplineBlock {
 /**
  * Grupos (US-35): todos los grupos del club por disciplina, con buscador y
  * filtros que se combinan. Se ven solo los activos, salvo que se pida ver
- * también los desactivados. Cada fila lleva a la ficha del grupo.
+ * también los desactivados. Cada fila lleva a la ficha del grupo. Crear y
+ * editar (US-19) se hace en un modal sobre la pantalla.
  */
 @Component({
   selector: 'app-discipline-groups',
   imports: [
-    DisciplineFilter,
+    DisciplineGroupFormDialog,
     DisciplineIcon,
+    DisciplineSelect,
     FilterToggle,
     RouterLink,
     LucideChevronRight,
     LucideFunnelX,
+    LucidePencil,
     LucidePlus,
     LucidePower,
     LucideRotateCcw,
@@ -96,6 +104,10 @@ export class DisciplineGroups implements OnDestroy {
   /** Las inactivas se pueden elegir solo mientras se ven los desactivados. */
   protected readonly disciplines = computed(() =>
     this.allDisciplines().filter((d) => d.isActive || this.filters().includeInactive),
+  );
+
+  protected readonly selectedDiscipline = computed(
+    () => this.disciplines().find((d) => d.id === this.filters().disciplineId) ?? null,
   );
 
   /** Cuántos filtros hay puestos dentro de «Más filtros». */
@@ -133,6 +145,8 @@ export class DisciplineGroups implements OnDestroy {
     }
     return blocks;
   });
+
+  protected readonly dialog = signal<Dialog | null>(null);
 
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** Solo vale la respuesta del último pedido. */
@@ -172,6 +186,16 @@ export class DisciplineGroups implements OnDestroy {
 
   protected retry(): void {
     this.status.set('loading');
+    void this.load();
+  }
+
+  protected closeDialog(): void {
+    this.dialog.set(null);
+  }
+
+  /** Después de guardar se vuelve a pedir el listado, con los filtros que haya puestos. */
+  protected onSaved(): void {
+    this.dialog.set(null);
     void this.load();
   }
 

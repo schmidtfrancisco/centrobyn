@@ -10,7 +10,7 @@ const NONE = 0;
 /**
  * Selector de la cuenta de ingresos: el árbol del plan con buscador. Solo se
  * eligen las cuentas de ingreso, activas e imputables; las que agrupan se ven
- * deshabilitadas. Se abre hacia arriba: es el último campo del formulario.
+ * deshabilitadas. Se abre hacia arriba: va al final del formulario.
  */
 @Component({
   selector: 'app-income-account-select',
@@ -44,7 +44,7 @@ const NONE = 0;
           <span class="truncate">{{ account.name }}</span>
         </span>
       } @else {
-        <span class="text-neutral-500">Sin asignar</span>
+        <span class="text-neutral-500">{{ placeholder() }}</span>
       }
       <svg
         lucideChevronDown
@@ -161,6 +161,8 @@ export class IncomeAccountSelect {
   /** La cuenta elegida, que puede haber dejado de estar disponible. */
   readonly selected = input.required<{ id: number; numberCode: string; name: string } | null>();
   readonly invalid = input(false);
+  /** Lo que se ve mientras no hay una cuenta elegida. */
+  readonly placeholder = input('Sin asignar');
   readonly labelId = input.required<string>();
 
   /** `null`: sin asignar. */

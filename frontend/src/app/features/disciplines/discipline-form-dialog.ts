@@ -25,18 +25,15 @@ import { FieldError } from '../../shared/field-error/field-error';
 import { formatAmount, parseMoney } from '../../shared/format/money';
 import { Modal } from '../../shared/modal/modal';
 import { Account, AccountsService } from '../accounts/accounts.service';
-import { InvalidIncomeAccountReason, invalidIncomeReason } from '../accounts/income-account';
+import {
+  InvalidIncomeAccountReason,
+  invalidIncomeMessage,
+  invalidIncomeReason,
+} from '../accounts/income-account';
 import { ColorField } from './color-field';
 import { Discipline, DisciplineRequest, DisciplinesService } from './disciplines.service';
 import { IconField } from './icon-field';
 import { IncomeAccountSelect } from './income-account-select';
-
-/** Qué le pasó a la cuenta elegida, para completar «ya no se puede usar: …». */
-const INVALID_ACCOUNT_REASONS: Record<InvalidIncomeAccountReason, string> = {
-  INACTIVE: 'se desactivó',
-  NOT_POSTABLE: 'dejó de aceptar imputaciones',
-  NOT_INCOME: 'dejó de ser una cuenta de ingresos',
-};
 
 const FAILURES = {
   generic: 'No pudimos guardar la disciplina. Probá de nuevo en unos minutos.',
@@ -142,9 +139,7 @@ export class DisciplineFormDialog implements OnInit {
     const selected = this.selectedAccount();
     const fromPlan = this.planAccounts().find((a) => a.id === selected?.id);
     const reason = this.accountRejected() ?? (fromPlan ? invalidIncomeReason(fromPlan) : null);
-    return selected && reason
-      ? `La cuenta ${selected.numberCode} ${selected.name} ya no se puede usar: ${INVALID_ACCOUNT_REASONS[reason]}. Elegí otra.`
-      : null;
+    return selected && reason ? invalidIncomeMessage(selected, reason) : null;
   });
 
   /** Lo que se va a mandar; `null` mientras falte algo o haya un dato inválido. */

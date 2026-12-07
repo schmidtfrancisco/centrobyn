@@ -117,6 +117,5 @@ export const MENU: MenuSection[] = [
 export const SUBPAGES: { pattern: RegExp; breadcrumb: string }[] = [
   { pattern: /^socios\/nuevo$/, breadcrumb: 'Socios / Nuevo socio' },
   { pattern: /^socios\/\d+$/, breadcrumb: 'Socios / Ficha del socio' },
-  { pattern: /^grupos\/nuevo$/, breadcrumb: 'Grupos / Nuevo grupo' },
   { pattern: /^grupos\/\d+$/, breadcrumb: 'Grupos / Ficha del grupo' },
 ];

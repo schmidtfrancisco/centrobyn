@@ -20,6 +20,41 @@ export interface DisciplineGroupListItem {
   headTeacher: { id: number; firstName: string; lastName: string } | null;
 }
 
+/** Datos de un grupo, tal como los devuelve `/api/discipline-groups/{id}`. */
+export interface DisciplineGroup {
+  id: number;
+  discipline: { id: number; name: string; isActive: boolean };
+  name: string;
+  minAge: number | null;
+  maxAge: number | null;
+  gender: GroupGender | null;
+  /** `null`: sin límite. */
+  capacity: number | null;
+  isActive: boolean;
+  incomeAccount: { id: number; numberCode: string; name: string } | null;
+  /** Del 1 al 12. */
+  billingMonths: number[];
+  /** Sin las inscripciones que ya terminaron. */
+  activeEnrollments: number;
+}
+
+/** Lo que se puede editar después del alta. */
+export interface UpdateDisciplineGroupRequest {
+  name: string;
+  minAge: number | null;
+  maxAge: number | null;
+  gender: GroupGender | null;
+  capacity: number | null;
+  incomeAccountId: number | null;
+}
+
+export interface CreateDisciplineGroupRequest extends UpdateDisciplineGroupRequest {
+  disciplineId: number;
+  /** `null`: sin precio. Cero: sin arancel. */
+  price: number | null;
+  billingMonths: number[];
+}
+
 export interface DisciplineGroupFilters {
   search: string;
   disciplineId: number | null;
@@ -30,7 +65,7 @@ export interface DisciplineGroupFilters {
   includeInactive: boolean;
 }
 
-/** Cliente de `/api/discipline-groups` (US-35). */
+/** Cliente de `/api/discipline-groups` (US-35 y US-19). Los errores llegan como Problem Details. */
 @Injectable({ providedIn: 'root' })
 export class DisciplineGroupsService {
   private readonly http = inject(HttpClient);
@@ -55,5 +90,17 @@ export class DisciplineGroupsService {
       params = params.set('includeInactive', true);
     }
     return firstValueFrom(this.http.get<DisciplineGroupListItem[]>(this.url, { params }));
+  }
+
+  get(id: number): Promise<DisciplineGroup> {
+    return firstValueFrom(this.http.get<DisciplineGroup>(`${this.url}/${id}`));
+  }
+
+  create(request: CreateDisciplineGroupRequest): Promise<DisciplineGroup> {
+    return firstValueFrom(this.http.post<DisciplineGroup>(this.url, request));
+  }
+
+  update(id: number, request: UpdateDisciplineGroupRequest): Promise<DisciplineGroup> {
+    return firstValueFrom(this.http.put<DisciplineGroup>(`${this.url}/${id}`, request));
   }
 }

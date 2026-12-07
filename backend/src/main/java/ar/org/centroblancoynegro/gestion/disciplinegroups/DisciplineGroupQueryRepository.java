@@ -1,6 +1,9 @@
 package ar.org.centroblancoynegro.gestion.disciplinegroups;
 
+import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupDtos.AccountSummary;
 import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupDtos.DisciplineGroupListItem;
+import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupDtos.DisciplineGroupResponse;
+import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupDtos.DisciplineReference;
 import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupDtos.DisciplineSummary;
 import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupDtos.TeacherSummary;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -12,8 +15,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
-/** Los grupos con su disciplina, su profesor principal y su ocupación, en una sola consulta. */
+/** Lecturas de los grupos: el listado, con profesor principal y ocupación, y los datos de uno. */
 @Repository
 public class DisciplineGroupQueryRepository {
 
@@ -35,6 +39,21 @@ public class DisciplineGroupQueryRepository {
                 SELECT COUNT(*) AS active_enrollments FROM enrollments en
                 WHERE en.discipline_group_id = g.id AND (en.ended_on IS NULL OR en.ended_on > ?)) e
             WHERE TRUE
+            """;
+
+    private static final String SELECT_ONE = """
+            SELECT g.id, g.name, g.min_age, g.max_age, g.gender::text AS gender, g.capacity, g.is_active,
+                   d.id AS discipline_id, d.name AS discipline_name, d.is_active AS discipline_active,
+                   a.id AS account_id, a.number_code, a.name AS account_name,
+                   ARRAY(SELECT m.month::int FROM group_billing_months m
+                         WHERE m.discipline_group_id = g.id ORDER BY m.month) AS billing_months,
+                   (SELECT COUNT(*) FROM enrollments en
+                    WHERE en.discipline_group_id = g.id
+                      AND (en.ended_on IS NULL OR en.ended_on > ?)) AS active_enrollments
+            FROM discipline_groups g
+            JOIN disciplines d ON d.id = g.discipline_id
+            LEFT JOIN accounts a ON a.id = g.income_account_id
+            WHERE g.id = ?
             """;
 
     private final JdbcTemplate jdbc;
@@ -70,8 +89,34 @@ public class DisciplineGroupQueryRepository {
         return jdbc.query(sql.toString(), (rs, row) -> toItem(rs), params.toArray());
     }
 
-    private static DisciplineGroupListItem toItem(ResultSet rs) throws SQLException {
+    public Optional<DisciplineGroupResponse> findById(Integer id, LocalDate today) {
+        return jdbc.query(SELECT_ONE, (rs, row) -> toResponse(rs), today, id).stream().findFirst();
+    }
+
+    private static DisciplineGroupResponse toResponse(ResultSet rs) throws SQLException {
+        Integer accountId = rs.getObject("account_id", Integer.class);
+        return new DisciplineGroupResponse(
+                rs.getInt("id"),
+                new DisciplineReference(rs.getInt("discipline_id"), rs.getString("discipline_name"),
+                        rs.getBoolean("discipline_active")),
+                rs.getString("name"),
+                rs.getObject("min_age", Integer.class),
+                rs.getObject("max_age", Integer.class),
+                gender(rs),
+                rs.getObject("capacity", Integer.class),
+                rs.getBoolean("is_active"),
+                accountId == null ? null
+                        : new AccountSummary(accountId, rs.getString("number_code"), rs.getString("account_name")),
+                List.of((Integer[]) rs.getArray("billing_months").getArray()),
+                rs.getLong("active_enrollments"));
+    }
+
+    private static GroupGender gender(ResultSet rs) throws SQLException {
         String gender = rs.getString("gender");
+        return gender == null ? null : GroupGender.valueOf(gender);
+    }
+
+    private static DisciplineGroupListItem toItem(ResultSet rs) throws SQLException {
         Integer teacherId = rs.getObject("teacher_id", Integer.class);
         return new DisciplineGroupListItem(
                 rs.getInt("id"),
@@ -80,7 +125,7 @@ public class DisciplineGroupQueryRepository {
                         rs.getString("icon"), rs.getString("color_hex"), rs.getBoolean("discipline_active")),
                 rs.getObject("min_age", Integer.class),
                 rs.getObject("max_age", Integer.class),
-                gender == null ? null : GroupGender.valueOf(gender),
+                gender(rs),
                 rs.getObject("capacity", Integer.class),
                 rs.getLong("active_enrollments"),
                 rs.getBoolean("is_active"),

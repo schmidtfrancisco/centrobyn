@@ -2,7 +2,7 @@ package ar.org.centroblancoynegro.gestion.membercategories;
 
 import ar.org.centroblancoynegro.gestion.accounts.Account;
 import ar.org.centroblancoynegro.gestion.accounts.AccountRepository;
-import ar.org.centroblancoynegro.gestion.accounts.AccountType;
+import ar.org.centroblancoynegro.gestion.accounts.IncomeAccounts;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryDtos.AccountSummary;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryDtos.MemberCategoryRequest;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryDtos.MemberCategoryResponse;
@@ -138,7 +138,7 @@ public class MemberCategoryService {
 
         checkUnique(code, name, ownId);
         if (account != null) {
-            checkAccount(account);
+            IncomeAccounts.check(account);
         }
 
         return new MemberCategory.Data(code, name, description, request.minAge(), request.maxAge(),
@@ -163,25 +163,6 @@ public class MemberCategoryService {
         if (!repeated.isEmpty()) {
             throw new ApiException(new ApiProblem(409, "Ya existe una categoría con ese código o nombre",
                     "DUPLICATED_VALUE", Map.of("fields", repeated)));
-        }
-    }
-
-    /**
-     * La cuenta de ingreso tiene que estar activa, ser imputable y de ingreso.
-     * Se verifica al confirmar porque pudo cambiar después de abrir el formulario.
-     */
-    private static void checkAccount(Account account) {
-        String reason = null;
-        if (!account.isActive()) {
-            reason = "INACTIVE";
-        } else if (!account.isPostable()) {
-            reason = "NOT_POSTABLE";
-        } else if (account.getAccountType() != AccountType.INCOME) {
-            reason = "NOT_INCOME";
-        }
-        if (reason != null) {
-            throw new ApiException(new ApiProblem(409, "La cuenta de ingreso no se puede usar",
-                    "INVALID_ACCOUNT", Map.of("reason", reason)));
         }
     }
 
