@@ -100,4 +100,8 @@ public class DisciplineGroup {
     public Discipline getDiscipline() {
         return discipline;
     }
+
+    public boolean isActive() {
+        return active;
+    }
 }

@@ -520,9 +520,8 @@ class ClubSettingsIntegrationTests {
     }
 
     @Test
-    void concepts_withoutTypeOrAnotherType_isRejected() throws Exception {
-        expectInvalid(mvc.perform(get(CONCEPTS_URL).session(admin.session())), "type");
-        expectInvalid(mvc.perform(get(CONCEPTS_URL).param("type", "MEMBERSHIP").session(admin.session())), "type");
+    void concepts_withAnUnknownType_isRejected() throws Exception {
+        expectInvalid(mvc.perform(get(CONCEPTS_URL).param("type", "CUOTA").session(admin.session())), "type");
     }
 
     // ---- Permisos --------------------------------------------------------

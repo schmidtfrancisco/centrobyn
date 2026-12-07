@@ -44,6 +44,12 @@ const featureRoutes: Routes = [
     loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
   },
   {
+    path: 'conceptos',
+    title: `Conceptos y precios · ${APP_NAME}`,
+    loadComponent: () =>
+      import('./features/billable-concepts/billable-concepts').then((m) => m.BillableConcepts),
+  },
+  {
     path: 'plan-de-cuentas',
     title: `Plan de cuentas · ${APP_NAME}`,
     loadComponent: () => import('./features/accounts/account-plan').then((m) => m.AccountPlan),

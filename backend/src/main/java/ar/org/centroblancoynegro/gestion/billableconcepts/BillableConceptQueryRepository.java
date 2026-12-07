@@ -1,28 +1,74 @@
 package ar.org.centroblancoynegro.gestion.billableconcepts;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
+import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptDtos.AccountReference;
+import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptDtos.CategoryReference;
+import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptDtos.ConceptResponse;
+import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptDtos.DisciplineReference;
+import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptDtos.GroupReference;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
-import java.math.BigDecimal;
 import java.sql.Date;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /** Lecturas del catálogo de conceptos cobrables. */
 @Repository
 public class BillableConceptQueryRepository {
 
-    /** Activos primero y, dentro de cada grupo, por nombre. Precio vigente: el último que no sea posterior a hoy. */
-    private static final String OTHER_CONCEPTS = """
-            SELECT bc.id, bc.code, bc.name, bc.is_active,
+    /**
+     * Precio vigente: el último que no sea posterior a hoy. La cuenta es la
+     * propia en los esporádicos, la del grupo en los de actividad y la de la
+     * categoría en los de cuota societaria.
+     */
+    private static final String SELECT = """
+            SELECT bc.id, bc.charge_type::text AS charge_type, bc.code, bc.name, bc.is_default, bc.is_active,
+                   g.id AS group_id, g.name AS group_name,
+                   d.id AS discipline_id, d.name AS discipline_name,
+                   mc.id AS category_id, mc.name AS category_name,
+                   a.id AS account_id, a.number_code AS account_number, a.name AS account_name,
                    (SELECT cp.amount FROM concept_prices cp
                     WHERE cp.concept_id = bc.id AND cp.valid_from <= ?
                     ORDER BY cp.valid_from DESC LIMIT 1) AS amount
             FROM billable_concepts bc
-            WHERE bc.charge_type = 'OTHER'
-            ORDER BY bc.is_active DESC, lower(bc.name), bc.id
+            LEFT JOIN discipline_groups g ON g.id = bc.discipline_group_id
+            LEFT JOIN disciplines d ON d.id = g.discipline_id
+            LEFT JOIN member_categories mc ON mc.id = bc.member_category_id
+            LEFT JOIN accounts a ON a.id = CASE bc.charge_type
+                                               WHEN 'OTHER' THEN bc.income_account_id
+                                               WHEN 'ACTIVITY' THEN g.income_account_id
+                                               ELSE mc.income_account_id
+                                           END
+            WHERE true
             """;
+
+    private static final RowMapper<ConceptResponse> CONCEPT = (rs, row) -> {
+        String name = rs.getString("name");
+        Integer groupId = rs.getObject("group_id", Integer.class);
+        GroupReference group = groupId == null ? null : new GroupReference(groupId, rs.getString("group_name"),
+                new DisciplineReference(rs.getInt("discipline_id"), rs.getString("discipline_name")));
+        Integer categoryId = rs.getObject("category_id", Integer.class);
+        CategoryReference category = categoryId == null ? null
+                : new CategoryReference(categoryId, rs.getString("category_name"));
+        Integer accountId = rs.getObject("account_id", Integer.class);
+        AccountReference account = accountId == null ? null
+                : new AccountReference(accountId, rs.getString("account_number"), rs.getString("account_name"));
+        return new ConceptResponse(
+                rs.getInt("id"),
+                ChargeType.valueOf(rs.getString("charge_type")),
+                rs.getString("code"),
+                name,
+                fullName(name, group, category),
+                rs.getBoolean("is_default"),
+                rs.getBoolean("is_active"),
+                group,
+                category,
+                account,
+                rs.getBigDecimal("amount"));
+    };
 
     private final JdbcTemplate jdbc;
 
@@ -30,17 +76,42 @@ public class BillableConceptQueryRepository {
         this.jdbc = jdbc;
     }
 
-    public List<ConceptResponse> findOther(LocalDate today) {
-        return jdbc.query(OTHER_CONCEPTS, (rs, row) -> new ConceptResponse(
-                rs.getInt("id"),
-                rs.getString("code"),
-                rs.getString("name"),
-                rs.getBoolean("is_active"),
-                rs.getBigDecimal("amount")), Date.valueOf(today));
+    /**
+     * Activos e inactivos: los activos primero y, después, por nombre.
+     *
+     * @param type         {@code null}: todos los tipos
+     * @param disciplineId {@code null}: sin filtrar; con una, solo los conceptos de sus grupos
+     */
+    public List<ConceptResponse> find(ChargeType type, Integer disciplineId, LocalDate today) {
+        StringBuilder sql = new StringBuilder(SELECT);
+        List<Object> params = new ArrayList<>();
+        params.add(Date.valueOf(today));
+        if (type != null) {
+            sql.append(" AND bc.charge_type = ?::charge_type");
+            params.add(type.name());
+        }
+        if (disciplineId != null) {
+            sql.append(" AND g.discipline_id = ?");
+            params.add(disciplineId);
+        }
+        sql.append(" ORDER BY bc.is_active DESC, lower(bc.name), bc.id");
+        return jdbc.query(sql.toString(), CONCEPT, params.toArray());
     }
 
-    /** @param currentPrice precio vigente hoy; {@code null} si no tiene */
-    public record ConceptResponse(Integer id, String code, String name,
-                                  @JsonProperty("isActive") boolean isActive, BigDecimal currentPrice) {
+    public Optional<ConceptResponse> findById(Integer id, LocalDate today) {
+        return jdbc.query(SELECT + " AND bc.id = ?", CONCEPT, Date.valueOf(today), id).stream().findFirst();
+    }
+
+    /** «Vóley · Sub-14 — Matrícula», «Cadete — Seguro» o, en un esporádico, su nombre. */
+    private static String fullName(String name, GroupReference group, CategoryReference category) {
+        String owner;
+        if (group != null) {
+            owner = group.discipline().name() + " · " + group.name();
+        } else if (category != null) {
+            owner = category.name();
+        } else {
+            return name;
+        }
+        return name == null ? owner : owner + " — " + name;
     }
 }

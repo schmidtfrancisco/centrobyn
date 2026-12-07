@@ -88,7 +88,8 @@ const NONE = 0;
           id="income-account-options"
           role="listbox"
           [attr.aria-labelledby]="labelId()"
-          class="flex max-h-60 flex-col overflow-y-auto p-1"
+          class="flex flex-col overflow-y-auto p-1"
+          [class]="compact() ? 'max-h-35' : 'max-h-60'"
         >
           @if (showNone()) {
             <div
@@ -164,6 +165,8 @@ export class IncomeAccountSelect {
   /** Lo que se ve mientras no hay una cuenta elegida. */
   readonly placeholder = input('Sin asignar');
   readonly labelId = input.required<string>();
+  /** En un formulario corto: una lista más baja, para que entre arriba del campo. */
+  readonly compact = input(false);
 
   /** `null`: sin asignar. */
   readonly chosen = output<number | null>();

@@ -1,48 +1,68 @@
 package ar.org.centroblancoynegro.gestion.billableconcepts;
 
-import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptQueryRepository.ConceptResponse;
-import ar.org.centroblancoynegro.gestion.web.ApiException;
-import ar.org.centroblancoynegro.gestion.web.ApiExceptionHandler;
-import org.springframework.transaction.annotation.Transactional;
+import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptDtos.ConceptResponse;
+import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptDtos.CreateConceptRequest;
+import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptDtos.UpdateConceptRequest;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.Clock;
-import java.time.LocalDate;
+import java.net.URI;
 import java.util.List;
 
 /**
- * Conceptos del catálogo, para elegirlos en otras pantallas (US-99 elige el
- * concepto de inscripción). Lo puede usar cualquier usuario con sesión.
- *
- * <p>Por ahora solo lista los esporádicos ({@code type=OTHER}): los de cuota
- * societaria y de actividad arman su nombre con la categoría o el grupo, y
- * eso es del Catálogo.
+ * Catálogo de conceptos cobrables (US-79). Lo ve cualquier usuario con sesión,
+ * porque otras pantallas eligen conceptos (US-99 elige el de inscripción); lo
+ * administran la secretaría y el administrador ({@code SecurityConfig}).
  */
 @RestController
 @RequestMapping(BillableConceptController.PATH)
 public class BillableConceptController {
 
     public static final String PATH = "/api/billable-concepts";
-    private static final String OTHER = "OTHER";
 
-    private final BillableConceptQueryRepository concepts;
-    private final Clock clock;
+    private final BillableConceptService service;
 
-    public BillableConceptController(BillableConceptQueryRepository concepts, Clock clock) {
-        this.concepts = concepts;
-        this.clock = clock;
+    public BillableConceptController(BillableConceptService service) {
+        this.service = service;
     }
 
-    /** Activos e inactivos, con su precio vigente hoy en Argentina. */
+    /** Activos e inactivos, con su precio vigente hoy en Argentina. Los filtros son opcionales. */
     @GetMapping
-    @Transactional(readOnly = true)
-    public List<ConceptResponse> list(@RequestParam(required = false) String type) {
-        if (!OTHER.equals(type)) {
-            throw new ApiException(ApiExceptionHandler.validationError(List.of("type")));
-        }
-        return concepts.findOther(LocalDate.now(clock));
+    public List<ConceptResponse> find(@RequestParam(required = false) ChargeType type,
+                                      @RequestParam(required = false) Integer disciplineId) {
+        return service.find(type, disciplineId);
+    }
+
+    @PostMapping
+    public ResponseEntity<ConceptResponse> create(@RequestBody CreateConceptRequest request) {
+        ConceptResponse created = service.create(request);
+        return ResponseEntity.created(URI.create(PATH + "/" + created.id())).body(created);
+    }
+
+    @PutMapping("/{id}")
+    public ConceptResponse update(@PathVariable Integer id, @RequestBody UpdateConceptRequest request) {
+        return service.update(id, request);
+    }
+
+    @PostMapping("/{id}/make-default")
+    public ConceptResponse makeDefault(@PathVariable Integer id) {
+        return service.makeDefault(id);
+    }
+
+    @PostMapping("/{id}/deactivate")
+    public ConceptResponse deactivate(@PathVariable Integer id) {
+        return service.deactivate(id);
+    }
+
+    @PostMapping("/{id}/reactivate")
+    public ConceptResponse reactivate(@PathVariable Integer id) {
+        return service.reactivate(id);
     }
 }

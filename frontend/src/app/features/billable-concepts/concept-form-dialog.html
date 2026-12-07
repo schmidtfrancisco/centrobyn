@@ -1,0 +1,287 @@
+<app-modal
+  [title]="isEdit() ? 'Editar concepto' : 'Nuevo concepto'"
+  [icon]="isEdit() ? icons.edit : icons.create"
+  [iconSize]="16"
+  (closed)="close()"
+>
+  <form
+    id="concept-form"
+    class="flex flex-col gap-6"
+    novalidate
+    [attr.inert]="saving() ? '' : null"
+    (submit)="submit($event)"
+  >
+    @if (banner(); as message) {
+      <div
+        role="alert"
+        class="flex gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+      >
+        <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+        <span class="text-pretty">{{ message }}</span>
+      </div>
+    }
+
+    @if (!isEdit()) {
+      <div
+        role="group"
+        aria-label="Tipo de concepto"
+        class="flex h-10 flex-none rounded-md border bg-neutral-100 p-[3px]"
+      >
+        @for (option of types; track option.value) {
+          <button
+            type="button"
+            [attr.aria-pressed]="type() === option.value"
+            class="flex-1 cursor-pointer rounded-md border text-13 font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-neutral-900"
+            [class]="
+              type() === option.value
+                ? 'border-neutral-300 bg-white text-neutral-900'
+                : 'border-transparent text-neutral-600 hover:text-neutral-900'
+            "
+            (click)="chooseType(option.value)"
+          >
+            {{ option.label }}
+          </button>
+        }
+      </div>
+    }
+
+    @if (type() === 'OTHER') {
+      <!-- Nombre -->
+      <div class="flex flex-col gap-1.5">
+        <label for="concept-name" class="field-label">Nombre</label>
+        <input
+          #nameInput
+          id="concept-name"
+          type="text"
+          autocomplete="off"
+          maxlength="80"
+          aria-describedby="concept-name-error"
+          class="h-10 w-full rounded-md border bg-white px-3 text-sm outline-none"
+          [class]="
+            nameError()
+              ? 'border-danger'
+              : 'border-neutral-200 hover:border-neutral-300 focus:border-neutral-900'
+          "
+          [value]="name()"
+          [attr.aria-invalid]="nameError() ? true : null"
+          (input)="name.set(nameInput.value)"
+          (blur)="nameTouched.set(true)"
+        />
+        <app-field-error [message]="nameError()" errorId="concept-name-error" />
+      </div>
+
+      <!-- Código -->
+      <div class="flex flex-col gap-1.5">
+        <label for="concept-code" class="field-label">Código</label>
+        <input
+          #codeInput
+          id="concept-code"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          maxlength="30"
+          aria-describedby="concept-code-error"
+          class="h-10 w-full rounded-md border bg-white px-3 text-sm outline-none"
+          [class]="
+            codeError()
+              ? 'border-danger'
+              : 'border-neutral-200 hover:border-neutral-300 focus:border-neutral-900'
+          "
+          [value]="code()"
+          [attr.aria-invalid]="codeError() ? true : null"
+          (input)="onCode(codeInput.value)"
+          (blur)="codeTouched.set(true)"
+        />
+        <app-field-error [message]="codeError()" errorId="concept-code-error" />
+      </div>
+
+      <!-- Cuenta de ingresos -->
+      <div class="flex flex-col gap-1.5">
+        <span id="concept-account-label" class="field-label">
+          Cuenta de ingresos<span class="font-normal text-neutral-500"> · opcional</span>
+        </span>
+        <app-income-account-select
+          labelId="concept-account-label"
+          [compact]="true"
+          [accounts]="accounts()"
+          [status]="accountsStatus()"
+          [selected]="selectedAccount()"
+          [invalid]="accountError() !== null"
+          (chosen)="chooseAccount($event)"
+        />
+        @if (accountsStatus() === 'error') {
+          <app-field-error
+            message="No pudimos cargar el plan de cuentas. Cerrá y volvé a abrir el formulario."
+          />
+        } @else if (accountId() === null) {
+          <div class="help-text">
+            Si no la asignás, no se va a poder facturar hasta que la tenga.
+          </div>
+        }
+      </div>
+    } @else {
+      <!-- De quién es: se elige al crear y después no cambia -->
+      @if (concept(); as concept) {
+        <div class="flex flex-col gap-1.5">
+          <div class="field-label">Tipo</div>
+          <div class="flex items-center gap-2 text-sm">
+            <svg lucideLock [size]="14" aria-hidden="true" class="flex-none text-neutral-500"></svg>
+            {{ concept.group ? 'De un grupo' : 'De una categoría' }}
+          </div>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <div class="field-label">{{ concept.group ? 'Grupo' : 'Categoría' }}</div>
+          <div class="flex items-center gap-2 text-sm">
+            <svg lucideLock [size]="14" aria-hidden="true" class="flex-none text-neutral-500"></svg>
+            <span class="min-w-0 wrap-anywhere">{{ owner() }}</span>
+          </div>
+        </div>
+      } @else if (type() === 'ACTIVITY') {
+        <div class="flex flex-col gap-1.5">
+          <span id="concept-group-label" class="field-label">Grupo</span>
+          <app-owner-select
+            labelId="concept-group-label"
+            placeholder="Elegí un grupo"
+            noneText="No hay grupos activos."
+            [owners]="groups()"
+            [status]="groupsStatus()"
+            [selected]="group()"
+            [invalid]="groupInactive() !== null"
+            (chosen)="chooseGroup($event)"
+          />
+        </div>
+      } @else {
+        <div class="flex flex-col gap-1.5">
+          <span id="concept-category-label" class="field-label">Categoría</span>
+          <app-owner-select
+            labelId="concept-category-label"
+            placeholder="Elegí una categoría"
+            noneText="No hay categorías activas."
+            [owners]="categories()"
+            [status]="categoriesStatus()"
+            [selected]="category()"
+            [invalid]="categoryInactive()"
+            (chosen)="chooseCategory($event)"
+          />
+        </div>
+      }
+
+      <!-- Agregado -->
+      <div class="flex flex-col gap-1.5">
+        <label for="concept-suffix" class="field-label">
+          Agregado
+          @if (suffixOptional()) {
+            <span class="font-normal text-neutral-500">· opcional</span>
+          }
+        </label>
+        <input
+          #suffixInput
+          id="concept-suffix"
+          type="text"
+          autocomplete="off"
+          maxlength="80"
+          aria-describedby="concept-suffix-error concept-suffix-preview"
+          class="h-10 w-full rounded-md border bg-white px-3 text-sm outline-none"
+          [class]="
+            suffixError()
+              ? 'border-danger'
+              : 'border-neutral-200 hover:border-neutral-300 focus:border-neutral-900'
+          "
+          [value]="suffix()"
+          [attr.aria-invalid]="suffixError() ? true : null"
+          (input)="onSuffix(suffixInput.value)"
+          (blur)="suffixTouched.set(true)"
+        />
+        <app-field-error [message]="suffixError()" errorId="concept-suffix-error" />
+        @if (preview(); as fullName) {
+          <div id="concept-suffix-preview" class="help-text wrap-anywhere">
+            Se va a llamar: {{ fullName }}
+          </div>
+        }
+      </div>
+
+      @if (concept(); as concept) {
+        @if (concept.group && concept.category) {
+          <div class="flex flex-col gap-1.5">
+            <div class="field-label">Tarifa para la categoría</div>
+            <div class="flex items-center gap-2 text-sm">
+              <svg
+                lucideLock
+                [size]="14"
+                aria-hidden="true"
+                class="flex-none text-neutral-500"
+              ></svg>
+              {{ concept.category.name }}
+            </div>
+          </div>
+        }
+        <div class="flex flex-col gap-1.5">
+          <div class="field-label">Cuenta</div>
+          <div class="flex items-center gap-2 text-sm">
+            <svg lucideLock [size]="14" aria-hidden="true" class="flex-none text-neutral-500"></svg>
+            @if (concept.account; as account) {
+              <span class="min-w-0 wrap-anywhere"
+                ><span class="text-neutral-500">{{ account.numberCode }}</span> ·
+                {{ account.name }}</span
+              >
+            } @else {
+              <span class="text-neutral-500">Sin asignar</span>
+            }
+          </div>
+          <div class="help-text">
+            La cuenta se cambia desde {{ concept.group ? 'el grupo' : 'la categoría' }}.
+          </div>
+        </div>
+      } @else if (type() === 'ACTIVITY') {
+        <div class="flex flex-col gap-1.5">
+          <span id="concept-rate-label" class="field-label">
+            Categoría<span class="font-normal text-neutral-500"> · opcional</span>
+          </span>
+          <app-owner-select
+            labelId="concept-rate-label"
+            emptyLabel="Aplica a cualquier categoría"
+            noneText="No hay categorías activas."
+            [opensUp]="true"
+            [owners]="categories()"
+            [status]="categoriesStatus()"
+            [selected]="rateCategory()"
+            [invalid]="rateError() !== null || categoryInactive()"
+            (chosen)="chooseRateCategory($event)"
+          />
+          <app-field-error [message]="rateError()" />
+        </div>
+      }
+    }
+  </form>
+
+  <ng-container modal-footer>
+    <button
+      type="button"
+      class="inline-flex h-10 items-center gap-2 rounded-md border bg-white px-4 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 enabled:cursor-pointer enabled:hover:border-neutral-300 enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+      [disabled]="saving()"
+      (click)="close()"
+    >
+      <svg lucideX [size]="16" aria-hidden="true"></svg>
+      Cancelar
+    </button>
+    <button
+      type="submit"
+      form="concept-form"
+      class="inline-flex h-10 items-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 enabled:cursor-pointer enabled:hover:bg-neutral-700"
+      [class]="saving() ? 'cursor-progress' : 'disabled:cursor-not-allowed disabled:opacity-50'"
+      [disabled]="!canSubmit()"
+      [attr.aria-busy]="saving() ? true : null"
+    >
+      @if (saving()) {
+        <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+        Guardando…
+      } @else if (isEdit()) {
+        <svg lucideSave [size]="16" aria-hidden="true"></svg>
+        Guardar cambios
+      } @else {
+        <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+        Crear concepto
+      }
+    </button>
+  </ng-container>
+</app-modal>

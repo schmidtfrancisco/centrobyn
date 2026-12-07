@@ -143,9 +143,12 @@ public class SecurityConfig {
                         .requestMatchers(users, users + "/**").hasRole("ADMIN")
                         // Configuración del club (US-99): solo el administrador.
                         .requestMatchers(clubSettings, clubSettings + "/**").hasRole("ADMIN")
-                        // Conceptos cobrables: los ve cualquiera con sesión (otras pantallas los eligen).
+                        // Conceptos cobrables (US-79): los ve cualquiera con sesión (otras pantallas
+                        // los eligen); los administran la secretaría y el administrador.
                         .requestMatchers(HttpMethod.GET, billableConcepts, billableConcepts + "/**")
                                 .authenticated()
+                        .requestMatchers(billableConcepts, billableConcepts + "/**")
+                                .hasAnyRole("ADMIN", "STAFF")
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         // La pantalla de ingreso es de Angular: así Spring no genera la suya.
