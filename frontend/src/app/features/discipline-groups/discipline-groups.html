@@ -1,0 +1,295 @@
+<div class="flex items-center justify-between gap-6 border-b pb-6">
+  <div class="flex items-center gap-3">
+    <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
+      <svg lucideUsers [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
+    </span>
+    <h1 class="text-3xl font-semibold tracking-title">Grupos</h1>
+  </div>
+  @if (status() !== 'forbidden') {
+    <a
+      routerLink="/grupos/nuevo"
+      class="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+    >
+      <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+      Nuevo grupo
+    </a>
+  }
+</div>
+
+@if (status() !== 'forbidden') {
+  <div class="flex flex-col gap-4">
+    <div class="flex items-end gap-3">
+      <div class="relative min-w-0 flex-1">
+        <svg
+          lucideSearch
+          [size]="16"
+          aria-hidden="true"
+          class="pointer-events-none absolute top-3 left-3 text-neutral-500"
+        ></svg>
+        <input
+          #searchInput
+          type="text"
+          autocomplete="off"
+          aria-label="Buscar grupo por nombre"
+          placeholder="Buscar grupo por nombre…"
+          class="h-10 w-full rounded-md border bg-white pr-3 pl-9 text-sm outline-none placeholder:text-neutral-400 hover:border-neutral-300 focus:border-neutral-900"
+          [value]="filters().search"
+          (input)="onSearch(searchInput.value)"
+        />
+      </div>
+      <app-discipline-filter
+        [disciplines]="disciplines()"
+        [failed]="disciplinesFailed()"
+        [value]="filters().disciplineId"
+        (changed)="setFilter({ disciplineId: $event })"
+        (opened)="onDisciplinesOpened()"
+      />
+      <button
+        type="button"
+        [attr.aria-expanded]="showMore()"
+        class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border px-4 text-sm font-semibold whitespace-nowrap hover:border-neutral-900 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+        [class]="showMore() ? 'border-neutral-900 bg-neutral-100' : 'border-neutral-300 bg-white'"
+        (click)="showMore.set(!showMore())"
+      >
+        <svg lucideSlidersHorizontal [size]="16" aria-hidden="true"></svg>
+        Más filtros
+        @if (moreCount(); as count) {
+          <span
+            class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-900 px-1.5 text-xs font-semibold text-white"
+            >{{ count }}</span
+          >
+        }
+      </button>
+      <button
+        type="button"
+        class="inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+        [disabled]="!hasFilters()"
+        (click)="clearFilters()"
+      >
+        <svg lucideFunnelX [size]="16" aria-hidden="true"></svg>
+        Limpiar filtros
+      </button>
+    </div>
+
+    @if (showMore()) {
+      <div class="flex items-end gap-6">
+        <div class="flex flex-col gap-1.5">
+          <div id="gender-filter-label" class="text-xs font-semibold text-neutral-500">Género</div>
+          <div
+            role="radiogroup"
+            aria-labelledby="gender-filter-label"
+            class="flex h-10 gap-0.5 rounded-md border bg-neutral-100 p-0.5"
+            (keydown)="onGenderKey($event)"
+          >
+            @for (option of genderOptions; track option.value) {
+              @let checked = filters().gender === option.value;
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="checked"
+                [tabindex]="checked ? 0 : -1"
+                class="cursor-pointer rounded-md border px-4 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+                [class]="
+                  checked
+                    ? 'border-neutral-900 bg-neutral-900 font-semibold text-white'
+                    : 'border-transparent hover:border-neutral-200 hover:bg-white'
+                "
+                (click)="setFilter({ gender: option.value })"
+              >
+                {{ option.label }}
+              </button>
+            }
+          </div>
+        </div>
+        <app-filter-toggle
+          label="Disponibilidad"
+          text="Solo con lugar"
+          hint="Los grupos sin cupo siempre aparecen."
+          [checked]="filters().withCapacity"
+          (changed)="setFilter({ withCapacity: $event })"
+        />
+        <app-filter-toggle
+          label="Estado"
+          text="Ver también los desactivados"
+          [checked]="filters().includeInactive"
+          (changed)="setFilter({ includeInactive: $event })"
+        />
+      </div>
+    }
+  </div>
+}
+
+@switch (status()) {
+  @case ('loading') {
+    <div
+      role="status"
+      class="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"
+    >
+      <span
+        class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+        aria-hidden="true"
+      ></span>
+      Cargando los grupos…
+    </div>
+  }
+  @case ('error') {
+    <div role="alert" class="flex flex-col items-center gap-3 py-16 text-center">
+      <p class="text-sm text-neutral-500">No pudimos cargar los grupos.</p>
+      <button
+        type="button"
+        class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold hover:border-neutral-900 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+        (click)="retry()"
+      >
+        <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+        Reintentar
+      </button>
+    </div>
+  }
+  @case ('forbidden') {
+    <div class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+      <span class="flex size-9 items-center justify-center rounded-full bg-neutral-100">
+        <svg lucideShieldX [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+      </span>
+      <div class="text-base font-semibold">No tenés acceso a los grupos</div>
+      <p class="text-sm text-neutral-500">Los grupos los ven la secretaría y el administrador.</p>
+    </div>
+  }
+  @default {
+    @let columns = 'grid-cols-[minmax(240px,1fr)_200px_160px_128px_16px]';
+    <div
+      role="table"
+      aria-label="Grupos"
+      class="flex flex-none flex-col overflow-hidden rounded-lg border bg-white"
+    >
+      <div
+        role="row"
+        class="table-header grid h-10 items-center gap-x-4 border-b bg-neutral-100 px-3"
+        [class]="columns"
+      >
+        <div role="columnheader">Nombre</div>
+        <div role="columnheader">Profesor principal</div>
+        <div role="columnheader">Rango de edad</div>
+        <div role="columnheader" class="text-right">Ocupación</div>
+      </div>
+
+      @for (block of blocks(); track block.discipline.id; let lastBlock = $last) {
+        <div role="rowgroup" [attr.aria-label]="block.discipline.name">
+          <div role="row" class="border-b bg-neutral-50">
+            <div role="cell" aria-colspan="4" class="flex h-9 items-center gap-2 px-3">
+              <app-discipline-icon
+                [icon]="block.discipline.icon"
+                [color]="block.discipline.colorHex"
+              />
+              <span class="table-header truncate">{{ block.discipline.name }}</span>
+              @if (!block.discipline.isActive) {
+                <span
+                  class="inline-flex flex-none items-center gap-1 rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-600"
+                >
+                  <svg lucidePower [size]="14" aria-hidden="true"></svg>
+                  Inactiva
+                </span>
+              }
+            </div>
+          </div>
+
+          @for (group of block.groups; track group.id; let last = $last) {
+            <!-- El link del nombre cubre toda la fila. -->
+            <div
+              role="row"
+              data-group-row
+              class="relative grid h-11 items-center gap-x-4 px-3 text-sm hover:bg-neutral-100"
+              [class]="columns"
+              [class.border-b]="!(last && lastBlock)"
+              [class.border-neutral-100]="!(last && lastBlock)"
+            >
+              <div role="cell" class="flex min-w-0 items-center gap-2">
+                <a
+                  [routerLink]="['/grupos', group.id]"
+                  [title]="group.name"
+                  class="truncate font-semibold outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-neutral-900"
+                  >{{ group.name }}</a
+                >
+                @if (!group.isActive) {
+                  <span
+                    class="inline-flex flex-none items-center gap-1 rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-600"
+                  >
+                    <svg lucidePower [size]="14" aria-hidden="true"></svg>
+                    Inactivo
+                  </span>
+                }
+              </div>
+              <div role="cell" class="truncate">
+                @if (group.headTeacher; as teacher) {
+                  <span class="text-neutral-700">{{ formatPerson(teacher) }}</span>
+                } @else {
+                  <span class="text-neutral-400">Sin asignar</span>
+                }
+              </div>
+              <div role="cell" class="truncate">
+                @if (formatAgeRange(group); as range) {
+                  <span class="text-neutral-500">{{ range }}</span>
+                } @else {
+                  <span class="text-neutral-400">Sin límite</span>
+                }
+              </div>
+              <div role="cell" class="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                @if (group.capacity === null) {
+                  <span class="text-neutral-400">{{ group.activeEnrollments }} (sin límite)</span>
+                } @else if (group.activeEnrollments > group.capacity) {
+                  <svg
+                    lucideTriangleAlert
+                    [size]="16"
+                    role="img"
+                    aria-label="Supera el cupo"
+                    class="flex-none text-warning"
+                  ></svg>
+                  <span class="font-semibold text-warning"
+                    >{{ group.activeEnrollments }} / {{ group.capacity }}</span
+                  >
+                } @else {
+                  <span>{{ group.activeEnrollments }} / {{ group.capacity }}</span>
+                }
+              </div>
+              <svg
+                lucideChevronRight
+                [size]="16"
+                aria-hidden="true"
+                class="text-neutral-500"
+              ></svg>
+            </div>
+          }
+        </div>
+      } @empty {
+        <div role="status" class="flex flex-col items-center gap-1 px-4 py-12 text-center">
+          <span class="mb-2 flex size-9 items-center justify-center rounded-full bg-neutral-100">
+            @if (narrowed()) {
+              <svg lucideSearchX [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+            } @else {
+              <svg lucideUsers [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+            }
+          </span>
+          @if (narrowed()) {
+            <div class="text-base font-semibold">No hay grupos que coincidan</div>
+            <p class="text-sm text-neutral-500">Probá con otra búsqueda o sacá algún filtro.</p>
+            <button
+              type="button"
+              class="mt-4 inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold whitespace-nowrap hover:border-neutral-900 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+              (click)="clearFilters()"
+            >
+              <svg lucideFunnelX [size]="16" aria-hidden="true"></svg>
+              Limpiar filtros
+            </button>
+          } @else if (applied().includeInactive) {
+            <div class="text-base font-semibold">Todavía no hay grupos</div>
+            <p class="text-sm text-neutral-500">Cuando se cree el primero, lo vas a ver acá.</p>
+          } @else {
+            <div class="text-base font-semibold">No hay grupos activos</div>
+            <p class="text-sm text-neutral-500">
+              Para ver los demás, encendé «Ver también los desactivados» en «Más filtros».
+            </p>
+          }
+        </div>
+      }
+    </div>
+  }
+}

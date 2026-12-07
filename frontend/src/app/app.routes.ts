@@ -31,6 +31,25 @@ const featureRoutes: Routes = [
     loadComponent: () => import('./features/disciplines/disciplines').then((m) => m.Disciplines),
   },
   {
+    path: 'grupos',
+    title: `Grupos · ${APP_NAME}`,
+    loadComponent: () =>
+      import('./features/discipline-groups/discipline-groups').then((m) => m.DisciplineGroups),
+  },
+  {
+    // El alta (US-19) y la ficha (US-22) son de otras historias; hasta entonces, el lugar provisorio.
+    path: 'grupos/nuevo',
+    title: `Nuevo grupo · ${APP_NAME}`,
+    data: { label: 'Nuevo grupo' },
+    loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
+  },
+  {
+    path: 'grupos/:id',
+    title: `Ficha del grupo · ${APP_NAME}`,
+    data: { label: 'Ficha del grupo' },
+    loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
+  },
+  {
     path: 'plan-de-cuentas',
     title: `Plan de cuentas · ${APP_NAME}`,
     loadComponent: () => import('./features/accounts/account-plan').then((m) => m.AccountPlan),
