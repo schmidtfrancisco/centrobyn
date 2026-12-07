@@ -9,7 +9,7 @@
     <button
       type="button"
       class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
-      (click)="dialog.set({ group: null })"
+      (click)="creating.set(true)"
     >
       <svg lucidePlus [size]="16" aria-hidden="true"></svg>
       Nuevo grupo
@@ -161,7 +161,7 @@
     </div>
   }
   @default {
-    @let columns = 'grid-cols-[minmax(240px,1fr)_200px_160px_128px_32px_16px]';
+    @let columns = 'grid-cols-[minmax(240px,1fr)_200px_160px_128px_16px]';
     <div
       role="table"
       aria-label="Grupos"
@@ -176,13 +176,12 @@
         <div role="columnheader">Profesor principal</div>
         <div role="columnheader">Rango de edad</div>
         <div role="columnheader" class="text-right">Ocupación</div>
-        <div role="columnheader" class="sr-only">Acciones</div>
       </div>
 
       @for (block of blocks(); track block.discipline.id; let lastBlock = $last) {
         <div role="rowgroup" [attr.aria-label]="block.discipline.name">
           <div role="row" class="border-b bg-neutral-50">
-            <div role="cell" aria-colspan="5" class="flex h-9 items-center gap-2 px-3">
+            <div role="cell" aria-colspan="4" class="flex h-9 items-center gap-2 px-3">
               <app-discipline-icon
                 [icon]="block.discipline.icon"
                 [color]="block.discipline.colorHex"
@@ -257,18 +256,6 @@
                   <span>{{ group.activeEnrollments }} / {{ group.capacity }}</span>
                 }
               </div>
-              <!-- Por encima del link que cubre la fila. -->
-              <div role="cell" class="relative z-1">
-                <button
-                  type="button"
-                  title="Editar"
-                  [attr.aria-label]="'Editar ' + group.name"
-                  class="flex size-8 cursor-pointer items-center justify-center rounded-md hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-neutral-900"
-                  (click)="dialog.set({ group })"
-                >
-                  <svg lucidePencil [size]="16" aria-hidden="true"></svg>
-                </button>
-              </div>
               <svg lucideChevronRight [size]="16" aria-hidden="true" class="text-neutral-500"></svg>
             </div>
           }
@@ -308,10 +295,6 @@
   }
 }
 
-@if (dialog(); as dialog) {
-  <app-discipline-group-form-dialog
-    [group]="dialog.group"
-    (saved)="onSaved()"
-    (closed)="closeDialog()"
-  />
+@if (creating()) {
+  <app-discipline-group-form-dialog (saved)="onSaved()" (closed)="creating.set(false)" />
 }

@@ -3,7 +3,6 @@ import { RouterLink } from '@angular/router';
 import {
   LucideChevronRight,
   LucideFunnelX,
-  LucidePencil,
   LucidePlus,
   LucidePower,
   LucideRotateCcw,
@@ -47,9 +46,6 @@ const GENDER_OPTIONS: { value: GroupGender | null; label: string }[] = [
   { value: 'MIXED', label: 'Mixto' },
 ];
 
-/** El modal abierto sobre la pantalla, si hay uno: un alta o la edición de un grupo. */
-type Dialog = { group: DisciplineGroupListItem | null };
-
 /** Una disciplina con sus grupos, como bloque de la tabla. */
 interface DisciplineBlock {
   discipline: DisciplineGroupListItem['discipline'];
@@ -59,8 +55,8 @@ interface DisciplineBlock {
 /**
  * Grupos (US-35): todos los grupos del club por disciplina, con buscador y
  * filtros que se combinan. Se ven solo los activos, salvo que se pida ver
- * también los desactivados. Cada fila lleva a la ficha del grupo. Crear y
- * editar (US-19) se hace en un modal sobre la pantalla.
+ * también los desactivados. Cada fila lleva a la ficha del grupo. El alta
+ * (US-19) se hace en un modal sobre la pantalla.
  */
 @Component({
   selector: 'app-discipline-groups',
@@ -72,7 +68,6 @@ interface DisciplineBlock {
     RouterLink,
     LucideChevronRight,
     LucideFunnelX,
-    LucidePencil,
     LucidePlus,
     LucidePower,
     LucideRotateCcw,
@@ -146,7 +141,8 @@ export class DisciplineGroups implements OnDestroy {
     return blocks;
   });
 
-  protected readonly dialog = signal<Dialog | null>(null);
+  /** Si está abierto el modal «Nuevo grupo». */
+  protected readonly creating = signal(false);
 
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** Solo vale la respuesta del último pedido. */
@@ -189,13 +185,9 @@ export class DisciplineGroups implements OnDestroy {
     void this.load();
   }
 
-  protected closeDialog(): void {
-    this.dialog.set(null);
-  }
-
   /** Después de guardar se vuelve a pedir el listado, con los filtros que haya puestos. */
   protected onSaved(): void {
-    this.dialog.set(null);
+    this.creating.set(false);
     void this.load();
   }
 

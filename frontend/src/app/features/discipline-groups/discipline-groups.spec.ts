@@ -134,9 +134,9 @@ describe('DisciplineGroups', () => {
 
     const cells = rows().map((row) => Array.from(row.querySelectorAll('[role="cell"]')).map(text));
     expect(cells).toEqual([
-      ['Escuelita inicial', 'Ruiz, Vanina', '5 a 8 años', '14 / 12', ''],
-      ['Natación libre', 'Sin asignar', 'Sin límite', '5 (sin límite)', ''],
-      ['Sub-14', 'Ruiz, Vanina', '5 a 8 años', '8 / 8', ''],
+      ['Escuelita inicial', 'Ruiz, Vanina', '5 a 8 años', '14 / 12'],
+      ['Natación libre', 'Sin asignar', 'Sin límite', '5 (sin límite)'],
+      ['Sub-14', 'Ruiz, Vanina', '5 a 8 años', '8 / 8'],
     ]);
     // Solo avisa el que supera el cupo.
     expect(rows().map((r) => !!r.querySelector('[aria-label="Supera el cupo"]'))).toEqual([
@@ -162,20 +162,23 @@ describe('DisciplineGroups', () => {
     expect(el.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('edita un grupo en un modal y al guardar vuelve a pedir el listado', async () => {
-    await render([group()]);
-    await click(el.querySelector('[aria-label="Editar Escuelita inicial"]') as HTMLElement);
-    const detail = { ...group(), incomeAccount: null, billingMonths: [3] };
-    http.expectOne(`${URL}/10`).flush(detail);
+  it('al crear un grupo cierra el modal y vuelve a pedir el listado', async () => {
+    await render([]);
+    await click(buttons('Nuevo grupo')[0]);
+    http.expectOne('/api/disciplines').flush([discipline(SWIMMING)]);
     http.expectOne('/api/accounts').flush([]);
     await settle();
 
+    await click(el.querySelector('[role="dialog"] app-discipline-select button') as HTMLElement);
+    await click(options()[0]);
     const name = el.querySelector('#group-name') as HTMLInputElement;
     name.value = 'Escuelita';
     name.dispatchEvent(new Event('input'));
     await settle();
-    await click(buttons('Guardar cambios')[0]);
-    http.expectOne({ method: 'PUT', url: `${URL}/10` }).flush({ ...detail, name: 'Escuelita' });
+    await click(el.querySelector('[role="dialog"] button[type="submit"]') as HTMLElement);
+    http
+      .expectOne({ method: 'POST', url: URL })
+      .flush({ ...group({ name: 'Escuelita' }), incomeAccount: null, billingMonths: [3] });
     await settle();
     expect(el.querySelector('[role="dialog"]')).toBeNull();
     await respond('', [group({ name: 'Escuelita' })]);
