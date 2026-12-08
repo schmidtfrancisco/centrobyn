@@ -74,7 +74,43 @@ export interface CreatedMember {
   familyGroup: { id: number; name: string } | null;
 }
 
-/** Cliente de socios, personas y grupos familiares para el alta (US-1). */
+/** Ficha del socio (`GET /api/members/{id}`). Las fechas van como `AAAA-MM-DD`. */
+export interface MemberProfile {
+  id: number;
+  memberNumber: number;
+  status: MemberStatus;
+  joinedOn: string;
+  /** Fecha de baja; `null` si está activo. */
+  leftOn: string | null;
+  isMinor: boolean;
+  person: {
+    id: number;
+    firstName: string;
+    lastName: string;
+    documentType: DocumentType | null;
+    documentNumber: string | null;
+    birthDate: string | null;
+    email: string | null;
+    phone: string | null;
+    address: string | null;
+  };
+  category: { id: number; name: string; isActive: boolean };
+  /** Con los otros socios del grupo, sin el de la ficha; `null` si no pertenece a ninguno. */
+  familyGroup: {
+    id: number;
+    name: string;
+    members: {
+      id: number;
+      memberNumber: number;
+      firstName: string;
+      lastName: string;
+      documentNumber: string | null;
+      status: MemberStatus;
+    }[];
+  } | null;
+}
+
+/** Cliente de socios, personas y grupos familiares: el alta (US-1) y la ficha (US-3). */
 @Injectable({ providedIn: 'root' })
 export class MembersService {
   private readonly http = inject(HttpClient);
@@ -110,6 +146,11 @@ export class MembersService {
   familyGroupsOfGuardian(personId: number): Promise<FamilyGroup[]> {
     const params = new HttpParams().set('guardianPersonId', personId);
     return firstValueFrom(this.http.get<FamilyGroup[]>('/api/family-groups', { params }));
+  }
+
+  /** Falla con `MEMBER_NOT_FOUND` si el socio no existe. */
+  profile(id: string): Promise<MemberProfile> {
+    return firstValueFrom(this.http.get<MemberProfile>(`/api/members/${encodeURIComponent(id)}`));
   }
 
   register(request: MemberRequest): Promise<CreatedMember> {

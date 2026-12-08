@@ -23,13 +23,27 @@ const DOCUMENT_TYPE_SHORT: Record<DocumentType, string> = {
   PASSPORT: 'Pasaporte',
 };
 
-/** Documento con su tipo; los números de solo dígitos van con puntos de miles. */
+/** Número de documento sin su tipo; los de solo dígitos van con puntos de miles: `31.204.660`. */
+export function formatDocumentNumber(number: string): string {
+  return /^\d+$/.test(number) ? number.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : number;
+}
+
+/** Documento con su tipo: `DNI 31.204.660`. */
 export function formatDocument(type: DocumentType | null, number: string): string {
-  const pretty = /^\d+$/.test(number) ? number.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : number;
-  return `${DOCUMENT_TYPE_SHORT[type ?? 'DNI']} ${pretty}`;
+  return `${DOCUMENT_TYPE_SHORT[type ?? 'DNI']} ${formatDocumentNumber(number)}`;
+}
+
+/** Cifras del número de socio, para cuando la etiqueta ya dice "N° de socio": `0894`. */
+export function memberNumberDigits(memberNumber: number): string {
+  return String(memberNumber).padStart(4, '0');
 }
 
 /** Número de socio con 4 cifras, completando con ceros: `N° 0894`. Con más cifras, completo. */
 export function formatMemberNumber(memberNumber: number): string {
-  return `N° ${String(memberNumber).padStart(4, '0')}`;
+  return `N° ${memberNumberDigits(memberNumber)}`;
+}
+
+/** Iniciales del avatar: primera letra del nombre y del apellido (`Sosa Bianchi, Rodrigo` → `RS`). */
+export function personInitials(person: { firstName: string; lastName: string }): string {
+  return `${person.firstName.trim().charAt(0)}${person.lastName.trim().charAt(0)}`.toUpperCase();
 }

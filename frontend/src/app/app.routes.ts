@@ -13,11 +13,10 @@ const featureRoutes: Routes = [
     loadComponent: () => import('./features/members/new-member').then((m) => m.NewMember),
   },
   {
-    // La ficha del socio es de otra historia; hasta entonces, el lugar provisorio.
     path: 'socios/:id',
     title: `Ficha del socio · ${APP_NAME}`,
-    data: { label: 'Ficha del socio' },
-    loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
+    loadComponent: () =>
+      import('./features/members/member-profile').then((m) => m.MemberProfilePage),
   },
   {
     path: 'categorias',

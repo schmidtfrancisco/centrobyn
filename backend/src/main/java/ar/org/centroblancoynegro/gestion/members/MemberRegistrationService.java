@@ -316,7 +316,7 @@ public class MemberRegistrationService {
     }
 
     /** Sin fecha de nacimiento no se puede saber: no se lo trata como menor. */
-    private static boolean isMinor(LocalDate birthDate, LocalDate today) {
+    static boolean isMinor(LocalDate birthDate, LocalDate today) {
         return birthDate != null && Period.between(birthDate, today).getYears() < ADULT_AGE;
     }
 

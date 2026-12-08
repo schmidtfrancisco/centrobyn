@@ -130,7 +130,7 @@ public class SecurityConfig {
                         // Grupos de disciplinas (US-35 y US-19): secretaría y administrador.
                         .requestMatchers(disciplineGroups, disciplineGroups + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
-                        // Socios y grupos familiares (US-1): secretaría y administrador.
+                        // Socios y grupos familiares (US-1 y US-3): secretaría y administrador.
                         // El buscador de personas lo puede usar cualquiera con sesión.
                         .requestMatchers(members, members + "/**", familyGroups, familyGroups + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
