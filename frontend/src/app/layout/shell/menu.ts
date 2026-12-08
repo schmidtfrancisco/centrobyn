@@ -118,4 +118,6 @@ export const SUBPAGES: { pattern: RegExp; breadcrumb: string }[] = [
   { pattern: /^socios\/nuevo$/, breadcrumb: 'Socios / Nuevo socio' },
   { pattern: /^socios\/\d+$/, breadcrumb: 'Socios / Ficha del socio' },
   { pattern: /^grupos\/\d+$/, breadcrumb: 'Grupos / Ficha del grupo' },
+  { pattern: /^profesores\/nuevo$/, breadcrumb: 'Profesores / Nuevo profesor' },
+  { pattern: /^profesores\/\d+$/, breadcrumb: 'Profesores / Ficha del profesor' },
 ];

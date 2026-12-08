@@ -1,0 +1,223 @@
+<div class="flex items-center justify-between gap-6 border-b pb-6">
+  <div class="flex items-center gap-3">
+    <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
+      <svg lucideGraduationCap [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
+    </span>
+    <h1 class="text-3xl font-semibold tracking-title">Profesores</h1>
+  </div>
+  @if (status() !== 'forbidden') {
+    <a
+      routerLink="/profesores/nuevo"
+      class="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+    >
+      <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+      Nuevo profesor
+    </a>
+  }
+</div>
+
+@if (status() !== 'forbidden') {
+  <div class="flex items-end gap-3">
+    <div class="relative min-w-0 flex-1">
+      <svg
+        lucideSearch
+        [size]="16"
+        aria-hidden="true"
+        class="pointer-events-none absolute top-3 left-3 text-neutral-500"
+      ></svg>
+      <input
+        #searchInput
+        type="text"
+        autocomplete="off"
+        aria-label="Buscar por nombre o apellido"
+        placeholder="Buscar por nombre o apellido…"
+        class="h-10 w-full rounded-md border bg-white pr-3 pl-9 text-sm outline-none placeholder:text-neutral-400 hover:border-neutral-300 focus:border-neutral-900"
+        [value]="filters().search"
+        (input)="onSearch(searchInput.value)"
+      />
+    </div>
+    <div class="flex w-[220px] flex-none flex-col gap-1.5">
+      <div id="discipline-filter" class="text-xs font-semibold text-neutral-500">Disciplina</div>
+      <app-discipline-select
+        labelId="discipline-filter"
+        allLabel="Todas"
+        [disciplines]="disciplines()"
+        [failed]="disciplinesFailed()"
+        [selected]="selectedDiscipline()"
+        (changed)="setFilter({ disciplineId: $event?.id ?? null })"
+        (opened)="onDisciplinesOpened()"
+      />
+    </div>
+    <button
+      type="button"
+      role="switch"
+      [attr.aria-checked]="filters().includeInactive"
+      class="flex h-10 flex-none cursor-pointer items-center gap-2 rounded-md text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+      (click)="setFilter({ includeInactive: !filters().includeInactive })"
+    >
+      <span
+        class="relative block h-5 w-9 flex-none rounded-full"
+        [class]="filters().includeInactive ? 'bg-neutral-900' : 'bg-neutral-300'"
+      >
+        <span
+          class="absolute top-0.5 size-4 rounded-full bg-white transition-[left] duration-100"
+          [class]="filters().includeInactive ? 'left-[18px]' : 'left-0.5'"
+        ></span>
+      </span>
+      Mostrar profesores inactivos
+    </button>
+    <button
+      type="button"
+      class="inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+      [disabled]="!hasFilters()"
+      (click)="clearFilters()"
+    >
+      <svg lucideFunnelX [size]="16" aria-hidden="true"></svg>
+      Limpiar filtros
+    </button>
+  </div>
+}
+
+@switch (status()) {
+  @case ('loading') {
+    <div
+      role="status"
+      class="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"
+    >
+      <span
+        class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+        aria-hidden="true"
+      ></span>
+      Cargando los profesores…
+    </div>
+  }
+  @case ('error') {
+    <div role="alert" class="flex flex-col items-center gap-3 py-16 text-center">
+      <p class="text-sm text-neutral-500">No pudimos cargar los profesores.</p>
+      <button
+        type="button"
+        class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold hover:border-neutral-900 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+        (click)="retry()"
+      >
+        <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+        Reintentar
+      </button>
+    </div>
+  }
+  @case ('forbidden') {
+    <div class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+      <span class="flex size-9 items-center justify-center rounded-full bg-neutral-100">
+        <svg lucideShieldX [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+      </span>
+      <div class="text-base font-semibold">No tenés acceso a los profesores</div>
+      <p class="text-sm text-neutral-500">
+        El listado de profesores lo ven la secretaría y el administrador.
+      </p>
+    </div>
+  }
+  @default {
+    @let columns = 'grid-cols-[minmax(0,1fr)_180px_480px_16px]';
+    <!-- Sin overflow-hidden: la lista de «+N» puede salirse de la tabla. -->
+    <div
+      role="table"
+      aria-label="Profesores"
+      class="flex flex-none flex-col rounded-lg border bg-white"
+    >
+      <div
+        role="row"
+        class="table-header grid h-10 items-center gap-x-4 rounded-t-lg border-b bg-neutral-100 px-3"
+        [class]="columns"
+      >
+        <div role="columnheader">Apellido y nombre</div>
+        <div role="columnheader">Teléfono</div>
+        <div role="columnheader">Grupos</div>
+      </div>
+
+      @for (teacher of teachers(); track teacher.id; let last = $last) {
+        <!-- El link del nombre cubre toda la fila; los grupos van por encima. -->
+        <div
+          role="row"
+          data-teacher-row
+          class="relative grid h-11 items-center gap-x-4 px-3 text-sm hover:bg-neutral-100"
+          [class]="columns"
+          [class.border-b]="!last"
+          [class.border-neutral-100]="!last"
+          [class.rounded-b-lg]="last"
+        >
+          <div role="cell" class="flex min-w-0 items-center gap-2">
+            <a
+              [routerLink]="['/profesores', teacher.id]"
+              [title]="formatPerson(teacher)"
+              class="truncate font-semibold outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-neutral-900"
+              >{{ formatPerson(teacher) }}</a
+            >
+            @if (!teacher.isActive) {
+              <span
+                class="inline-flex flex-none items-center gap-1 rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-600"
+              >
+                <svg lucidePower [size]="14" aria-hidden="true"></svg>
+                Inactivo
+              </span>
+            }
+          </div>
+          <div role="cell" class="truncate">
+            @if (teacher.phone) {
+              <span class="text-neutral-700">{{ teacher.phone }}</span>
+            } @else {
+              <span class="text-neutral-400">Sin teléfono</span>
+            }
+          </div>
+          <div role="cell" class="min-w-0">
+            @if (teacher.groups.length) {
+              <app-teacher-groups [groups]="teacher.groups" [openUp]="last" />
+            } @else {
+              <span class="text-neutral-400">Sin grupos asignados</span>
+            }
+          </div>
+          <svg lucideChevronRight [size]="16" aria-hidden="true" class="text-neutral-500"></svg>
+        </div>
+      } @empty {
+        <div role="status" class="flex flex-col items-center gap-1 px-4 py-12 text-center">
+          <span class="mb-2 flex size-9 items-center justify-center rounded-full bg-neutral-100">
+            @if (emptyReason() === 'no-matches') {
+              <svg lucideSearchX [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+            } @else {
+              <svg
+                lucideGraduationCap
+                [size]="16"
+                aria-hidden="true"
+                class="text-neutral-600"
+              ></svg>
+            }
+          </span>
+          @switch (emptyReason()) {
+            @case ('no-matches') {
+              <div class="text-base font-semibold">No hay profesores que coincidan</div>
+              <p class="text-sm text-neutral-500">Probá con otra búsqueda o sacá algún filtro.</p>
+              <button
+                type="button"
+                class="mt-4 inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border bg-white px-4 text-sm font-semibold whitespace-nowrap hover:border-neutral-300 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+                (click)="clearFilters()"
+              >
+                <svg lucideFunnelX [size]="16" aria-hidden="true"></svg>
+                Limpiar filtros
+              </button>
+            }
+            @case ('only-inactive') {
+              <div class="text-base font-semibold">No hay profesores activos</div>
+              <p class="text-sm text-neutral-500">
+                Para ver los demás, encendé «Mostrar profesores inactivos».
+              </p>
+            }
+            @default {
+              <div class="text-base font-semibold">Todavía no hay profesores cargados</div>
+              <p class="text-sm text-neutral-500">
+                Cuando des de alta al primero, va a aparecer acá.
+              </p>
+            }
+          }
+        </div>
+      }
+    </div>
+  }
+}

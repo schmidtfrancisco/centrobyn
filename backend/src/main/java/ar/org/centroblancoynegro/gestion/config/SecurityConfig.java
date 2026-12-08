@@ -13,6 +13,7 @@ import ar.org.centroblancoynegro.gestion.familygroups.FamilyGroupController;
 import ar.org.centroblancoynegro.gestion.financialaccounts.FinancialAccountController;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryController;
 import ar.org.centroblancoynegro.gestion.members.MemberController;
+import ar.org.centroblancoynegro.gestion.teachers.TeacherController;
 import ar.org.centroblancoynegro.gestion.thirdparties.ThirdPartyController;
 import ar.org.centroblancoynegro.gestion.users.UserController;
 import jakarta.servlet.DispatcherType;
@@ -99,6 +100,7 @@ public class SecurityConfig {
         String memberCategories = MemberCategoryController.PATH;
         String disciplines = DisciplineController.PATH;
         String disciplineGroups = DisciplineGroupController.PATH;
+        String teachers = TeacherController.PATH;
         String members = MemberController.PATH;
         String familyGroups = FamilyGroupController.PATH;
         String thirdParties = ThirdPartyController.PATH;
@@ -129,6 +131,9 @@ public class SecurityConfig {
                                 .hasRole("ADMIN")
                         // Grupos de disciplinas (US-35 y US-19): secretaría y administrador.
                         .requestMatchers(disciplineGroups, disciplineGroups + "/**")
+                                .hasAnyRole("ADMIN", "STAFF")
+                        // Profesores (US-28): secretaría y administrador.
+                        .requestMatchers(teachers, teachers + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
                         // Socios y grupos familiares (US-1 y US-3): secretaría y administrador.
                         // El buscador de personas lo puede usar cualquiera con sesión.

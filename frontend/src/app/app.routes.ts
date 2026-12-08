@@ -43,6 +43,24 @@ const featureRoutes: Routes = [
     loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
   },
   {
+    path: 'profesores',
+    title: `Profesores · ${APP_NAME}`,
+    loadComponent: () => import('./features/teachers/teachers').then((m) => m.Teachers),
+  },
+  {
+    // El alta (US-25) y la ficha del profesor son de otras historias; hasta entonces, el lugar provisorio.
+    path: 'profesores/nuevo',
+    title: `Nuevo profesor · ${APP_NAME}`,
+    data: { label: 'Nuevo profesor' },
+    loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
+  },
+  {
+    path: 'profesores/:id',
+    title: `Ficha del profesor · ${APP_NAME}`,
+    data: { label: 'Ficha del profesor' },
+    loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
+  },
+  {
     path: 'conceptos',
     title: `Conceptos y precios · ${APP_NAME}`,
     loadComponent: () =>
