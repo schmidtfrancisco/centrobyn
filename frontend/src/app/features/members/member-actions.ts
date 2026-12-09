@@ -12,6 +12,7 @@ import {
   LucideUsersRound,
   type LucideIcon,
 } from '@lucide/angular';
+import { ActionTone } from '../../shared/profile/action-tone';
 import { MemberProfile } from './members.service';
 
 /** Título e ícono del modal de cada acción sobre el socio. */
@@ -38,7 +39,7 @@ export interface MemberAction {
   label: string;
   icon: LucideIcon;
   hint: string;
-  tone: 'primary' | 'neutral' | 'success' | 'danger';
+  tone: ActionTone;
 }
 
 /** Las acciones de la solapa, en orden, según el estado del socio y si tiene grupo familiar. */

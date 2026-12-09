@@ -2,6 +2,9 @@ package ar.org.centroblancoynegro.gestion.teachers;
 
 import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.TeacherGroup;
 import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.TeacherListItem;
+import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.TeacherProfileResponse;
+import ar.org.centroblancoynegro.gestion.web.ApiException;
+import ar.org.centroblancoynegro.gestion.web.ApiProblem;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -10,7 +13,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-/** Listado de profesores con los grupos que dictan hoy (US-28). */
+/** Listado de profesores con los grupos que dictan hoy (US-28) y ficha de cada uno (US-26). */
 @Service
 public class TeacherService {
 
@@ -54,6 +57,12 @@ public class TeacherService {
                 .map(TeacherService::withSortedGroups)
                 .sorted(BY_LAST_AND_FIRST_NAME)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public TeacherProfileResponse profile(Integer id) {
+        return queries.findProfile(id).orElseThrow(() -> new ApiException(
+                ApiProblem.of(404, "El profesor no existe", "TEACHER_NOT_FOUND")));
     }
 
     private static TeacherListItem withSortedGroups(TeacherListItem teacher) {

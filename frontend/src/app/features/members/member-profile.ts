@@ -5,7 +5,6 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   LucideArrowLeft,
   LucideBanknote,
-  LucideCake,
   LucideCalendarDays,
   LucideChevronRight,
   LucideCircleCheck,
@@ -14,13 +13,9 @@ import {
   LucideFilePlus,
   LucideHash,
   LucideHouse,
-  LucideIdCard,
   LucideLink,
   LucideLoaderCircle,
-  LucideMail,
-  LucideMapPin,
   LucidePencil,
-  LucidePhone,
   LucidePower,
   LucideReceipt,
   LucideRotateCcw,
@@ -37,59 +32,23 @@ import {
   type LucideIcon,
 } from '@lucide/angular';
 import { problemCode } from '../../core/api/api-problem';
-import { ageOn, formatDate, todayIso } from '../../shared/format/date';
+import { formatDate } from '../../shared/format/date';
 import {
-  DOCUMENT_TYPE_LABELS,
   formatDocumentNumber,
   formatMemberNumber,
   formatPerson,
   memberNumberDigits,
   personInitials,
 } from '../../shared/format/person';
+import { ACTION_CLASSES } from '../../shared/profile/action-tone';
+import { CollapsingHeader } from '../../shared/profile/collapsing-header';
+import { PersonalDatum, personalData } from '../../shared/profile/personal-data';
 import { UnderConstruction } from '../../shared/under-construction/under-construction';
 import { MemberActionDialog } from './member-action-dialog';
-import { MemberAction, MemberDialogId, memberActions } from './member-actions';
+import { MemberDialogId, memberActions } from './member-actions';
 import { MemberProfile, MembersService } from './members.service';
 
 type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions';
-
-/** Un dato personal; sin `value`, se dice que falta. */
-interface PersonalDatum {
-  label: string;
-  icon: LucideIcon;
-  value: string | null;
-  note?: string;
-  wide?: boolean;
-}
-
-/** Cuánto hay que bajar para que el encabezado se achique. */
-const COMPACT_FROM_PX = 8;
-/** Mientras el encabezado cambia de tamaño, el scroll que eso provoca no cuenta. */
-const HEADER_LOCK_MS = 500;
-
-const ACTION_CLASSES: Record<MemberAction['tone'], { card: string; circle: string; hint: string }> =
-  {
-    primary: {
-      card: 'border-neutral-900 bg-neutral-900 text-white hover:border-neutral-700 hover:bg-neutral-700',
-      circle: 'bg-white/10 text-white',
-      hint: 'text-neutral-300',
-    },
-    neutral: {
-      card: 'border-neutral-300 bg-white text-neutral-900 hover:border-neutral-900 hover:bg-neutral-100',
-      circle: 'bg-neutral-100 text-neutral-600',
-      hint: 'text-neutral-500',
-    },
-    success: {
-      card: 'border-neutral-300 bg-white text-neutral-900 hover:border-neutral-900 hover:bg-neutral-100',
-      circle: 'bg-success-bg text-success',
-      hint: 'text-neutral-500',
-    },
-    danger: {
-      card: 'border-danger bg-white text-danger hover:bg-danger-bg',
-      circle: 'bg-danger-bg text-danger',
-      hint: 'text-danger',
-    },
-  };
 
 /**
  * Ficha del socio (US-3): sus datos, su grupo familiar y el acceso a todo lo
@@ -140,13 +99,11 @@ export class MemberProfilePage {
   );
   protected readonly member = signal<MemberProfile | null>(null);
   protected readonly tab = signal<Tab>('data');
-  /** Encabezado achicado, para dejarle lugar al contenido al bajar. */
-  protected readonly compact = signal(false);
+  protected readonly header = new CollapsingHeader();
   protected readonly dialog = signal<MemberDialogId | null>(null);
 
   private memberId = '';
   private lastLoad = 0;
-  private headerLockedUntil = 0;
 
   protected readonly formatDate = formatDate;
   protected readonly formatPerson = formatPerson;
@@ -182,27 +139,7 @@ export class MemberProfilePage {
 
   protected readonly personalData = computed<PersonalDatum[]>(() => {
     const person = this.member()?.person;
-    if (!person) {
-      return [];
-    }
-    const { documentNumber, documentType, birthDate } = person;
-    const age = birthDate ? ageOn(birthDate, todayIso()) : null;
-    return [
-      {
-        label: documentNumber ? DOCUMENT_TYPE_LABELS[documentType ?? 'DNI'] : 'Documento',
-        icon: LucideIdCard,
-        value: documentNumber && formatDocumentNumber(documentNumber),
-      },
-      {
-        label: 'Fecha de nacimiento',
-        icon: LucideCake,
-        value: birthDate && formatDate(birthDate),
-        note: age === null ? undefined : `(${age} ${age === 1 ? 'año' : 'años'})`,
-      },
-      { label: 'Teléfono', icon: LucidePhone, value: person.phone },
-      { label: 'Email', icon: LucideMail, value: person.email },
-      { label: 'Dirección', icon: LucideMapPin, value: person.address, wide: true },
-    ];
+    return person ? personalData(person) : [];
   });
 
   protected readonly actions = computed(() => {
@@ -217,7 +154,7 @@ export class MemberProfilePage {
       .subscribe((params) => {
         this.memberId = params.get('id') ?? '';
         this.tab.set('data');
-        this.compact.set(false);
+        this.header.reset();
         this.dialog.set(null);
         void this.load();
       });
@@ -255,29 +192,10 @@ export class MemberProfilePage {
 
   protected selectTab(tab: Tab): void {
     this.tab.set(tab);
-    this.compact.set(false);
-    this.headerLockedUntil = 0;
+    this.header.reset();
     const panel = this.panel()?.nativeElement;
     if (panel) {
       panel.scrollTop = 0;
-    }
-  }
-
-  protected onScroll(panel: HTMLElement): void {
-    this.resizeHeader(panel.scrollTop > (this.compact() ? 0 : COMPACT_FROM_PX));
-  }
-
-  /** Con el encabezado chico el contenido puede entrar entero: sin scroll, se vuelve con la rueda. */
-  protected onWheel(event: WheelEvent, panel: HTMLElement): void {
-    if (event.deltaY < 0 && panel.scrollTop <= 0) {
-      this.resizeHeader(false);
-    }
-  }
-
-  private resizeHeader(compact: boolean): void {
-    if (compact !== this.compact() && Date.now() >= this.headerLockedUntil) {
-      this.headerLockedUntil = Date.now() + HEADER_LOCK_MS;
-      this.compact.set(compact);
     }
   }
 }

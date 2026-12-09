@@ -1,21 +1,27 @@
 package ar.org.centroblancoynegro.gestion.teachers;
 
+import ar.org.centroblancoynegro.gestion.people.DocumentType;
 import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.DisciplineSummary;
+import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.ProfilePerson;
+import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.ProfileThirdParty;
 import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.TeacherGroup;
 import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.TeacherListItem;
+import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.TeacherProfileResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
-/** Lectura de los profesores con sus grupos vigentes, que salen de {@code group_teachers}. */
+/** Lectura de los profesores: el listado, con sus grupos vigentes ({@code group_teachers}), y la ficha. */
 @Repository
 public class TeacherQueryRepository {
 
@@ -42,6 +48,18 @@ public class TeacherQueryRepository {
                          JOIN discipline_groups fg ON fg.id = fgt.discipline_group_id AND fg.is_active
                          JOIN disciplines fd ON fd.id = fg.discipline_id AND fd.is_active
                          WHERE fgt.teacher_id = t.id AND fd.id = ?)
+            """;
+
+    /** Una persona es profesor y tercero una sola vez: sale a lo sumo una fila. */
+    private static final String SELECT_PROFILE = """
+            SELECT t.id, t.is_active, t.hired_on, t.notes,
+                   p.id AS person_id, p.first_name, p.last_name, p.document_type::text AS document_type,
+                   p.document_number, p.birth_date, p.email, p.phone, p.address,
+                   tp.id AS third_party_id, tp.legal_name, tp.is_active AS third_party_active
+            FROM teachers t
+            JOIN people p ON p.id = t.person_id
+            LEFT JOIN third_parties tp ON tp.person_id = p.id
+            WHERE t.id = ?
             """;
 
     private final JdbcTemplate jdbc;
@@ -90,6 +108,24 @@ public class TeacherQueryRepository {
             }
         }, params.toArray());
         return teachers.values();
+    }
+
+    /** Activo o inactivo; vacío si no existe. */
+    public Optional<TeacherProfileResponse> findProfile(Integer id) {
+        return jdbc.query(SELECT_PROFILE, (rs, row) -> toProfile(rs), id).stream().findFirst();
+    }
+
+    private static TeacherProfileResponse toProfile(ResultSet rs) throws SQLException {
+        String documentType = rs.getString("document_type");
+        ProfilePerson person = new ProfilePerson(rs.getInt("person_id"), rs.getString("first_name"),
+                rs.getString("last_name"), documentType == null ? null : DocumentType.valueOf(documentType),
+                rs.getString("document_number"), rs.getObject("birth_date", LocalDate.class),
+                rs.getString("email"), rs.getString("phone"), rs.getString("address"));
+        ProfileThirdParty thirdParty = rs.getObject("third_party_id") == null ? null
+                : new ProfileThirdParty(rs.getInt("third_party_id"), rs.getString("legal_name"),
+                        rs.getBoolean("third_party_active"));
+        return new TeacherProfileResponse(rs.getInt("id"), rs.getBoolean("is_active"),
+                rs.getObject("hired_on", LocalDate.class), rs.getString("notes"), person, thirdParty);
     }
 
     private static TeacherListItem toTeacher(ResultSet rs) throws SQLException {

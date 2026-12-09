@@ -73,8 +73,8 @@
     <!-- Encabezado completo, con el resumen -->
     <div
       data-testid="full-header"
-      [class]="collapsible + (compact() ? collapsed : expanded)"
-      [attr.inert]="compact() ? '' : null"
+      [class]="collapsible + (header.compact() ? collapsed : expanded)"
+      [attr.inert]="header.compact() ? '' : null"
     >
       <div class="min-h-0 overflow-hidden">
         <div class="relative flex flex-col items-center gap-4 px-8 pt-10 text-center">
@@ -118,8 +118,8 @@
     <!-- Encabezado achicado, al bajar -->
     <div
       data-testid="compact-header"
-      [class]="collapsible + (compact() ? expanded : collapsed)"
-      [attr.inert]="compact() ? null : ''"
+      [class]="collapsible + (header.compact() ? expanded : collapsed)"
+      [attr.inert]="header.compact() ? null : ''"
     >
       <div class="min-h-0 overflow-hidden">
         <div class="flex items-start justify-between gap-6 px-8 pt-6">
@@ -180,8 +180,8 @@
       tabindex="0"
       [attr.aria-labelledby]="'ficha-tab-' + tab()"
       class="flex min-h-0 flex-1 flex-col overflow-y-auto px-8 py-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900"
-      (scroll)="onScroll(panel)"
-      (wheel)="onWheel($event, panel)"
+      (scroll)="header.onScroll(panel)"
+      (wheel)="header.onWheel($event, panel)"
     >
       @switch (tab()) {
         @case ('data') {

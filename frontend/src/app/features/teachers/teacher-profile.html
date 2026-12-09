@@ -1,0 +1,393 @@
+@let focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+@let button =
+  'inline-flex h-10 flex-none cursor-pointer items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold whitespace-nowrap ' +
+  focusRing;
+@let primaryButton = button + ' bg-neutral-900 text-white hover:bg-neutral-700';
+@let secondaryButton =
+  button +
+  ' border border-neutral-300 bg-white text-neutral-900 hover:border-neutral-900 hover:bg-neutral-100';
+@let collapsible =
+  'grid flex-none transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none ';
+@let expanded = 'grid-rows-[1fr]';
+@let collapsed = 'grid-rows-[0fr] opacity-0';
+@let emptyState = 'flex flex-col items-center justify-center gap-2 px-6 py-16 text-center';
+@let iconCircle =
+  'flex size-9 flex-none items-center justify-center rounded-full bg-neutral-100 text-neutral-600';
+
+<a
+  routerLink="/profesores"
+  [class]="
+    'inline-flex items-center gap-1.5 self-start text-sm font-semibold text-neutral-900 hover:underline ' +
+    focusRing
+  "
+>
+  <svg lucideArrowLeft [size]="16" aria-hidden="true"></svg>
+  Volver a profesores
+</a>
+
+@switch (status()) {
+  @case ('loading') {
+    <div
+      role="status"
+      class="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"
+    >
+      <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+      Cargando la ficha…
+    </div>
+  }
+  @case ('error') {
+    <div role="alert" class="flex flex-col items-center gap-3 py-16 text-center">
+      <p class="text-sm text-neutral-500">No pudimos cargar la ficha del profesor.</p>
+      <button type="button" [class]="secondaryButton" (click)="load()">
+        <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+        Reintentar
+      </button>
+    </div>
+  }
+  @case ('not-found') {
+    <div role="alert" [class]="emptyState">
+      <span [class]="iconCircle">
+        <svg lucideSearchX [size]="16" aria-hidden="true"></svg>
+      </span>
+      <h1 class="text-base font-semibold">No encontramos al profesor</h1>
+      <p class="text-sm text-neutral-500">Volvé a profesores y buscalo por nombre o apellido.</p>
+    </div>
+  }
+  @case ('forbidden') {
+    <div role="alert" [class]="emptyState">
+      <span [class]="iconCircle">
+        <svg lucideShieldX [size]="16" aria-hidden="true"></svg>
+      </span>
+      <h1 class="text-base font-semibold">No tenés acceso a la ficha del profesor</h1>
+      <p class="text-sm text-neutral-500">Las fichas las ven la secretaría y la administración.</p>
+    </div>
+  }
+}
+
+@if (teacher(); as teacher) {
+  <section
+    aria-labelledby="ficha-nombre"
+    class="flex min-h-0 flex-1 basis-0 flex-col rounded-lg border bg-white"
+  >
+    <!-- Encabezado completo, con el resumen -->
+    <div
+      data-testid="full-header"
+      [class]="collapsible + (header.compact() ? collapsed : expanded)"
+      [attr.inert]="header.compact() ? '' : null"
+    >
+      <div class="min-h-0 overflow-hidden">
+        <div class="relative flex flex-col items-center gap-4 px-8 pt-10 text-center">
+          <ng-container
+            [ngTemplateOutlet]="avatar"
+            [ngTemplateOutletContext]="{ $implicit: 'size-24 text-3xl' }"
+          />
+          <h1 id="ficha-nombre" class="text-3xl font-semibold tracking-title wrap-anywhere">
+            {{ formatPerson(teacher.person) }}
+          </h1>
+          <ng-container [ngTemplateOutlet]="statusBadge" />
+          <ng-container
+            [ngTemplateOutlet]="hiredOn"
+            [ngTemplateOutletContext]="{
+              item: 'mt-2 items-center',
+              value: 'text-xl',
+            }"
+          />
+          <div class="absolute top-8 right-8">
+            <ng-container [ngTemplateOutlet]="editButton" />
+          </div>
+        </div>
+        <!-- Los grupos, el último sueldo y lo cobrado en el mes son de otras historias. -->
+        <div class="grid grid-cols-3 gap-4 px-8 pt-8">
+          @for (card of summary; track card.label) {
+            <div class="flex items-center gap-4 rounded-lg border bg-white p-4">
+              <span [class]="iconCircle">
+                <svg [lucideIcon]="card.icon" [size]="20" aria-hidden="true"></svg>
+              </span>
+              <div class="flex min-w-0 flex-col gap-1">
+                <div class="data-label">{{ card.label }}</div>
+                <div class="text-sm text-neutral-500">Todavía no disponible</div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Encabezado achicado, al bajar -->
+    <div
+      data-testid="compact-header"
+      [class]="collapsible + (header.compact() ? expanded : collapsed)"
+      [attr.inert]="header.compact() ? null : ''"
+    >
+      <div class="min-h-0 overflow-hidden">
+        <div class="flex items-start justify-between gap-6 px-8 pt-6">
+          <div class="flex min-w-0 flex-col gap-4">
+            <div class="flex items-center gap-4">
+              <ng-container
+                [ngTemplateOutlet]="avatar"
+                [ngTemplateOutletContext]="{ $implicit: 'size-16 text-2xl' }"
+              />
+              <div class="flex min-w-0 flex-col items-start gap-1.5">
+                <div class="text-2xl font-semibold tracking-title wrap-anywhere">
+                  {{ formatPerson(teacher.person) }}
+                </div>
+                <ng-container [ngTemplateOutlet]="statusBadge" />
+              </div>
+            </div>
+            <ng-container
+              [ngTemplateOutlet]="hiredOn"
+              [ngTemplateOutletContext]="{ item: 'items-start', value: 'text-sm' }"
+            />
+          </div>
+          <ng-container [ngTemplateOutlet]="editButton" />
+        </div>
+      </div>
+    </div>
+
+    <div
+      role="tablist"
+      aria-label="Secciones de la ficha"
+      class="mt-6 flex flex-none gap-6 border-b px-8"
+    >
+      @for (item of tabs; track item.id) {
+        <button
+          type="button"
+          role="tab"
+          aria-controls="ficha-panel"
+          [id]="'ficha-tab-' + item.id"
+          [attr.aria-selected]="tab() === item.id"
+          [class]="
+            'inline-flex cursor-pointer items-center gap-2 border-b-2 py-3 text-sm font-semibold whitespace-nowrap ' +
+            focusRing +
+            (tab() === item.id
+              ? ' border-neutral-900 text-neutral-900'
+              : ' border-transparent text-neutral-500 hover:text-neutral-900')
+          "
+          (click)="selectTab(item.id)"
+        >
+          <svg [lucideIcon]="item.icon" [size]="16" aria-hidden="true"></svg>
+          {{ item.label }}
+        </button>
+      }
+    </div>
+
+    <div
+      #panel
+      id="ficha-panel"
+      role="tabpanel"
+      tabindex="0"
+      [attr.aria-labelledby]="'ficha-tab-' + tab()"
+      class="flex min-h-0 flex-1 flex-col overflow-y-auto px-8 py-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900"
+      (scroll)="header.onScroll(panel)"
+      (wheel)="header.onWheel($event, panel)"
+    >
+      @switch (tab()) {
+        @case ('data') {
+          <div class="flex flex-none flex-col gap-6">
+            <section aria-labelledby="ficha-datos" class="flex flex-col gap-4">
+              <h2 id="ficha-datos" class="subsection-title flex items-center gap-2">
+                <svg lucideUser [size]="16" aria-hidden="true"></svg>
+                Datos personales
+              </h2>
+              <dl class="grid grid-cols-3 gap-x-12 gap-y-6">
+                @for (item of personalData(); track item.label) {
+                  <div class="flex min-w-0 items-start gap-4" [class.col-span-2]="item.wide">
+                    <span [class]="iconCircle">
+                      <svg [lucideIcon]="item.icon" [size]="20" aria-hidden="true"></svg>
+                    </span>
+                    <div class="flex min-w-0 flex-col gap-1">
+                      <dt class="data-label">{{ item.label }}</dt>
+                      @if (item.value) {
+                        <dd class="text-base wrap-anywhere">
+                          {{ item.value }}
+                          @if (item.note) {
+                            <span class="text-sm text-neutral-500">{{ item.note }}</span>
+                          }
+                        </dd>
+                      } @else {
+                        <dd class="text-base text-neutral-500">Sin cargar</dd>
+                      }
+                    </div>
+                  </div>
+                }
+              </dl>
+            </section>
+            <section aria-labelledby="ficha-notas" class="flex flex-col gap-3 border-t pt-6">
+              <h2 id="ficha-notas" class="subsection-title flex items-center gap-2">
+                <svg lucideStickyNote [size]="16" aria-hidden="true"></svg>
+                Notas
+              </h2>
+              @if (teacher.notes) {
+                <p
+                  class="max-w-[640px] text-sm text-pretty wrap-anywhere whitespace-pre-line text-neutral-600"
+                >
+                  {{ teacher.notes }}
+                </p>
+              } @else {
+                <p class="text-sm text-neutral-400">Sin notas</p>
+              }
+            </section>
+          </div>
+        }
+        @case ('groups') {
+          <div class="flex min-h-10 flex-none items-center justify-between gap-4">
+            <h2 class="subsection-title flex items-center gap-2">
+              <svg lucideUsers [size]="16" aria-hidden="true"></svg>
+              Grupos
+            </h2>
+            @if (teacher.isActive) {
+              <button type="button" [class]="primaryButton" (click)="dialog.set('assign-group')">
+                <svg lucideLink [size]="16" aria-hidden="true"></svg>
+                Asignar a un grupo
+              </button>
+            }
+          </div>
+          <app-under-construction
+            message="Los grupos del profesor todavía no se pueden ver desde la ficha."
+          />
+        }
+        @case ('salaries') {
+          <div class="flex min-h-10 flex-none items-center justify-between gap-4">
+            <h2 class="subsection-title flex items-center gap-2">
+              <svg lucideBanknote [size]="16" aria-hidden="true"></svg>
+              Sueldos
+            </h2>
+            <a
+              routerLink="/movimientos/nuevo-gasto"
+              [queryParams]="salaryParams()"
+              [class]="primaryButton"
+            >
+              <svg lucideBanknote [size]="16" aria-hidden="true"></svg>
+              Registrar pago de sueldo
+            </a>
+          </div>
+          <app-under-construction
+            message="Los sueldos pagados al profesor todavía no se pueden ver desde la ficha."
+          />
+        }
+        @case ('collections') {
+          <div class="flex min-h-10 flex-none items-center justify-between gap-4">
+            <h2 class="subsection-title flex items-center gap-2">
+              <svg lucideHandCoins [size]="16" aria-hidden="true"></svg>
+              Cobros por grupo
+            </h2>
+            <button
+              type="button"
+              [class]="secondaryButton"
+              (click)="dialog.set('export-collections')"
+            >
+              <svg lucideDownload [size]="16" aria-hidden="true"></svg>
+              Exportar
+            </button>
+          </div>
+          <app-under-construction
+            message="Los pagos de cada mes en los grupos del profesor todavía no se pueden ver desde la ficha."
+          />
+        }
+        @case ('actions') {
+          <div class="grid flex-none auto-rows-fr grid-cols-3 gap-4">
+            @for (action of actions(); track action.id) {
+              @let classes = actionClasses[action.tone];
+              @let card =
+                'flex min-w-0 cursor-pointer items-center gap-4 rounded-lg border p-4 text-left ' +
+                focusRing +
+                ' ' +
+                classes.card;
+              @if (action.id === 'pay-salary') {
+                <a
+                  routerLink="/movimientos/nuevo-gasto"
+                  [queryParams]="salaryParams()"
+                  [class]="card"
+                >
+                  <ng-container
+                    [ngTemplateOutlet]="actionContent"
+                    [ngTemplateOutletContext]="{ $implicit: action, classes: classes }"
+                  />
+                </a>
+              } @else {
+                <button type="button" [class]="card" (click)="dialog.set(action.id)">
+                  <ng-container
+                    [ngTemplateOutlet]="actionContent"
+                    [ngTemplateOutletContext]="{ $implicit: action, classes: classes }"
+                  />
+                </button>
+              }
+            }
+          </div>
+        }
+      }
+    </div>
+  </section>
+
+  @if (dialog(); as action) {
+    <app-teacher-action-dialog [action]="action" [teacher]="teacher" (closed)="dialog.set(null)" />
+  }
+
+  <!-- Partes que se repiten en los dos tamaños del encabezado -->
+
+  <ng-template #avatar let-size>
+    <div
+      aria-hidden="true"
+      [class]="
+        'relative flex flex-none items-center justify-center overflow-hidden rounded-full border bg-neutral-100 font-semibold ' +
+        size
+      "
+    >
+      <img src="logo.png" alt="" class="absolute inset-0 size-full object-cover opacity-10" />
+      <span class="relative">{{ personInitials(teacher.person) }}</span>
+    </div>
+  </ng-template>
+
+  <ng-template #hiredOn let-item="item" let-value="value">
+    @if (teacher.hiredOn) {
+      <dl [class]="'flex flex-col gap-1 ' + item">
+        <dt class="data-label flex items-center gap-1.5">
+          <svg lucideCalendarDays [size]="14" aria-hidden="true"></svg>
+          Contratado desde
+        </dt>
+        <dd [class]="value">{{ formatDate(teacher.hiredOn) }}</dd>
+      </dl>
+    }
+  </ng-template>
+
+  <ng-template #editButton>
+    <button type="button" [class]="secondaryButton" (click)="dialog.set('edit')">
+      <svg lucidePencil [size]="16" aria-hidden="true"></svg>
+      Editar
+    </button>
+  </ng-template>
+
+  <ng-template #actionContent let-action let-classes="classes">
+    <span
+      [class]="'flex size-9 flex-none items-center justify-center rounded-full ' + classes.circle"
+    >
+      <svg [lucideIcon]="action.icon" [size]="20" aria-hidden="true"></svg>
+    </span>
+    <span class="flex min-w-0 flex-1 flex-col gap-1">
+      <span class="truncate text-sm font-semibold">{{ action.label }}</span>
+      <span [class]="'truncate text-xs ' + classes.hint" [title]="action.hint">{{
+        action.hint
+      }}</span>
+    </span>
+    <svg lucideChevronRight [size]="16" aria-hidden="true" class="flex-none"></svg>
+  </ng-template>
+
+  <ng-template #statusBadge>
+    @if (teacher.isActive) {
+      <span
+        class="inline-flex items-center gap-1 rounded-md border border-success-border bg-success-bg px-2 py-0.5 text-xs font-semibold text-success"
+      >
+        <svg lucideCircleCheck [size]="14" aria-hidden="true"></svg>
+        Activo
+      </span>
+    } @else {
+      <span
+        class="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-600"
+      >
+        <svg lucidePower [size]="14" aria-hidden="true"></svg>
+        Inactivo
+      </span>
+    }
+  </ng-template>
+}

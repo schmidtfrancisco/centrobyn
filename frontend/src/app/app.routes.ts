@@ -48,7 +48,7 @@ const featureRoutes: Routes = [
     loadComponent: () => import('./features/teachers/teachers').then((m) => m.Teachers),
   },
   {
-    // El alta (US-25) y la ficha del profesor son de otras historias; hasta entonces, el lugar provisorio.
+    // El alta (US-25) es de otra historia; hasta entonces, el lugar provisorio.
     path: 'profesores/nuevo',
     title: `Nuevo profesor · ${APP_NAME}`,
     data: { label: 'Nuevo profesor' },
@@ -57,7 +57,15 @@ const featureRoutes: Routes = [
   {
     path: 'profesores/:id',
     title: `Ficha del profesor · ${APP_NAME}`,
-    data: { label: 'Ficha del profesor' },
+    loadComponent: () =>
+      import('./features/teachers/teacher-profile').then((m) => m.TeacherProfilePage),
+  },
+  {
+    // El registro de gastos es del módulo de tesorería; hasta entonces, el lugar provisorio.
+    // Recibe en `tercero` a quién se le paga (la ficha del profesor lo manda para el sueldo).
+    path: 'movimientos/nuevo-gasto',
+    title: `Registrar gasto · ${APP_NAME}`,
+    data: { label: 'Registrar gasto' },
     loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
   },
   {
