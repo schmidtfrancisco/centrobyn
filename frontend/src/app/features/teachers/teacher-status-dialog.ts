@@ -1,13 +1,7 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import {
-  LucideBan,
-  LucideCircleX,
-  LucidePower,
-  LucideRotateCcw,
-  LucideUsers,
-  LucideX,
-} from '@lucide/angular';
+import { LucideBan, LucideCircleX, LucidePower, LucideRotateCcw, LucideX } from '@lucide/angular';
 import { asProblem } from '../../core/api/api-problem';
+import { DisciplineIcon } from '../../shared/discipline-icon/discipline-icon';
 import { formatPerson } from '../../shared/format/person';
 import { Modal } from '../../shared/modal/modal';
 import { joinRoles } from './other-roles';
@@ -22,7 +16,7 @@ const ROLE_LABELS: Record<TeacherRole, string> = { HEAD: 'Titular', ASSISTANT: '
  */
 @Component({
   selector: 'app-teacher-status-dialog',
-  imports: [Modal, LucideCircleX, LucidePower, LucideRotateCcw, LucideUsers, LucideX],
+  imports: [DisciplineIcon, Modal, LucideCircleX, LucidePower, LucideRotateCcw, LucideX],
   template: `
     @if (blockedBy(); as groups) {
       <app-modal
@@ -41,12 +35,10 @@ const ROLE_LABELS: Record<TeacherRole, string> = { HEAD: 'Titular', ASSISTANT: '
         >
           @for (group of groups; track group.id) {
             <li class="flex items-center gap-2 border-b px-4 py-3 text-sm last:border-b-0">
-              <svg
-                lucideUsers
-                [size]="16"
-                aria-hidden="true"
-                class="flex-none text-neutral-600"
-              ></svg>
+              <app-discipline-icon
+                [icon]="group.discipline.icon"
+                [color]="group.discipline.colorHex"
+              />
               <span class="min-w-0 wrap-anywhere">
                 {{ group.discipline.name }} · {{ group.name }}
                 <span class="text-neutral-500">({{ roleLabels[group.role] }})</span>

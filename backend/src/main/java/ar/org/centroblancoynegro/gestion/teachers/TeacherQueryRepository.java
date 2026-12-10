@@ -2,7 +2,6 @@ package ar.org.centroblancoynegro.gestion.teachers;
 
 import ar.org.centroblancoynegro.gestion.people.DocumentType;
 import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.ActiveGroup;
-import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.DisciplineRef;
 import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.DisciplineSummary;
 import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.ProfilePerson;
 import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.ProfileThirdParty;
@@ -76,7 +75,8 @@ public class TeacherQueryRepository {
 
     /** Las asignaciones vigentes: el grupo está activo y su disciplina también. */
     private static final String SELECT_ACTIVE_GROUPS = """
-            SELECT g.id, g.name, gt.role::text AS role, d.id AS discipline_id, d.name AS discipline_name
+            SELECT g.id, g.name, gt.role::text AS role, d.id AS discipline_id, d.name AS discipline_name,
+                   d.icon, d.color_hex
             FROM group_teachers gt
             JOIN discipline_groups g ON g.id = gt.discipline_group_id AND g.is_active
             JOIN disciplines d ON d.id = g.discipline_id AND d.is_active
@@ -140,7 +140,8 @@ public class TeacherQueryRepository {
     public List<ActiveGroup> findActiveGroups(Integer teacherId) {
         return jdbc.query(SELECT_ACTIVE_GROUPS, (rs, row) -> new ActiveGroup(rs.getInt("id"), rs.getString("name"),
                 TeacherRole.valueOf(rs.getString("role")),
-                new DisciplineRef(rs.getInt("discipline_id"), rs.getString("discipline_name"))), teacherId);
+                new DisciplineSummary(rs.getInt("discipline_id"), rs.getString("discipline_name"),
+                        rs.getString("icon"), rs.getString("color_hex"))), teacherId);
     }
 
     private static TeacherProfileResponse toProfile(ResultSet rs) throws SQLException {

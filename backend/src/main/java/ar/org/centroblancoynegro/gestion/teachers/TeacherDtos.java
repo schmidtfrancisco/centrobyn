@@ -70,10 +70,7 @@ public final class TeacherDtos {
     }
 
     /** Un grupo activo, de disciplina activa, que impide desactivar al profesor. */
-    public record ActiveGroup(Integer id, String name, TeacherRole role, DisciplineRef discipline) {
-    }
-
-    public record DisciplineRef(Integer id, String name) {
+    public record ActiveGroup(Integer id, String name, TeacherRole role, DisciplineSummary discipline) {
     }
 
     public record ProfilePerson(

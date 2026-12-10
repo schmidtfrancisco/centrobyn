@@ -69,7 +69,7 @@ export interface ActiveGroup {
   id: number;
   name: string;
   role: TeacherRole;
-  discipline: { id: number; name: string };
+  discipline: { id: number; name: string; icon: string; colorHex: string };
 }
 
 export interface TeacherFilters {

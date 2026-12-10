@@ -7,6 +7,9 @@ import { ageOn, todayIso } from '../../shared/format/date';
 import { TeacherProfilePage } from './teacher-profile';
 import { TeacherProfile } from './teachers.service';
 
+const VOLLEY = { id: 3, name: 'Vóley', icon: 'tabler:ball-volleyball', colorHex: '#E8145F' };
+const SWIMMING = { id: 4, name: 'Natación', icon: 'tabler:swimming', colorHex: '#17B7D1' };
+
 const PERSON: TeacherProfile['person'] = {
   id: 50,
   firstName: 'Mariano Andrés',
@@ -388,12 +391,12 @@ describe('TeacherProfilePage', () => {
         code: 'TEACHER_HAS_ACTIVE_GROUPS',
         details: {
           groups: [
-            { id: 1, name: 'Sub-14 masculino', role: 'HEAD', discipline: { id: 3, name: 'Vóley' } },
+            { id: 1, name: 'Sub-14 masculino', role: 'HEAD', discipline: VOLLEY },
             {
               id: 2,
               name: 'Pre-competitivo',
               role: 'ASSISTANT',
-              discipline: { id: 4, name: 'Natación' },
+              discipline: SWIMMING,
             },
           ],
         },
@@ -406,6 +409,12 @@ describe('TeacherProfilePage', () => {
       'Vóley · Sub-14 masculino (Titular)',
       'Natación · Pre-competitivo (Ayudante)',
     ]);
+    // Cada grupo con el ícono y el color de su disciplina.
+    expect(
+      Array.from(dialog()!.querySelectorAll<HTMLElement>('li app-discipline-icon')).map(
+        (icon) => icon.style.color,
+      ),
+    ).toEqual(['rgb(232, 20, 95)', 'rgb(23, 183, 209)']);
     expect(button(dialog()!, 'Desactivar')).toBeUndefined();
     button(dialog()!, 'Cerrar').click();
     await settle();

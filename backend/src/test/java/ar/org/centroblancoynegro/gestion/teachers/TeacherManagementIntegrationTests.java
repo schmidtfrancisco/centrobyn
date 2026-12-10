@@ -376,6 +376,8 @@ class TeacherManagementIntegrationTests {
                 .andExpect(jsonPath("$.details.groups[0].role").value("HEAD"))
                 .andExpect(jsonPath("$.details.groups[0].discipline.id").value(volley))
                 .andExpect(jsonPath("$.details.groups[0].discipline.name").value("Vóley"))
+                .andExpect(jsonPath("$.details.groups[0].discipline.icon").value("tabler:swimming"))
+                .andExpect(jsonPath("$.details.groups[0].discipline.colorHex").value("#17B7D1"))
                 .andExpect(jsonPath("$.details.groups[1].id").value(pre))
                 .andExpect(jsonPath("$.details.groups[1].role").value("ASSISTANT"))
                 .andExpect(jsonPath("$.details.groups[1].discipline.name").value("Natación"));
