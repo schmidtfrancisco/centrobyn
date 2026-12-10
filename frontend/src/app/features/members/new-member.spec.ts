@@ -31,6 +31,7 @@ function person(overrides: Partial<PersonResult> = {}): PersonResult {
     address: null,
     member: null,
     isTeacher: false,
+    isGuardian: false,
     thirdParty: null,
     isCollector: false,
     user: null,

@@ -15,6 +15,7 @@ import { asProblem } from '../../core/api/api-problem';
 import { formatPerson } from '../../shared/format/person';
 import { DisciplineSelect } from '../discipline-groups/discipline-select';
 import { Discipline, DisciplinesService } from '../disciplines/disciplines.service';
+import { TeacherFormDialog } from './teacher-form-dialog';
 import { TeacherGroups } from './teacher-groups';
 import { TeacherFilters, TeacherListItem, TeachersService } from './teachers.service';
 
@@ -30,12 +31,14 @@ type EmptyReason = 'no-matches' | 'only-inactive' | 'no-teachers';
  * Profesores (US-28): quién dicta cada actividad, con los grupos vigentes de
  * cada uno y su rol. Se ven solo los activos, salvo que se pida ver también los
  * inactivos. Cada fila lleva a la ficha del profesor y cada grupo, a la suya.
+ * Desde acá se da de alta un profesor (US-25).
  */
 @Component({
   selector: 'app-teachers',
   imports: [
     DisciplineSelect,
     RouterLink,
+    TeacherFormDialog,
     TeacherGroups,
     LucideChevronRight,
     LucideFunnelX,
@@ -78,6 +81,9 @@ export class Teachers implements OnDestroy {
   protected readonly status = signal<'loading' | 'ready' | 'error' | 'forbidden'>('loading');
   protected readonly teachers = signal<TeacherListItem[]>([]);
   protected readonly emptyReason = signal<EmptyReason>('no-teachers');
+
+  /** El modal «Nuevo profesor» está abierto. */
+  protected readonly creating = signal(false);
 
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** Solo vale la respuesta del último pedido. */
@@ -153,6 +159,15 @@ export class Teachers implements OnDestroy {
   protected setFilter(change: Partial<TeacherFilters>): void {
     this.filters.update((filters) => ({ ...filters, ...change }));
     void this.load();
+  }
+
+  /**
+   * El alta cierra el modal y el profesor nuevo aparece en el listado: activo
+   * y sin grupos, se ve sin filtros.
+   */
+  protected onCreated(): void {
+    this.creating.set(false);
+    this.clearFilters();
   }
 
   protected clearFilters(): void {

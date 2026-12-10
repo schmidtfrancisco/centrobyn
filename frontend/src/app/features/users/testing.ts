@@ -42,6 +42,7 @@ export function person(overrides: Partial<PersonResult> = {}): PersonResult {
     address: null,
     member: { id: 9, memberNumber: 1291, status: 'ACTIVE' },
     isTeacher: false,
+    isGuardian: false,
     thirdParty: null,
     isCollector: false,
     user: null,

@@ -96,6 +96,16 @@ class PersonSearchIntegrationTests {
                 INSERT INTO members (person_id, member_number, member_category_id, status, joined_on, left_on)
                 VALUES (?, 412, ?, 'INACTIVE', DATE '2020-01-01', DATE '2024-01-01') RETURNING id
                 """, Integer.class, memberPersonId, categoryId);
+        int guardianPersonId = insertPerson("Nora", "Zzpaz", null, null);
+        int activeMemberId = jdbc.queryForObject("""
+                INSERT INTO members (person_id, member_number, member_category_id, status, joined_on)
+                VALUES (?, 99413, ?, 'ACTIVE', DATE '2020-01-01') RETURNING id
+                """, Integer.class, insertPerson("Tomás", "Zzpaz", null, null), categoryId);
+        jdbc.update("INSERT INTO member_guardians (member_id, guardian_person_id, is_primary) VALUES (?, ?, true)",
+                activeMemberId, guardianPersonId);
+        // Responsable de un socio dado de baja: ya no es un rol vigente.
+        jdbc.update("INSERT INTO member_guardians (member_id, guardian_person_id, is_primary) VALUES (?, ?, true)",
+                memberId, teacherId);
         int thirdPersonId = insertPerson("Ramón", "Zzferreyra", null, null);
         int thirdPartyId = jdbc.queryForObject("""
                 INSERT INTO third_parties (legal_name, person_id) VALUES ('Ferreyra Servicios', ?) RETURNING id
@@ -108,6 +118,7 @@ class PersonSearchIntegrationTests {
                 .andExpect(jsonPath("$[0].birthDate").value("1985-05-09"))
                 .andExpect(jsonPath("$[0].phone").value("351 602-7734"))
                 .andExpect(jsonPath("$[0].isTeacher").value(true))
+                .andExpect(jsonPath("$[0].isGuardian").value(false))
                 .andExpect(jsonPath("$[0].member").value((Object) null))
                 .andExpect(jsonPath("$[0].thirdParty").value((Object) null));
         search("q=zzgauna")
@@ -115,6 +126,9 @@ class PersonSearchIntegrationTests {
                 .andExpect(jsonPath("$[0].member.id").value(memberId))
                 .andExpect(jsonPath("$[0].member.memberNumber").value(412))
                 .andExpect(jsonPath("$[0].member.status").value("INACTIVE"));
+        search("q=zzpaz nora")
+                .andExpect(jsonPath("$[0].id").value(guardianPersonId))
+                .andExpect(jsonPath("$[0].isGuardian").value(true));
         search("q=zzferreyra")
                 .andExpect(jsonPath("$[0].thirdParty.id").value(thirdPartyId))
                 .andExpect(jsonPath("$[0].thirdParty.legalName").value("Ferreyra Servicios"));

@@ -19,6 +19,8 @@ export interface PersonResult {
   address: string | null;
   member: { id: number; memberNumber: number; status: MemberStatus } | null;
   isTeacher: boolean;
+  /** Es responsable de un socio activo. */
+  isGuardian: boolean;
   thirdParty: { id: number; legalName: string } | null;
   /** Es cobrador activo. */
   isCollector: boolean;

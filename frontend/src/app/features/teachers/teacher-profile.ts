@@ -33,15 +33,17 @@ import { personalData } from '../../shared/profile/personal-data';
 import { UnderConstruction } from '../../shared/under-construction/under-construction';
 import { TeacherActionDialog } from './teacher-action-dialog';
 import { TeacherDialogId, teacherActions } from './teacher-actions';
+import { TeacherFormDialog } from './teacher-form-dialog';
+import { TeacherStatusDialog } from './teacher-status-dialog';
 import { TeacherProfile, TeachersService } from './teachers.service';
 
 type Tab = 'data' | 'groups' | 'salaries' | 'collections' | 'actions';
 
 /**
  * Ficha del profesor (US-26): sus datos y el acceso a todo lo que se puede
- * hacer con él. Es de solo lectura. El contenido de Grupos, Sueldos y Cobros
- * por grupo, el resumen del encabezado y cada acción son de otras historias:
- * acá tienen su lugar.
+ * hacer con él. Desde acá se edita, se desactiva y se reactiva (US-25). El
+ * contenido de Grupos, Sueldos y Cobros por grupo, el resumen del encabezado y
+ * las otras acciones son de otras historias: acá tienen su lugar.
  */
 @Component({
   selector: 'app-teacher-profile',
@@ -49,6 +51,8 @@ type Tab = 'data' | 'groups' | 'salaries' | 'collections' | 'actions';
     NgTemplateOutlet,
     RouterLink,
     TeacherActionDialog,
+    TeacherFormDialog,
+    TeacherStatusDialog,
     UnderConstruction,
     LucideArrowLeft,
     LucideBanknote,
@@ -166,6 +170,12 @@ export class TeacherProfilePage {
       default:
         return 'error';
     }
+  }
+
+  /** La edición, la desactivación o la reactivación devuelven la ficha actualizada. */
+  protected updated(teacher: TeacherProfile): void {
+    this.teacher.set(teacher);
+    this.dialog.set(null);
   }
 
   protected selectTab(tab: Tab): void {

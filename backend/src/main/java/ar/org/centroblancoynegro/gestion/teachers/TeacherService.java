@@ -21,7 +21,7 @@ public class TeacherService {
      * Orden alfabético sin distinguir mayúsculas ni tildes: "Ruiz" y "ruiz" son el
      * mismo apellido, y entre ellos decide el nombre.
      */
-    private static final Collator COLLATOR = Collator.getInstance(Locale.forLanguageTag("es-AR"));
+    static final Collator COLLATOR = Collator.getInstance(Locale.forLanguageTag("es-AR"));
 
     static {
         COLLATOR.setStrength(Collator.PRIMARY);

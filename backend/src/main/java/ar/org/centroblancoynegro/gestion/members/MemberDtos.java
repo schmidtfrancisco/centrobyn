@@ -1,6 +1,7 @@
 package ar.org.centroblancoynegro.gestion.members;
 
 import ar.org.centroblancoynegro.gestion.people.DocumentType;
+import ar.org.centroblancoynegro.gestion.people.PeopleDtos.PersonData;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.math.BigDecimal;
@@ -17,7 +18,8 @@ public final class MemberDtos {
      * Alta de socio.
      *
      * @param personId    persona ya registrada; {@code null} para crear una con {@code person}
-     * @param person      con {@code personId}, solo completa los datos que la persona no tiene
+     * @param person      con {@code personId}, solo completa los datos que la persona no tiene.
+     *                    En el responsable no se usa la dirección.
      * @param guardian    responsable principal; obligatorio si el socio es menor
      * @param familyGroup {@code id} elige un grupo existente; {@code name} crea uno nuevo
      */
@@ -29,18 +31,6 @@ public final class MemberDtos {
             Integer memberNumber,
             GuardianRequest guardian,
             FamilyGroupRequest familyGroup) {
-    }
-
-    /** Datos de una persona. En el responsable no se usa la dirección. */
-    public record PersonData(
-            String firstName,
-            String lastName,
-            String documentType,
-            String documentNumber,
-            LocalDate birthDate,
-            String email,
-            String phone,
-            String address) {
     }
 
     /** @param personId persona ya registrada; {@code null} para crear una con {@code person} */

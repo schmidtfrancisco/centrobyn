@@ -62,7 +62,8 @@ class TeacherProfileIntegrationTests {
                             "email": "mariano@correo.com.ar", "phone": "351 15 618-4402",
                             "address": "Av. Colón 2310"
                           },
-                          "thirdParty": { "id": %d, "legalName": "Villalba Mariano", "isActive": true }
+                          "thirdParty": { "id": %d, "legalName": "Villalba Mariano", "isActive": true },
+                          "otherRoles": ["THIRD_PARTY"]
                         }
                         """.formatted(id, personId, thirdPartyId), JsonCompareMode.STRICT));
     }
@@ -84,7 +85,8 @@ class TeacherProfileIntegrationTests {
                             "documentType": null, "documentNumber": null, "birthDate": null,
                             "email": null, "phone": null, "address": null
                           },
-                          "thirdParty": null
+                          "thirdParty": null,
+                          "otherRoles": []
                         }
                         """.formatted(id, personId), JsonCompareMode.STRICT));
     }
@@ -98,7 +100,9 @@ class TeacherProfileIntegrationTests {
         profile(id, login("STAFF"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.isActive").value(false))
-                .andExpect(jsonPath("$.thirdParty.isActive").value(false));
+                .andExpect(jsonPath("$.thirdParty.isActive").value(false))
+                // Un tercero inactivo no es un rol vigente.
+                .andExpect(jsonPath("$.otherRoles").isEmpty());
     }
 
     @Test

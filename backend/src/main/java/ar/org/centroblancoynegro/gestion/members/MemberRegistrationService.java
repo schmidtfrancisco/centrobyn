@@ -14,11 +14,11 @@ import ar.org.centroblancoynegro.gestion.members.MemberDtos.GuardianRequest;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.MemberRequest;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.MemberResponse;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.NextNumberResponse;
-import ar.org.centroblancoynegro.gestion.members.MemberDtos.PersonData;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.PersonRef;
-import ar.org.centroblancoynegro.gestion.people.DocumentType;
+import ar.org.centroblancoynegro.gestion.people.PeopleDtos.PersonData;
 import ar.org.centroblancoynegro.gestion.people.Person;
 import ar.org.centroblancoynegro.gestion.people.PersonRepository;
+import ar.org.centroblancoynegro.gestion.people.PersonValidation;
 import ar.org.centroblancoynegro.gestion.web.ApiException;
 import ar.org.centroblancoynegro.gestion.web.ApiExceptionHandler;
 import ar.org.centroblancoynegro.gestion.web.ApiProblem;
@@ -30,13 +30,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.format.TextStyle;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 /**
  * Alta de socio (US-1). Todo el alta corre en una transacción: si falla
@@ -51,12 +49,6 @@ public class MemberRegistrationService {
 
     static final int ADULT_AGE = 18;
 
-    private static final int NAME_MAX = 60;
-    private static final int DOCUMENT_MAX = 20;
-    private static final int EMAIL_MAX = 120;
-    private static final int PHONE_MAX = 30;
-    private static final int ADDRESS_MAX = 150;
-    private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Locale SPANISH = Locale.forLanguageTag("es-AR");
 
     private final MemberRepository members;
@@ -118,13 +110,13 @@ public class MemberRegistrationService {
                 : categories.findById(request.categoryId()).orElse(null);
 
         // 1. Datos faltantes o inválidos.
-        Validation validation = new Validation(today);
+        PersonValidation validation = new PersonValidation(today);
         if (request.personId() != null && existing == null) {
             validation.invalid("personId");
         }
         Person.Data personData = existing != null
                 ? validation.completion("person", existing, request.person())
-                : request.personId() == null ? validation.newPerson("person", request.person(), false) : null;
+                : request.personId() == null ? validation.person("person", request.person(), false) : null;
         if (request.categoryId() == null || category == null) {
             validation.invalid("categoryId");
         }
@@ -143,7 +135,7 @@ public class MemberRegistrationService {
                     validation.invalid("guardian.personId");
                 }
             } else {
-                guardianData = validation.newPerson("guardian.person", guardian.person(), true);
+                guardianData = validation.person("guardian.person", guardian.person(), true);
             }
             relationship = validation.optional("guardian.relationship", guardian.relationship(),
                     MemberGuardian.RELATIONSHIP_MAX);
@@ -400,134 +392,5 @@ public class MemberRegistrationService {
     /** Hoy en Argentina: el reloj de la aplicación está en la zona del club. */
     private LocalDate today() {
         return LocalDate.now(clock);
-    }
-
-    // ---- Validación de datos ---------------------------------------------------
-
-    /** Junta los campos faltantes o inválidos, con su ruta en el pedido ({@code person.birthDate}). */
-    private static final class Validation {
-
-        private final LocalDate today;
-        private final List<String> fields = new ArrayList<>();
-
-        Validation(LocalDate today) {
-            this.today = today;
-        }
-
-        void invalid(String field) {
-            if (!fields.contains(field)) {
-                fields.add(field);
-            }
-        }
-
-        void throwIfInvalid() {
-            if (!fields.isEmpty()) {
-                throw new ApiException(ApiExceptionHandler.validationError(fields));
-            }
-        }
-
-        /**
-         * Persona nueva: nombre, apellido, documento y fecha de nacimiento son
-         * obligatorios. Un responsable además necesita mail y teléfono.
-         */
-        Person.Data newPerson(String prefix, PersonData data, boolean contactRequired) {
-            PersonData source = data == null ? new PersonData(null, null, null, null, null, null, null, null) : data;
-            String firstName = required(prefix + ".firstName", source.firstName(), NAME_MAX);
-            String lastName = required(prefix + ".lastName", source.lastName(), NAME_MAX);
-            DocumentType documentType = documentType(prefix + ".documentType", source.documentType());
-            String documentNumber = document(prefix + ".documentNumber", source.documentNumber(), true);
-            LocalDate birthDate = birthDate(prefix + ".birthDate", source.birthDate(), true);
-            String email = email(prefix + ".email", source.email(), contactRequired);
-            String phone = contactRequired ? required(prefix + ".phone", source.phone(), PHONE_MAX)
-                    : optional(prefix + ".phone", source.phone(), PHONE_MAX);
-            String address = contactRequired ? null : optional(prefix + ".address", source.address(), ADDRESS_MAX);
-            return new Person.Data(firstName, lastName, documentType, documentNumber, birthDate, email, phone,
-                    address);
-        }
-
-        /**
-         * Persona existente: lo que trae el pedido solo completa los datos
-         * vacíos. Si no tiene documento o fecha de nacimiento, hay que traerlos.
-         */
-        Person.Data completion(String prefix, Person existing, PersonData data) {
-            PersonData source = data == null ? new PersonData(null, null, null, null, null, null, null, null) : data;
-            boolean needsDocument = existing.getDocumentNumber() == null;
-            boolean needsBirthDate = existing.getBirthDate() == null;
-            DocumentType documentType = needsDocument ? documentType(prefix + ".documentType", source.documentType())
-                    : existing.getDocumentType();
-            String documentNumber = needsDocument ? document(prefix + ".documentNumber", source.documentNumber(), true)
-                    : null;
-            LocalDate birthDate = needsBirthDate ? birthDate(prefix + ".birthDate", source.birthDate(), true) : null;
-            String email = existing.getEmail() == null ? email(prefix + ".email", source.email(), false) : null;
-            String phone = existing.getPhone() == null ? optional(prefix + ".phone", source.phone(), PHONE_MAX) : null;
-            String address = existing.getAddress() == null
-                    ? optional(prefix + ".address", source.address(), ADDRESS_MAX) : null;
-            return new Person.Data(existing.getFirstName(), existing.getLastName(), documentType, documentNumber,
-                    birthDate, email, phone, address);
-        }
-
-        String required(String field, String value, int max) {
-            String clean = clean(value);
-            if (clean == null || clean.length() > max) {
-                invalid(field);
-            }
-            return clean;
-        }
-
-        String optional(String field, String value, int max) {
-            String clean = clean(value);
-            if (clean != null && clean.length() > max) {
-                invalid(field);
-            }
-            return clean;
-        }
-
-        /** Sin tipo, DNI (el valor por defecto de la base). */
-        DocumentType documentType(String field, String value) {
-            String clean = clean(value);
-            if (clean == null) {
-                return DocumentType.DNI;
-            }
-            try {
-                return DocumentType.valueOf(clean.toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException e) {
-                invalid(field);
-                return null;
-            }
-        }
-
-        /** Sin puntos ni espacios y en mayúsculas: "31.204.660" y "31204660" son el mismo documento. */
-        String document(String field, String value, boolean isRequired) {
-            String clean = clean(value);
-            String normalized = clean == null ? null : clean.replace(".", "").replace(" ", "").toUpperCase(Locale.ROOT);
-            if ((normalized == null || normalized.isEmpty()) ? isRequired : normalized.length() > DOCUMENT_MAX) {
-                invalid(field);
-            }
-            return normalized == null || normalized.isEmpty() ? null : normalized;
-        }
-
-        LocalDate birthDate(String field, LocalDate value, boolean isRequired) {
-            if (value == null ? isRequired : value.isAfter(today)) {
-                invalid(field);
-            }
-            return value;
-        }
-
-        String email(String field, String value, boolean isRequired) {
-            String clean = clean(value);
-            if (clean == null ? isRequired : clean.length() > EMAIL_MAX || !EMAIL.matcher(clean).matches()) {
-                invalid(field);
-            }
-            return clean;
-        }
-
-        /** Sin espacios alrededor; vacío o solo espacios cuenta como faltante. */
-        private static String clean(String value) {
-            if (value == null) {
-                return null;
-            }
-            String trimmed = value.strip();
-            return trimmed.isEmpty() ? null : trimmed;
-        }
     }
 }

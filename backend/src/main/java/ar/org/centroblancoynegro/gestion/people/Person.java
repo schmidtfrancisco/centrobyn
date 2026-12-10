@@ -93,6 +93,21 @@ public class Person {
         }
     }
 
+    /**
+     * Reemplaza todos los datos por los corregidos, incluidos el nombre y el
+     * documento. Como los roles cuelgan de la persona, el cambio se ve en todos.
+     */
+    public void correctWith(Data data) {
+        this.firstName = data.firstName();
+        this.lastName = data.lastName();
+        this.documentType = data.documentType();
+        this.documentNumber = data.documentNumber();
+        this.birthDate = data.birthDate();
+        this.email = data.email();
+        this.phone = data.phone();
+        this.address = data.address();
+    }
+
     /** Datos personales, ya limpios. Los opcionales pueden ser {@code null}. */
     public record Data(String firstName, String lastName, DocumentType documentType, String documentNumber,
                        LocalDate birthDate, String email, String phone, String address) {

@@ -3,6 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Discipline } from '../disciplines/disciplines.service';
+import { PERSON_SEARCH_DELAY_MS } from './teacher-person-search';
+import { createdTeacher, personResult } from './testing';
 import { SEARCH_DELAY_MS, Teachers } from './teachers';
 import { TeacherGroup, TeacherListItem } from './teachers.service';
 
@@ -124,9 +126,56 @@ describe('Teachers', () => {
     expect(groupLinks(rows()[0]).map((a) => a.getAttribute('href'))).toEqual(['/grupos/10']);
   });
 
-  it('ofrece crear un profesor', async () => {
+  it('«Nuevo profesor» abre el modal; al crear, se cierra y el profesor aparece en el listado', async () => {
     await render([teacher()]);
-    expect(text(el.querySelector('a[href="/profesores/nuevo"]')!)).toBe('Nuevo profesor');
+    type('zz');
+    await settle(SEARCH_DELAY_MS + 20);
+    await respond('?search=zz', []);
+
+    await click(buttons('Nuevo profesor')[0]);
+    const dialog = () => el.querySelector('[role="dialog"]');
+    expect(dialog()!.getAttribute('aria-label')).toBe('Nuevo profesor');
+
+    const search = dialog()!.querySelector<HTMLInputElement>('#np-buscar')!;
+    search.value = 'Gar';
+    search.dispatchEvent(new Event('input'));
+    await settle(PERSON_SEARCH_DELAY_MS + 20);
+    http.expectOne('/api/people/search?q=Gar').flush([personResult()]);
+    await settle();
+    await click(dialog()!.querySelector('[aria-label="Seleccionar a Garay, Silvina Andrea"]')!);
+    await click(
+      Array.from(dialog()!.querySelectorAll('button')).find((b) => text(b) === 'Crear profesor')!,
+    );
+    const request = http.expectOne({ method: 'POST', url: URL });
+    expect(request.request.body).toEqual({
+      personId: 30,
+      person: null,
+      hiredOn: null,
+      notes: null,
+    });
+    request.flush(createdTeacher());
+    await settle();
+
+    expect(dialog()).toBeNull();
+    // Los filtros se limpian: el profesor nuevo, activo y sin grupos, se ve.
+    await respond('', [
+      teacher(),
+      teacher({ id: 9, firstName: 'Silvina Andrea', lastName: 'Garay', groups: [] }),
+    ]);
+    expect(rows().map((row) => text(row.querySelector('[role="cell"]')!))).toContain(
+      'Garay, Silvina Andrea',
+    );
+  });
+
+  it('cancelar el alta cierra el modal sin crear nada', async () => {
+    await render([teacher()]);
+    await click(buttons('Nuevo profesor')[0]);
+    await click(
+      Array.from(el.querySelector('[role="dialog"]')!.querySelectorAll('button')).find(
+        (b) => text(b) === 'Cancelar',
+      )!,
+    );
+    expect(el.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('los grupos que no entran se ven en «+N», también con su link', async () => {

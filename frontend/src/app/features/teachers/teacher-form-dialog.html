@@ -1,0 +1,345 @@
+<app-modal
+  [title]="isEdit() ? 'Editar profesor' : 'Nuevo profesor'"
+  [icon]="isEdit() ? icons.edit : icons.create"
+  [iconSize]="16"
+  (closed)="closed.emit()"
+>
+  <form id="teacher-form" class="contents" novalidate (submit)="submit($event)">
+    @if (failure(); as failure) {
+      <div
+        role="alert"
+        data-error
+        tabindex="-1"
+        class="flex flex-none gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+      >
+        <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+        <span class="text-pretty">
+          @switch (failure) {
+            @case ('forbidden') {
+              Solo secretaría y administración pueden administrar profesores.
+            }
+            @case ('not-found') {
+              El profesor ya no existe. Cerrá y volvé a buscarlo.
+            }
+            @default {
+              No pudimos guardar el profesor. Probá de nuevo en unos minutos.
+            }
+          }
+        </span>
+      </div>
+    }
+
+    @if (isEdit()) {
+      @if (rolesNotice().length > 0) {
+        <div
+          role="status"
+          class="flex flex-none items-start gap-2 rounded-lg border border-info-border bg-info-bg p-3 text-sm text-info"
+        >
+          <svg lucideInfo [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+          <span class="text-pretty">
+            Estos datos son de la persona, no solo del profesor. Si los cambiás, también cambian en
+            sus otros roles en el club:
+            @for (item of rolesNotice(); track item.role) {
+              {{ item.before }}<span class="font-semibold">{{ item.role }}</span
+              >{{ item.after }}
+            }
+          </span>
+        </div>
+      }
+      <section aria-labelledby="tp-datos" class="flex flex-none flex-col gap-4">
+        <h4 id="tp-datos" class="subsection-title">Datos personales</h4>
+        <ng-container [ngTemplateOutlet]="personFields" />
+      </section>
+    } @else {
+      <section aria-labelledby="tp-persona" class="flex flex-none flex-col gap-3">
+        <h4 id="tp-persona" class="subsection-title">Persona</h4>
+        @switch (mode()) {
+          @case ('search') {
+            <app-teacher-person-search (selected)="select($event)" (create)="createPerson()" />
+          }
+          @case ('selected') {
+            @let person = selected()!;
+            <div
+              class="flex items-center justify-between gap-4 rounded-md border border-neutral-900 bg-white px-4 py-3"
+            >
+              <div class="flex min-w-0 flex-col gap-1">
+                <div class="text-sm font-semibold wrap-anywhere">{{ formatPerson(person) }}</div>
+                <div class="text-xs text-neutral-500 tabular-nums">
+                  {{ personDocument(person) }}
+                </div>
+                <app-person-badges [person]="person" />
+              </div>
+              <button type="button" [class]="linkButton" (click)="change()">
+                <svg lucideRefreshCw [size]="16" aria-hidden="true"></svg>
+                Cambiar
+              </button>
+            </div>
+            @if (alreadyTeacher()) {
+              <div
+                role="alert"
+                data-error
+                tabindex="-1"
+                class="flex items-start gap-1.5 text-xs text-danger"
+              >
+                <svg lucideCircleX [size]="14" aria-hidden="true" class="mt-px flex-none"></svg>
+                <span>Esta persona ya es profesor.</span>
+              </div>
+            }
+          }
+          @case ('create') {
+            <button type="button" [class]="linkButton" (click)="backToSearch()">
+              <svg lucideArrowLeft [size]="16" aria-hidden="true"></svg>
+              Volver a buscar
+            </button>
+            <div class="mt-1">
+              <ng-container [ngTemplateOutlet]="personFields" />
+            </div>
+          }
+        }
+      </section>
+    }
+
+    <div class="h-px flex-none bg-neutral-200"></div>
+
+    <section aria-labelledby="tp-profesor" class="flex flex-none flex-col gap-4">
+      <h4 id="tp-profesor" class="subsection-title">Datos del profesor</h4>
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <label for="tp-ingreso" class="field-label">
+          Fecha de ingreso <span class="text-sm font-normal text-neutral-500">· opcional</span>
+        </label>
+        <app-date-field
+          class="w-[220px]"
+          inputId="tp-ingreso"
+          label="la fecha de ingreso"
+          [max]="today"
+          [invalid]="!!error('hiredOn')"
+          describedBy="tp-ingreso-ayuda"
+          [value]="hiredOn()"
+          (valueChange)="onDate('hiredOn', hiredOn, $event)"
+          (focusout)="touch('hiredOn')"
+        />
+        @if (error('hiredOn'); as message) {
+          <app-field-error errorId="tp-ingreso-ayuda" [message]="message" />
+        } @else {
+          <div id="tp-ingreso-ayuda" class="help-text">Desde cuándo dicta en el club.</div>
+        }
+      </div>
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <label for="tp-notas" class="field-label">
+          Observaciones <span class="text-sm font-normal text-neutral-500">· opcional</span>
+        </label>
+        <textarea
+          #notesInput
+          id="tp-notas"
+          class="min-h-[88px] w-full resize-y rounded-md border border-neutral-200 bg-white p-3 text-sm outline-none hover:border-neutral-300 focus:border-neutral-900"
+          [value]="notes()"
+          (input)="notes.set(notesInput.value)"
+        ></textarea>
+      </div>
+    </section>
+  </form>
+
+  <ng-container modal-footer>
+    <button
+      type="button"
+      class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold whitespace-nowrap hover:border-neutral-900 hover:bg-neutral-100"
+      (click)="closed.emit()"
+    >
+      <svg lucideX [size]="16" aria-hidden="true"></svg>
+      Cancelar
+    </button>
+    <button
+      type="submit"
+      form="teacher-form"
+      class="inline-flex h-10 items-center gap-2 rounded-md border border-neutral-900 bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white enabled:cursor-pointer enabled:hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+      [disabled]="!canSubmit()"
+    >
+      @if (saving()) {
+        <span
+          class="inline-block size-3.5 animate-spin rounded-full border-2 border-white/35 border-t-white"
+          aria-hidden="true"
+        ></span>
+      } @else if (isEdit()) {
+        <svg lucideSave [size]="16" aria-hidden="true"></svg>
+      } @else {
+        <svg lucideUserPlus [size]="16" aria-hidden="true"></svg>
+      }
+      {{ isEdit() ? 'Guardar cambios' : 'Crear profesor' }}
+    </button>
+  </ng-container>
+</app-modal>
+
+<!-- Datos de la persona: la nueva del alta, o la del profesor que se edita. -->
+<ng-template #personFields>
+  <div class="grid grid-cols-2 gap-4">
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label for="tp-nombre" class="field-label">Nombre</label>
+      <input
+        #firstNameInput
+        id="tp-nombre"
+        type="text"
+        autocomplete="off"
+        maxlength="60"
+        [class]="inputClass + ' ' + border('person.firstName')"
+        [value]="firstName()"
+        [attr.aria-invalid]="error('person.firstName') ? true : null"
+        aria-describedby="tp-nombre-error"
+        (input)="edit('person.firstName', firstName, firstNameInput.value)"
+        (blur)="touch('person.firstName')"
+      />
+      <app-field-error errorId="tp-nombre-error" [message]="error('person.firstName')" />
+    </div>
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label for="tp-apellido" class="field-label">Apellido</label>
+      <input
+        #lastNameInput
+        id="tp-apellido"
+        type="text"
+        autocomplete="off"
+        maxlength="60"
+        [class]="inputClass + ' ' + border('person.lastName')"
+        [value]="lastName()"
+        [attr.aria-invalid]="error('person.lastName') ? true : null"
+        aria-describedby="tp-apellido-error"
+        (input)="edit('person.lastName', lastName, lastNameInput.value)"
+        (blur)="touch('person.lastName')"
+      />
+      <app-field-error errorId="tp-apellido-error" [message]="error('person.lastName')" />
+    </div>
+
+    <div class="col-span-2 grid grid-cols-[160px_minmax(0,1fr)] gap-4">
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <label for="tp-tipodoc" class="field-label">Tipo de documento</label>
+        <div class="relative">
+          <select
+            #typeSelect
+            id="tp-tipodoc"
+            class="h-10 w-full cursor-pointer appearance-none rounded-md border border-neutral-200 bg-white pr-9 pl-3 text-sm outline-none hover:border-neutral-300 focus:border-neutral-900"
+            (change)="onDocumentType(typeSelect.value)"
+          >
+            @for (type of documentTypes; track type[0]) {
+              <option [value]="type[0]" [selected]="type[0] === documentType()">
+                {{ type[1] }}
+              </option>
+            }
+          </select>
+          <svg
+            lucideChevronDown
+            [size]="16"
+            aria-hidden="true"
+            class="pointer-events-none absolute top-3 right-3 text-neutral-600"
+          ></svg>
+        </div>
+      </div>
+      <div class="flex min-w-0 flex-col gap-1.5">
+        @let holder = duplicate();
+        <label for="tp-numdoc" class="field-label">Número de documento</label>
+        <input
+          #documentInput
+          id="tp-numdoc"
+          type="text"
+          autocomplete="off"
+          maxlength="20"
+          [class]="inputClass + ' tabular-nums ' + border('person.documentNumber', !!holder)"
+          [value]="documentNumber()"
+          [attr.aria-invalid]="holder || error('person.documentNumber') ? true : null"
+          aria-describedby="tp-numdoc-error"
+          (input)="edit('person.documentNumber', documentNumber, documentInput.value)"
+          (blur)="checkDocument()"
+        />
+        @if (holder) {
+          <div
+            id="tp-numdoc-error"
+            role="alert"
+            class="flex items-start gap-1.5 text-xs text-danger"
+          >
+            <svg lucideCircleX [size]="14" aria-hidden="true" class="mt-px flex-none"></svg>
+            @if (holder.id) {
+              <span>
+                Ya existe una persona con {{ holderDocument() }}: {{ formatPerson(holder) }}.
+              </span>
+            } @else {
+              <span>Ya existe una persona con {{ holderDocument() }}.</span>
+            }
+          </div>
+          @if (!isEdit() && holder.id) {
+            <button type="button" [class]="linkButton" (click)="useHolder()">
+              <svg lucideCheck [size]="16" aria-hidden="true"></svg>
+              Usar esta persona
+            </button>
+          }
+        } @else {
+          <app-field-error errorId="tp-numdoc-error" [message]="error('person.documentNumber')" />
+        }
+      </div>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label for="tp-nac" class="field-label">Fecha de nacimiento</label>
+      <app-date-field
+        inputId="tp-nac"
+        label="la fecha de nacimiento"
+        [max]="today"
+        [invalid]="!!error('person.birthDate')"
+        describedBy="tp-nac-error"
+        [value]="birthDate()"
+        (valueChange)="onDate('person.birthDate', birthDate, $event)"
+        (focusout)="touch('person.birthDate')"
+      />
+      <app-field-error errorId="tp-nac-error" [message]="error('person.birthDate')" />
+    </div>
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label for="tp-email" class="field-label">
+        Email <span class="text-sm font-normal text-neutral-500">· opcional</span>
+      </label>
+      <input
+        #emailInput
+        id="tp-email"
+        type="email"
+        autocomplete="off"
+        maxlength="120"
+        [class]="inputClass + ' ' + border('person.email')"
+        [value]="email()"
+        [attr.aria-invalid]="error('person.email') ? true : null"
+        aria-describedby="tp-email-error"
+        (input)="edit('person.email', email, emailInput.value)"
+        (blur)="touch('person.email')"
+      />
+      <app-field-error errorId="tp-email-error" [message]="error('person.email')" />
+    </div>
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label for="tp-tel" class="field-label">
+        Teléfono <span class="text-sm font-normal text-neutral-500">· opcional</span>
+      </label>
+      <input
+        #phoneInput
+        id="tp-tel"
+        type="tel"
+        autocomplete="off"
+        maxlength="30"
+        [class]="inputClass + ' tabular-nums ' + border('person.phone')"
+        [value]="phone()"
+        [attr.aria-invalid]="error('person.phone') ? true : null"
+        (input)="edit('person.phone', phone, phoneInput.value)"
+      />
+      <app-field-error [message]="error('person.phone')" />
+    </div>
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label for="tp-dir" class="field-label">
+        Dirección <span class="text-sm font-normal text-neutral-500">· opcional</span>
+      </label>
+      <input
+        #addressInput
+        id="tp-dir"
+        type="text"
+        autocomplete="off"
+        maxlength="150"
+        [class]="inputClass + ' ' + border('person.address')"
+        [value]="address()"
+        [attr.aria-invalid]="error('person.address') ? true : null"
+        (input)="edit('person.address', address, addressInput.value)"
+      />
+      <app-field-error [message]="error('person.address')" />
+    </div>
+  </div>
+</ng-template>

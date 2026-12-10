@@ -58,7 +58,7 @@ export function teacherActions(teacher: TeacherProfile): TeacherAction[] {
         label: 'Reactivar',
         icon: LucideRotateCcw,
         hint: 'Vuelve a ofrecerse al armar grupos',
-        tone: 'neutral',
+        tone: 'success',
       },
     ];
   }

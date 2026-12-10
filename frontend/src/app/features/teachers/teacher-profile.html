@@ -320,8 +320,38 @@
     </div>
   </section>
 
-  @if (dialog(); as action) {
-    <app-teacher-action-dialog [action]="action" [teacher]="teacher" (closed)="dialog.set(null)" />
+  @switch (dialog()) {
+    @case (null) {}
+    @case ('edit') {
+      <app-teacher-form-dialog
+        [teacher]="teacher"
+        (saved)="updated($event)"
+        (closed)="dialog.set(null)"
+      />
+    }
+    @case ('deactivate') {
+      <app-teacher-status-dialog
+        action="deactivate"
+        [teacher]="teacher"
+        (changed)="updated($event)"
+        (closed)="dialog.set(null)"
+      />
+    }
+    @case ('reactivate') {
+      <app-teacher-status-dialog
+        action="reactivate"
+        [teacher]="teacher"
+        (changed)="updated($event)"
+        (closed)="dialog.set(null)"
+      />
+    }
+    @default {
+      <app-teacher-action-dialog
+        [action]="dialog()!"
+        [teacher]="teacher"
+        (closed)="dialog.set(null)"
+      />
+    }
   }
 
   <!-- Partes que se repiten en los dos tamaños del encabezado -->

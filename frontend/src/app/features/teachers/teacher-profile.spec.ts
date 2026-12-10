@@ -27,6 +27,7 @@ function profile(overrides: Partial<TeacherProfile> = {}): TeacherProfile {
     notes: 'Disponible martes y jueves.',
     person: PERSON,
     thirdParty: { id: 31, legalName: 'Villalba Mariano', isActive: true },
+    otherRoles: ['MEMBER', 'GUARDIAN'],
     ...overrides,
   };
 }
@@ -216,22 +217,219 @@ describe('TeacherProfilePage', () => {
     expect(find(panel(), 'Registrar pago')!.getAttribute('href')).toBe('/movimientos/nuevo-gasto');
   });
 
-  it('las demás acciones abren su modal con el profesor cargado', async () => {
+  it('las acciones de otras historias abren su modal provisorio con el profesor cargado', async () => {
+    await render(profile());
+    await openTab('Acciones');
+    find(panel(), 'Asignar a un grupo')!.click();
+    await settle();
+    expect(dialog()!.getAttribute('aria-label')).toBe('Asignar a un grupo');
+    expect(clean(dialog())).toContain('Villalba, Mariano Andrés');
+    button(dialog()!, 'Cerrar').click();
+    await settle();
+    expect(dialog()).toBeNull();
+  });
+
+  // ---- US-25: editar, desactivar y reactivar ------------------------------
+
+  const button = (root: Element, label: string) =>
+    Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((b) => clean(b) === label)!;
+  const field = (id: string) => dialog()!.querySelector<HTMLInputElement>('#' + id)!;
+
+  async function type(id: string, value: string): Promise<void> {
+    const input = field(id);
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await settle();
+  }
+
+  it('«Editar» abre el modal con los datos cargados y avisa los otros roles de la persona', async () => {
     await render(profile());
     find(header(), 'Editar')!.click();
     await settle();
     expect(dialog()!.getAttribute('aria-label')).toBe('Editar profesor');
-    expect(clean(dialog())).toContain('Villalba, Mariano Andrés');
-    Array.from(dialog()!.querySelectorAll('button'))
-      .find((b) => clean(b) === 'Cerrar')!
-      .click();
+    expect(field('tp-nombre').value).toBe('Mariano Andrés');
+    expect(field('tp-apellido').value).toBe('Villalba');
+    expect(field('tp-numdoc').value).toBe('31442087');
+    expect(field('tp-nac').value).toBe('22/05/1985');
+    expect(field('tp-ingreso').value).toBe('01/03/2021');
+    expect(dialog()!.querySelector<HTMLTextAreaElement>('#tp-notas')!.value).toBe(
+      'Disponible martes y jueves.',
+    );
+    expect(clean(dialog()!.querySelector('[role="status"]'))).toBe(
+      'Estos datos son de la persona, no solo del profesor. Si los cambiás, también cambian en ' +
+        'sus otros roles en el club: socio y responsable de un socio.',
+    );
+    button(dialog()!, 'Cancelar').click();
     await settle();
     expect(dialog()).toBeNull();
+  });
 
+  it('si la persona solo es profesor, la edición no muestra el aviso', async () => {
+    await render(profile({ otherRoles: [] }));
+    await openTab('Acciones');
+    find(panel(), 'Editar')!.click();
+    await settle();
+    expect(dialog()!.querySelector('[role="status"]')).toBeNull();
+  });
+
+  it('guardar la edición manda los datos corregidos y actualiza la ficha', async () => {
+    await render(profile());
+    find(header(), 'Editar')!.click();
+    await settle();
+    await type('tp-apellido', 'Villalba Ruiz');
+    await type('tp-ingreso', '15/03/2021');
+    button(dialog()!, 'Guardar cambios').click();
+    await settle();
+
+    const request = http.expectOne({ method: 'PUT', url: '/api/teachers/5' });
+    expect(request.request.body).toEqual({
+      person: {
+        firstName: 'Mariano Andrés',
+        lastName: 'Villalba Ruiz',
+        documentType: 'DNI',
+        documentNumber: '31442087',
+        birthDate: '1985-05-22',
+        email: 'mariano.villalba@correo.com.ar',
+        phone: '351 15 618-4402',
+        address: 'Av. Colón 2310',
+      },
+      hiredOn: '2021-03-15',
+      notes: 'Disponible martes y jueves.',
+    });
+    request.flush(
+      profile({ hiredOn: '2021-03-15', person: { ...PERSON, lastName: 'Villalba Ruiz' } }),
+    );
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(clean(header())).toContain('Villalba Ruiz, Mariano Andrés');
+    expect(clean(header())).toContain('Contratado desde 15/03/2021');
+  });
+
+  it('la edición rechaza un documento que ya tiene otra persona', async () => {
+    await render(profile());
+    find(header(), 'Editar')!.click();
+    await settle();
+    await type('tp-numdoc', '27631044');
+    button(dialog()!, 'Guardar cambios').click();
+    await settle();
+    http.expectOne({ method: 'PUT', url: '/api/teachers/5' }).flush(
+      {
+        status: 409,
+        title: '',
+        code: 'DUPLICATE_DOCUMENT',
+        details: {
+          fields: ['person.documentNumber'],
+          person: { id: 77, firstName: 'Claudia Beatriz', lastName: 'Pereyra' },
+        },
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle();
+    expect(clean(dialog())).toContain(
+      'Ya existe una persona con DNI 27.631.044: Pereyra, Claudia Beatriz.',
+    );
+    // Se está editando a alguien que ya existe: no se ofrece usar a la otra persona.
+    expect(clean(dialog())).not.toContain('Usar esta persona');
+    expect(button(dialog()!, 'Guardar cambios').disabled).toBe(true);
+  });
+
+  it('la edición no deja guardar una fecha de ingreso futura', async () => {
+    await render(profile());
+    find(header(), 'Editar')!.click();
+    await settle();
+    await type('tp-ingreso', '01/01/2999');
+    expect(clean(dialog())).toContain('La fecha de ingreso no puede ser posterior a hoy.');
+    expect(clean(dialog())).not.toContain('Desde cuándo dicta en el club.');
+    expect(button(dialog()!, 'Guardar cambios').disabled).toBe(true);
+  });
+
+  it('desactivar pide confirmación, nombra los otros roles y deja la ficha inactiva', async () => {
+    await render(profile());
     await openTab('Acciones');
     find(panel(), 'Desactivar')!.click();
     await settle();
     expect(dialog()!.getAttribute('aria-label')).toBe('Desactivar profesor');
+    expect(clean(dialog())).toContain(
+      'Villalba, Mariano Andrés deja de ofrecerse para armar grupos. Sus datos se conservan y se puede reactivar cuando haga falta.',
+    );
+    expect(clean(dialog())).toContain(
+      'Sigue siendo socio y responsable de un socio: esos roles no cambian.',
+    );
+    button(dialog()!, 'Desactivar').click();
+    await settle();
+    http
+      .expectOne({ method: 'POST', url: '/api/teachers/5/deactivate' })
+      .flush(profile({ isActive: false }));
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(clean(header())).toContain('Inactivo');
+    expect(actionLabels()).toEqual(['Registrar pago de sueldo', 'Editar', 'Reactivar']);
+  });
+
+  it('sin otros roles, la desactivación no los menciona', async () => {
+    await render(profile({ otherRoles: [] }));
+    await openTab('Acciones');
+    find(panel(), 'Desactivar')!.click();
+    await settle();
+    expect(clean(dialog())).not.toContain('Sigue siendo');
+  });
+
+  it('si dicta grupos activos, la desactivación se rechaza y los lista', async () => {
+    await render(profile());
+    await openTab('Acciones');
+    find(panel(), 'Desactivar')!.click();
+    await settle();
+    button(dialog()!, 'Desactivar').click();
+    await settle();
+    http.expectOne({ method: 'POST', url: '/api/teachers/5/deactivate' }).flush(
+      {
+        status: 409,
+        title: '',
+        code: 'TEACHER_HAS_ACTIVE_GROUPS',
+        details: {
+          groups: [
+            { id: 1, name: 'Sub-14 masculino', role: 'HEAD', discipline: { id: 3, name: 'Vóley' } },
+            {
+              id: 2,
+              name: 'Pre-competitivo',
+              role: 'ASSISTANT',
+              discipline: { id: 4, name: 'Natación' },
+            },
+          ],
+        },
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle();
+    expect(dialog()!.getAttribute('aria-label')).toBe('No se puede desactivar');
+    expect(Array.from(dialog()!.querySelectorAll('li')).map(clean)).toEqual([
+      'Vóley · Sub-14 masculino (Titular)',
+      'Natación · Pre-competitivo (Ayudante)',
+    ]);
+    expect(button(dialog()!, 'Desactivar')).toBeUndefined();
+    button(dialog()!, 'Cerrar').click();
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(clean(header())).toContain('Activo');
+  });
+
+  it('reactivar pide confirmación y deja la ficha activa', async () => {
+    await render(profile({ isActive: false }));
+    await openTab('Acciones');
+    find(panel(), 'Reactivar')!.click();
+    await settle();
+    expect(dialog()!.getAttribute('aria-label')).toBe('Reactivar profesor');
+    expect(clean(dialog())).toContain(
+      'Villalba, Mariano Andrés vuelve a ofrecerse para armar grupos. Sus asignaciones anteriores siguen como estaban.',
+    );
+    button(dialog()!, 'Reactivar').click();
+    await settle();
+    http
+      .expectOne({ method: 'POST', url: '/api/teachers/5/reactivate' })
+      .flush(profile({ isActive: true }));
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(clean(header())).toContain('Activo');
   });
 
   it('achica el encabezado al bajar y lo repone al cambiar de solapa', async () => {

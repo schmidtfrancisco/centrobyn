@@ -57,6 +57,7 @@ export function personResult(overrides: Partial<PersonResult> = {}): PersonResul
     address: null,
     member: null,
     isTeacher: false,
+    isGuardian: false,
     thirdParty: null,
     isCollector: false,
     user: null,

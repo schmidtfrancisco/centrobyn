@@ -5,7 +5,7 @@ import ar.org.centroblancoynegro.gestion.members.EnrollmentChargeRepository.Enro
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.FamilyGroupRequest;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.GuardianRequest;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.MemberRequest;
-import ar.org.centroblancoynegro.gestion.members.MemberDtos.PersonData;
+import ar.org.centroblancoynegro.gestion.people.PeopleDtos.PersonData;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

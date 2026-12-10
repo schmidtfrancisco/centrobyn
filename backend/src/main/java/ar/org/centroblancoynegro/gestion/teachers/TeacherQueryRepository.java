@@ -1,6 +1,8 @@
 package ar.org.centroblancoynegro.gestion.teachers;
 
 import ar.org.centroblancoynegro.gestion.people.DocumentType;
+import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.ActiveGroup;
+import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.DisciplineRef;
 import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.DisciplineSummary;
 import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.ProfilePerson;
 import ar.org.centroblancoynegro.gestion.teachers.TeacherDtos.ProfileThirdParty;
@@ -21,7 +23,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-/** Lectura de los profesores: el listado, con sus grupos vigentes ({@code group_teachers}), y la ficha. */
+/**
+ * Lectura de los profesores: el listado, con sus grupos vigentes ({@code group_teachers}), la ficha
+ * y los grupos vigentes que impiden desactivar a uno.
+ */
 @Repository
 public class TeacherQueryRepository {
 
@@ -55,11 +60,27 @@ public class TeacherQueryRepository {
             SELECT t.id, t.is_active, t.hired_on, t.notes,
                    p.id AS person_id, p.first_name, p.last_name, p.document_type::text AS document_type,
                    p.document_number, p.birth_date, p.email, p.phone, p.address,
-                   tp.id AS third_party_id, tp.legal_name, tp.is_active AS third_party_active
+                   tp.id AS third_party_id, tp.legal_name, tp.is_active AS third_party_active,
+                   EXISTS (SELECT 1 FROM members m
+                           WHERE m.person_id = p.id AND m.status = 'ACTIVE') AS is_member,
+                   EXISTS (SELECT 1 FROM member_guardians mg
+                           JOIN members gm ON gm.id = mg.member_id AND gm.status = 'ACTIVE'
+                           WHERE mg.guardian_person_id = p.id) AS is_guardian,
+                   EXISTS (SELECT 1 FROM collectors c
+                           WHERE c.person_id = p.id AND c.is_active) AS is_collector
             FROM teachers t
             JOIN people p ON p.id = t.person_id
             LEFT JOIN third_parties tp ON tp.person_id = p.id
             WHERE t.id = ?
+            """;
+
+    /** Las asignaciones vigentes: el grupo está activo y su disciplina también. */
+    private static final String SELECT_ACTIVE_GROUPS = """
+            SELECT g.id, g.name, gt.role::text AS role, d.id AS discipline_id, d.name AS discipline_name
+            FROM group_teachers gt
+            JOIN discipline_groups g ON g.id = gt.discipline_group_id AND g.is_active
+            JOIN disciplines d ON d.id = g.discipline_id AND d.is_active
+            WHERE gt.teacher_id = ?
             """;
 
     private final JdbcTemplate jdbc;
@@ -115,6 +136,13 @@ public class TeacherQueryRepository {
         return jdbc.query(SELECT_PROFILE, (rs, row) -> toProfile(rs), id).stream().findFirst();
     }
 
+    /** Los grupos vigentes del profesor, sin un orden en particular. */
+    public List<ActiveGroup> findActiveGroups(Integer teacherId) {
+        return jdbc.query(SELECT_ACTIVE_GROUPS, (rs, row) -> new ActiveGroup(rs.getInt("id"), rs.getString("name"),
+                TeacherRole.valueOf(rs.getString("role")),
+                new DisciplineRef(rs.getInt("discipline_id"), rs.getString("discipline_name"))), teacherId);
+    }
+
     private static TeacherProfileResponse toProfile(ResultSet rs) throws SQLException {
         String documentType = rs.getString("document_type");
         ProfilePerson person = new ProfilePerson(rs.getInt("person_id"), rs.getString("first_name"),
@@ -124,8 +152,22 @@ public class TeacherQueryRepository {
         ProfileThirdParty thirdParty = rs.getObject("third_party_id") == null ? null
                 : new ProfileThirdParty(rs.getInt("third_party_id"), rs.getString("legal_name"),
                         rs.getBoolean("third_party_active"));
+        List<OtherRole> otherRoles = new ArrayList<>();
+        if (rs.getBoolean("is_member")) {
+            otherRoles.add(OtherRole.MEMBER);
+        }
+        if (rs.getBoolean("is_guardian")) {
+            otherRoles.add(OtherRole.GUARDIAN);
+        }
+        if (thirdParty != null && thirdParty.isActive()) {
+            otherRoles.add(OtherRole.THIRD_PARTY);
+        }
+        if (rs.getBoolean("is_collector")) {
+            otherRoles.add(OtherRole.COLLECTOR);
+        }
         return new TeacherProfileResponse(rs.getInt("id"), rs.getBoolean("is_active"),
-                rs.getObject("hired_on", LocalDate.class), rs.getString("notes"), person, thirdParty);
+                rs.getObject("hired_on", LocalDate.class), rs.getString("notes"), person, thirdParty,
+                List.copyOf(otherRoles));
     }
 
     private static TeacherListItem toTeacher(ResultSet rs) throws SQLException {

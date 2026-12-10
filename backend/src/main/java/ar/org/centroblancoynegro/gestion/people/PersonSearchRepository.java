@@ -16,8 +16,8 @@ import java.util.Locale;
 
 /**
  * Buscador de personas: va contra {@code people}, no contra los roles. Cada
- * resultado dice además si la persona ya es socia, profesora, tercero,
- * cobradora o usuaria.
+ * resultado dice además si la persona ya es socia, profesora, responsable
+ * de un socio, tercero, cobradora o usuaria.
  */
 @Repository
 public class PersonSearchRepository {
@@ -32,6 +32,9 @@ public class PersonSearchRepository {
                    p.document_number, p.birth_date, p.email, p.phone, p.address,
                    m.id AS member_id, m.member_number, m.status::text AS member_status,
                    EXISTS (SELECT 1 FROM teachers t WHERE t.person_id = p.id) AS is_teacher,
+                   EXISTS (SELECT 1 FROM member_guardians mg
+                           JOIN members gm ON gm.id = mg.member_id AND gm.status = 'ACTIVE'
+                           WHERE mg.guardian_person_id = p.id) AS is_guardian,
                    tp.id AS third_party_id, tp.legal_name AS third_party_name,
                    EXISTS (SELECT 1 FROM collectors c WHERE c.person_id = p.id AND c.is_active) AS is_collector,
                    u.id AS user_id, u.is_active AS user_active
@@ -105,6 +108,7 @@ public class PersonSearchRepository {
                 rs.getString("address"),
                 member,
                 rs.getBoolean("is_teacher"),
+                rs.getBoolean("is_guardian"),
                 thirdParty,
                 rs.getBoolean("is_collector"),
                 user);

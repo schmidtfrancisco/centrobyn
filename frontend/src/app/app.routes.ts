@@ -48,13 +48,6 @@ const featureRoutes: Routes = [
     loadComponent: () => import('./features/teachers/teachers').then((m) => m.Teachers),
   },
   {
-    // El alta (US-25) es de otra historia; hasta entonces, el lugar provisorio.
-    path: 'profesores/nuevo',
-    title: `Nuevo profesor · ${APP_NAME}`,
-    data: { label: 'Nuevo profesor' },
-    loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
-  },
-  {
     path: 'profesores/:id',
     title: `Ficha del profesor · ${APP_NAME}`,
     loadComponent: () =>

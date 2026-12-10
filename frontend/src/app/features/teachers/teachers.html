@@ -6,13 +6,14 @@
     <h1 class="text-3xl font-semibold tracking-title">Profesores</h1>
   </div>
   @if (status() !== 'forbidden') {
-    <a
-      routerLink="/profesores/nuevo"
-      class="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+    <button
+      type="button"
+      class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+      (click)="creating.set(true)"
     >
       <svg lucidePlus [size]="16" aria-hidden="true"></svg>
       Nuevo profesor
-    </a>
+    </button>
   }
 </div>
 
@@ -220,4 +221,8 @@
       }
     </div>
   }
+}
+
+@if (creating()) {
+  <app-teacher-form-dialog (saved)="onCreated()" (closed)="creating.set(false)" />
 }
