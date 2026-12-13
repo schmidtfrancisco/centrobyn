@@ -209,19 +209,7 @@
           </dl>
         }
         @case ('guardians') {
-          <div class="flex flex-none items-center justify-between gap-4">
-            <h2 class="subsection-title flex items-center gap-2">
-              <svg lucideUsersRound [size]="16" aria-hidden="true"></svg>
-              Responsables
-            </h2>
-            <button type="button" [class]="primaryButton" (click)="dialog.set('link-guardian')">
-              <svg lucideLink [size]="16" aria-hidden="true"></svg>
-              Vincular responsable
-            </button>
-          </div>
-          <app-under-construction
-            message="Los responsables del socio todavía no se pueden ver desde la ficha."
-          />
+          <app-member-guardians [member]="member" />
         }
         @case ('group') {
           @if (member.familyGroup; as group) {

@@ -53,6 +53,25 @@ public class MemberGuardian {
         return link;
     }
 
+    /** Un responsable vinculado después del alta (US-9). */
+    public static MemberGuardian link(Member member, Person guardian, String relationship, boolean primary) {
+        MemberGuardian link = new MemberGuardian();
+        link.member = member;
+        link.guardian = guardian;
+        link.relationship = relationship;
+        link.primary = primary;
+        return link;
+    }
+
+    public void setRelationship(String relationship) {
+        this.relationship = relationship;
+    }
+
+    /** Hay un solo primario por socio: antes de marcar a uno, se desmarca al otro y se guarda. */
+    public void setPrimary(boolean primary) {
+        this.primary = primary;
+    }
+
     public Integer getId() {
         return id;
     }

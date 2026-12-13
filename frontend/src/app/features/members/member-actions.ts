@@ -3,7 +3,6 @@ import {
   LucideClipboardList,
   LucideFilePlus,
   LucideHistory,
-  LucideLink,
   LucidePencil,
   LucideRotateCcw,
   LucideTags,
@@ -24,7 +23,6 @@ export const ACTION_DIALOGS = {
   history: { title: 'Historial del socio', icon: LucideHistory },
   'join-group': { title: 'Incorporar a un grupo familiar', icon: LucideUsersRound },
   'leave-group': { title: 'Sacar del grupo familiar', icon: LucideUserMinus },
-  'link-guardian': { title: 'Vincular responsable', icon: LucideLink },
   deactivate: { title: 'Dar de baja', icon: LucideUserX },
   reactivate: { title: 'Reactivar socio', icon: LucideRotateCcw },
 } satisfies Record<string, { title: string; icon: LucideIcon }>;

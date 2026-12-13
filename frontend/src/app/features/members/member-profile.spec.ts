@@ -198,6 +198,8 @@ describe('MemberProfilePage', () => {
       'Acciones',
     ]);
     await openTab('Responsables');
+    http.expectOne('/api/members/5/guardians').flush([]);
+    await settle();
     expect(find(panel(), 'Vincular responsable')).toBeTruthy();
     await openTab('Actividades');
     expect(find(panel(), 'Inscribir a una actividad')).toBeTruthy();

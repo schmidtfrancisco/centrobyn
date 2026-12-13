@@ -13,7 +13,6 @@ import {
   LucideFilePlus,
   LucideHash,
   LucideHouse,
-  LucideLink,
   LucideLoaderCircle,
   LucidePencil,
   LucidePower,
@@ -45,6 +44,7 @@ import { CollapsingHeader } from '../../shared/profile/collapsing-header';
 import { PersonalDatum, personalData } from '../../shared/profile/personal-data';
 import { UnderConstruction } from '../../shared/under-construction/under-construction';
 import { MemberActionDialog } from './member-action-dialog';
+import { MemberGuardians } from './member-guardians';
 import { MemberDialogId, memberActions } from './member-actions';
 import { MemberProfile, MembersService } from './members.service';
 
@@ -52,9 +52,10 @@ type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions'
 
 /**
  * Ficha del socio (US-3): sus datos, su grupo familiar y el acceso a todo lo
- * que se puede hacer con él. Es de solo lectura. El contenido de Responsables,
- * Actividades y Cuotas y pagos, el resumen del encabezado y cada acción son de
- * otras historias: acá tienen su lugar.
+ * que se puede hacer con él. Es de solo lectura. Los responsables se
+ * administran en su solapa (US-9). El contenido de Actividades y Cuotas y
+ * pagos, el resumen del encabezado y cada acción son de otras historias: acá
+ * tienen su lugar.
  */
 @Component({
   selector: 'app-member-profile',
@@ -62,6 +63,7 @@ type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions'
     NgTemplateOutlet,
     RouterLink,
     MemberActionDialog,
+    MemberGuardians,
     UnderConstruction,
     LucideArrowLeft,
     LucideBanknote,
@@ -73,7 +75,6 @@ type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions'
     LucideFilePlus,
     LucideHash,
     LucideHouse,
-    LucideLink,
     LucideLoaderCircle,
     LucidePencil,
     LucidePower,

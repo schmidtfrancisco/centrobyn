@@ -66,6 +66,34 @@ public final class PersonValidation {
     }
 
     /**
+     * Datos completos de un responsable (US-9): como en el alta de socio, con
+     * mail, teléfono y fecha de nacimiento obligatorios; la dirección es opcional.
+     */
+    public Person.Data guardian(String prefix, PersonData data) {
+        PersonData source = data == null ? EMPTY : data;
+        Person.Data person = person(prefix, source, true);
+        String address = optional(prefix + ".address", source.address(), ADDRESS_MAX);
+        return new Person.Data(person.firstName(), person.lastName(), person.documentType(),
+                person.documentNumber(), person.birthDate(), person.email(), person.phone(), address);
+    }
+
+    /**
+     * Persona existente que va a ser responsable (US-9): de la fecha de
+     * nacimiento, el mail y el teléfono, solo se toman los que le faltan, y
+     * son obligatorios. Lo que ya tiene no se cambia. Devuelve los datos para
+     * {@link Person#completeWith}.
+     */
+    public Person.Data guardianCompletion(String prefix, Person existing, LocalDate birthDate, String email,
+                                          String phone) {
+        LocalDate newBirthDate = existing.getBirthDate() == null
+                ? birthDate(prefix + ".birthDate", birthDate, true) : null;
+        String newEmail = existing.getEmail() == null ? email(prefix + ".email", email, true) : null;
+        String newPhone = existing.getPhone() == null ? required(prefix + ".phone", phone, PHONE_MAX) : null;
+        return new Person.Data(existing.getFirstName(), existing.getLastName(), existing.getDocumentType(), null,
+                newBirthDate, newEmail, newPhone, null);
+    }
+
+    /**
      * Persona existente: lo que trae el pedido solo completa los datos
      * vacíos. Si no tiene documento o fecha de nacimiento, hay que traerlos.
      */

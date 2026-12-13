@@ -1,6 +1,8 @@
 package ar.org.centroblancoynegro.gestion.members;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
@@ -32,4 +34,13 @@ public interface MemberRepository extends JpaRepository<Member, Integer> {
             order by p.lastName, p.firstName, m.memberNumber
             """)
     List<Member> findOthersInFamilyGroup(Integer familyGroupId, Integer memberId);
+
+    /**
+     * El socio con su persona, bloqueado hasta el final de la transacción: dos
+     * cambios sobre sus responsables no se pisan (por ejemplo, dos desvinculaciones
+     * que lo dejarían sin ninguno).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from Member m join fetch m.person where m.id = :id")
+    Optional<Member> findByIdForUpdate(Integer id);
 }

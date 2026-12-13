@@ -1,0 +1,463 @@
+<app-modal
+  [title]="isEdit() ? 'Editar responsable' : 'Vincular responsable'"
+  [icon]="isEdit() ? icons.edit : icons.link"
+  [iconSize]="16"
+  (closed)="closed.emit()"
+>
+  <form id="guardian-form" class="contents" novalidate (submit)="submit($event)">
+    @if (failure(); as failure) {
+      <div
+        role="alert"
+        data-error
+        tabindex="-1"
+        class="flex flex-none gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+      >
+        <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+        <span class="text-pretty">
+          @switch (failure) {
+            @case ('forbidden') {
+              Solo secretaría y administración pueden administrar responsables.
+            }
+            @case ('not-found') {
+              El socio o el responsable ya no existe. Cerrá y volvé a abrir la ficha.
+            }
+            @case ('not-minor') {
+              El socio ya es mayor de edad: sus responsables no se pueden modificar.
+            }
+            @default {
+              No pudimos guardar el responsable. Probá de nuevo en unos minutos.
+            }
+          }
+        </span>
+      </div>
+    }
+
+    @if (emailHolder(); as holder) {
+      <div
+        role="status"
+        data-error
+        tabindex="-1"
+        class="flex flex-none items-start gap-2 rounded-lg border border-warning-border bg-warning-bg p-3 text-sm text-warning"
+      >
+        <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+        <div class="flex min-w-0 flex-col gap-2">
+          <span class="text-pretty">
+            Ya hay una persona con el email {{ email().trim() }}:
+            <span class="font-semibold">{{ formatPerson(holder) }}</span
+            >{{ emailHolderDocument(holder) }}. ¿Es la misma persona?
+          </span>
+          <div class="flex flex-wrap gap-4">
+            <button type="button" [class]="linkButton" (click)="useEmailHolder()">
+              <svg lucideCheck [size]="16" aria-hidden="true"></svg>
+              Usar esta persona
+            </button>
+            <button type="button" [class]="linkButton" (click)="createAnyway()">
+              <svg lucideUserPlus [size]="16" aria-hidden="true"></svg>
+              Crear igual
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (isEdit()) {
+      @if (notice().length > 0) {
+        <div
+          role="status"
+          class="flex flex-none items-start gap-2 rounded-lg border border-info-border bg-info-bg p-3 text-sm text-info"
+        >
+          <svg lucideInfo [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+          <span class="text-pretty">
+            Estos datos son de la persona, no solo de su rol de responsable. Si los cambiás, el
+            cambio también se ve en sus otros roles en el club: es
+            @for (part of notice(); track part.text) {
+              {{ part.before }}<span class="font-semibold">{{ part.text }}</span
+              >{{ part.after }}
+            }
+            La relación es solo con este socio.
+          </span>
+        </div>
+      }
+      <section aria-labelledby="rg-datos" class="flex flex-none flex-col gap-4">
+        <h4 id="rg-datos" class="subsection-title">Datos personales</h4>
+        <ng-container [ngTemplateOutlet]="personFields" />
+      </section>
+    } @else {
+      <section aria-labelledby="rg-persona" class="flex flex-none flex-col gap-3">
+        <h4 id="rg-persona" class="subsection-title">
+          {{ mode() === 'create' ? 'Persona nueva' : 'Persona' }}
+        </h4>
+        @switch (mode()) {
+          @case ('search') {
+            <app-guardian-person-search
+              [memberPersonId]="member().person.id"
+              [guardianPersonIds]="guardianPersonIds()"
+              (selected)="select($event)"
+              (create)="createPerson()"
+            />
+          }
+          @case ('selected') {
+            @let person = selected()!;
+            <div
+              class="flex items-center justify-between gap-4 rounded-md border border-neutral-900 bg-white px-4 py-3"
+            >
+              <div class="flex min-w-0 flex-col gap-1">
+                <div class="text-sm font-semibold wrap-anywhere">{{ formatPerson(person) }}</div>
+                <div class="text-xs text-neutral-500 tabular-nums">
+                  {{ resultDocument(person) }}
+                </div>
+                <app-guardian-person-roles [person]="person" />
+              </div>
+              <button type="button" [class]="linkButton" (click)="change()">
+                <svg lucideRefreshCw [size]="16" aria-hidden="true"></svg>
+                Cambiar
+              </button>
+            </div>
+            @if (selectionProblem(); as problem) {
+              <div
+                role="alert"
+                data-error
+                tabindex="-1"
+                class="flex items-start gap-1.5 text-xs text-danger"
+              >
+                <svg lucideCircleX [size]="14" aria-hidden="true" class="mt-px flex-none"></svg>
+                <span>{{ ineligibleMessages[problem] }}</span>
+              </div>
+            } @else if (missingAny()) {
+              <div class="flex flex-col gap-3">
+                <p class="text-sm">Le faltan datos que un responsable tiene que tener.</p>
+                <div class="grid grid-cols-2 gap-4">
+                  @if (missing().birthDate) {
+                    <div class="flex min-w-0 flex-col gap-1.5">
+                      <label for="rg-completar-nac" class="field-label">Fecha de nacimiento</label>
+                      <app-date-field
+                        inputId="rg-completar-nac"
+                        label="la fecha de nacimiento"
+                        [max]="today"
+                        [invalid]="!!error('complete.birthDate')"
+                        describedBy="rg-completar-nac-ayuda"
+                        [value]="completeBirthDate()"
+                        (valueChange)="onDate('complete.birthDate', completeBirthDate, $event)"
+                        (focusout)="touch('complete.birthDate')"
+                      />
+                      <ng-container
+                        [ngTemplateOutlet]="sharedHelp"
+                        [ngTemplateOutletContext]="{
+                          id: 'rg-completar-nac-ayuda',
+                          field: 'complete.birthDate',
+                        }"
+                      />
+                    </div>
+                  }
+                  @if (missing().email) {
+                    <div class="flex min-w-0 flex-col gap-1.5">
+                      <label for="rg-completar-email" class="field-label">Email</label>
+                      <input
+                        #completeEmailInput
+                        id="rg-completar-email"
+                        type="email"
+                        autocomplete="off"
+                        maxlength="120"
+                        [class]="inputClass + ' ' + border('complete.email')"
+                        [value]="completeEmail()"
+                        [attr.aria-invalid]="error('complete.email') ? true : null"
+                        aria-describedby="rg-completar-email-ayuda"
+                        (input)="edit('complete.email', completeEmail, completeEmailInput.value)"
+                        (blur)="touch('complete.email')"
+                      />
+                      <ng-container
+                        [ngTemplateOutlet]="sharedHelp"
+                        [ngTemplateOutletContext]="{
+                          id: 'rg-completar-email-ayuda',
+                          field: 'complete.email',
+                        }"
+                      />
+                    </div>
+                  }
+                  @if (missing().phone) {
+                    <div class="flex min-w-0 flex-col gap-1.5">
+                      <label for="rg-completar-tel" class="field-label">Teléfono</label>
+                      <input
+                        #completePhoneInput
+                        id="rg-completar-tel"
+                        type="tel"
+                        autocomplete="off"
+                        maxlength="30"
+                        [class]="inputClass + ' tabular-nums ' + border('complete.phone')"
+                        [value]="completePhone()"
+                        [attr.aria-invalid]="error('complete.phone') ? true : null"
+                        aria-describedby="rg-completar-tel-ayuda"
+                        (input)="edit('complete.phone', completePhone, completePhoneInput.value)"
+                        (blur)="touch('complete.phone')"
+                      />
+                      <ng-container
+                        [ngTemplateOutlet]="sharedHelp"
+                        [ngTemplateOutletContext]="{
+                          id: 'rg-completar-tel-ayuda',
+                          field: 'complete.phone',
+                        }"
+                      />
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          }
+          @case ('create') {
+            <button type="button" [class]="linkButton" (click)="backToSearch()">
+              <svg lucideArrowLeft [size]="16" aria-hidden="true"></svg>
+              Volver a buscar
+            </button>
+            <div class="mt-1">
+              <ng-container [ngTemplateOutlet]="personFields" />
+            </div>
+          }
+        }
+      </section>
+    }
+
+    <div class="h-px flex-none bg-neutral-200"></div>
+
+    <section aria-labelledby="rg-vinculo" class="flex flex-none flex-col gap-4">
+      <h4 id="rg-vinculo" class="subsection-title">Vínculo con este socio</h4>
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <label for="rg-relacion" class="field-label">
+          Relación <span class="text-sm font-normal text-neutral-500">· opcional</span>
+        </label>
+        <input
+          #relationshipInput
+          id="rg-relacion"
+          type="text"
+          autocomplete="off"
+          maxlength="30"
+          placeholder="Ej.: madre, padre, tutor, abuela"
+          [class]="inputClass + ' placeholder:text-neutral-400 ' + border('relationship')"
+          [value]="relationship()"
+          [attr.aria-invalid]="error('relationship') ? true : null"
+          aria-describedby="rg-relacion-ayuda"
+          (input)="edit('relationship', relationship, relationshipInput.value)"
+        />
+        @if (error('relationship'); as message) {
+          <app-field-error errorId="rg-relacion-ayuda" [message]="message" />
+        } @else if (isEdit()) {
+          <div id="rg-relacion-ayuda" class="help-text">
+            Solo con {{ formatPerson(member().person) }}.
+          </div>
+        }
+      </div>
+    </section>
+  </form>
+
+  <ng-container modal-footer>
+    <button
+      type="button"
+      class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold whitespace-nowrap hover:border-neutral-900 hover:bg-neutral-100"
+      (click)="closed.emit()"
+    >
+      <svg lucideX [size]="16" aria-hidden="true"></svg>
+      Cancelar
+    </button>
+    <button
+      type="submit"
+      form="guardian-form"
+      class="inline-flex h-10 items-center gap-2 rounded-md border border-neutral-900 bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white enabled:cursor-pointer enabled:hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+      [disabled]="!canSubmit()"
+    >
+      @if (saving()) {
+        <span
+          class="inline-block size-3.5 animate-spin rounded-full border-2 border-white/35 border-t-white"
+          aria-hidden="true"
+        ></span>
+      } @else if (isEdit()) {
+        <svg lucideSave [size]="16" aria-hidden="true"></svg>
+      } @else {
+        <svg lucideLink [size]="16" aria-hidden="true"></svg>
+      }
+      {{ isEdit() ? 'Guardar cambios' : 'Vincular' }}
+    </button>
+  </ng-container>
+</app-modal>
+
+<!-- Ayuda de un dato que se completa: se guarda en la persona, o el error del campo. -->
+<ng-template #sharedHelp let-id="id" let-field="field">
+  @if (error(field); as message) {
+    <app-field-error [errorId]="id" [message]="message" />
+  } @else {
+    <div [id]="id" class="help-text">
+      Se guarda para todos los lugares donde figura esta persona.
+    </div>
+  }
+</ng-template>
+
+<!-- Datos de la persona: la nueva, o la del responsable que se edita. -->
+<ng-template #personFields>
+  <div class="grid grid-cols-2 gap-4">
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label for="rg-nombre" class="field-label">Nombre</label>
+      <input
+        #firstNameInput
+        id="rg-nombre"
+        type="text"
+        autocomplete="off"
+        maxlength="60"
+        [class]="inputClass + ' ' + border('person.firstName')"
+        [value]="firstName()"
+        [attr.aria-invalid]="error('person.firstName') ? true : null"
+        aria-describedby="rg-nombre-error"
+        (input)="edit('person.firstName', firstName, firstNameInput.value)"
+        (blur)="touch('person.firstName')"
+      />
+      <app-field-error errorId="rg-nombre-error" [message]="error('person.firstName')" />
+    </div>
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label for="rg-apellido" class="field-label">Apellido</label>
+      <input
+        #lastNameInput
+        id="rg-apellido"
+        type="text"
+        autocomplete="off"
+        maxlength="60"
+        [class]="inputClass + ' ' + border('person.lastName')"
+        [value]="lastName()"
+        [attr.aria-invalid]="error('person.lastName') ? true : null"
+        aria-describedby="rg-apellido-error"
+        (input)="edit('person.lastName', lastName, lastNameInput.value)"
+        (blur)="touch('person.lastName')"
+      />
+      <app-field-error errorId="rg-apellido-error" [message]="error('person.lastName')" />
+    </div>
+
+    <div class="col-span-2 grid grid-cols-[160px_minmax(0,1fr)] gap-4">
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <label for="rg-tipodoc" class="field-label">Tipo de documento</label>
+        <div class="relative">
+          <select
+            #typeSelect
+            id="rg-tipodoc"
+            class="h-10 w-full cursor-pointer appearance-none rounded-md border border-neutral-200 bg-white pr-9 pl-3 text-sm outline-none hover:border-neutral-300 focus:border-neutral-900"
+            (change)="onDocumentType(typeSelect.value)"
+          >
+            @for (type of documentTypes; track type[0]) {
+              <option [value]="type[0]" [selected]="type[0] === documentType()">
+                {{ type[1] }}
+              </option>
+            }
+          </select>
+          <svg
+            lucideChevronDown
+            [size]="16"
+            aria-hidden="true"
+            class="pointer-events-none absolute top-3 right-3 text-neutral-600"
+          ></svg>
+        </div>
+      </div>
+      <div class="flex min-w-0 flex-col gap-1.5">
+        @let holder = duplicate();
+        <label for="rg-numdoc" class="field-label">Número de documento</label>
+        <input
+          #documentInput
+          id="rg-numdoc"
+          type="text"
+          autocomplete="off"
+          maxlength="20"
+          [class]="inputClass + ' tabular-nums ' + border('person.documentNumber', !!holder)"
+          [value]="documentNumber()"
+          [attr.aria-invalid]="holder || error('person.documentNumber') ? true : null"
+          aria-describedby="rg-numdoc-error"
+          (input)="edit('person.documentNumber', documentNumber, documentInput.value)"
+          (blur)="checkDocument()"
+        />
+        @if (holder) {
+          <div
+            id="rg-numdoc-error"
+            role="alert"
+            class="flex items-start gap-1.5 text-xs text-danger"
+          >
+            <svg lucideCircleX [size]="14" aria-hidden="true" class="mt-px flex-none"></svg>
+            @if (holder.id) {
+              <span>
+                Ya existe una persona con {{ holderDocument() }}: {{ formatPerson(holder) }}.
+              </span>
+            } @else {
+              <span>Ya existe una persona con {{ holderDocument() }}.</span>
+            }
+          </div>
+          @if (!isEdit() && holder.id) {
+            <button type="button" [class]="linkButton" (click)="useDocumentHolder()">
+              <svg lucideLink [size]="16" aria-hidden="true"></svg>
+              Vincular a esta persona
+            </button>
+          }
+        } @else {
+          <app-field-error errorId="rg-numdoc-error" [message]="error('person.documentNumber')" />
+        }
+      </div>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label for="rg-nac" class="field-label">Fecha de nacimiento</label>
+      <app-date-field
+        inputId="rg-nac"
+        label="la fecha de nacimiento"
+        [max]="today"
+        [invalid]="!!error('person.birthDate')"
+        describedBy="rg-nac-error"
+        [value]="birthDate()"
+        (valueChange)="onDate('person.birthDate', birthDate, $event)"
+        (focusout)="touch('person.birthDate')"
+      />
+      <app-field-error errorId="rg-nac-error" [message]="error('person.birthDate')" />
+    </div>
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label for="rg-email" class="field-label">Email</label>
+      <input
+        #emailInput
+        id="rg-email"
+        type="email"
+        autocomplete="off"
+        maxlength="120"
+        [class]="inputClass + ' ' + border('person.email', !!emailHolder())"
+        [value]="email()"
+        [attr.aria-invalid]="error('person.email') ? true : null"
+        aria-describedby="rg-email-error"
+        (input)="edit('person.email', email, emailInput.value)"
+        (blur)="touch('person.email')"
+      />
+      <app-field-error errorId="rg-email-error" [message]="error('person.email')" />
+    </div>
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label for="rg-tel" class="field-label">Teléfono</label>
+      <input
+        #phoneInput
+        id="rg-tel"
+        type="tel"
+        autocomplete="off"
+        maxlength="30"
+        [class]="inputClass + ' tabular-nums ' + border('person.phone')"
+        [value]="phone()"
+        [attr.aria-invalid]="error('person.phone') ? true : null"
+        aria-describedby="rg-tel-error"
+        (input)="edit('person.phone', phone, phoneInput.value)"
+        (blur)="touch('person.phone')"
+      />
+      <app-field-error errorId="rg-tel-error" [message]="error('person.phone')" />
+    </div>
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label for="rg-dir" class="field-label">
+        Dirección <span class="text-sm font-normal text-neutral-500">· opcional</span>
+      </label>
+      <input
+        #addressInput
+        id="rg-dir"
+        type="text"
+        autocomplete="off"
+        maxlength="150"
+        [class]="inputClass + ' ' + border('person.address')"
+        [value]="address()"
+        [attr.aria-invalid]="error('person.address') ? true : null"
+        (input)="edit('person.address', address, addressInput.value)"
+      />
+      <app-field-error [message]="error('person.address')" />
+    </div>
+  </div>
+</ng-template>
