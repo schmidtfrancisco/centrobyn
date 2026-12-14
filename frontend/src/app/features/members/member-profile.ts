@@ -8,7 +8,6 @@ import {
   LucideCalendarDays,
   LucideChevronRight,
   LucideCircleCheck,
-  LucideClipboardList,
   LucideDynamicIcon,
   LucideFilePlus,
   LucideHash,
@@ -44,6 +43,7 @@ import { CollapsingHeader } from '../../shared/profile/collapsing-header';
 import { PersonalDatum, personalData } from '../../shared/profile/personal-data';
 import { UnderConstruction } from '../../shared/under-construction/under-construction';
 import { MemberActionDialog } from './member-action-dialog';
+import { MemberActivities } from './member-activities';
 import { MemberGuardians } from './member-guardians';
 import { MemberDialogId, memberActions } from './member-actions';
 import { MemberProfile, MembersService } from './members.service';
@@ -53,9 +53,9 @@ type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions'
 /**
  * Ficha del socio (US-3): sus datos, su grupo familiar y el acceso a todo lo
  * que se puede hacer con él. Es de solo lectura. Los responsables se
- * administran en su solapa (US-9). El contenido de Actividades y Cuotas y
- * pagos, el resumen del encabezado y cada acción son de otras historias: acá
- * tienen su lugar.
+ * administran en su solapa (US-9) y las actividades se ven en la suya (US-31).
+ * El contenido de Cuotas y pagos, el resumen del encabezado y cada acción son
+ * de otras historias: acá tienen su lugar.
  */
 @Component({
   selector: 'app-member-profile',
@@ -63,6 +63,7 @@ type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions'
     NgTemplateOutlet,
     RouterLink,
     MemberActionDialog,
+    MemberActivities,
     MemberGuardians,
     UnderConstruction,
     LucideArrowLeft,
@@ -70,7 +71,6 @@ type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions'
     LucideCalendarDays,
     LucideChevronRight,
     LucideCircleCheck,
-    LucideClipboardList,
     LucideDynamicIcon,
     LucideFilePlus,
     LucideHash,
@@ -84,7 +84,6 @@ type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions'
     LucideShieldX,
     LucideTags,
     LucideTriangleAlert,
-    LucideTrophy,
     LucideUsersRound,
   ],
   templateUrl: './member-profile.html',

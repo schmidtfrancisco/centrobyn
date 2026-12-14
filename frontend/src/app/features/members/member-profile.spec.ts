@@ -117,6 +117,11 @@ describe('MemberProfilePage', () => {
       .find((tab) => clean(tab) === label)!
       .click();
     await settle();
+    // La solapa de actividades pide las inscripciones del socio (US-31).
+    for (const request of http.match((r) => r.url.endsWith('/enrollments'))) {
+      request.flush([]);
+    }
+    await settle();
   }
 
   /** Los títulos de las acciones de la solapa, en orden. */
@@ -205,6 +210,16 @@ describe('MemberProfilePage', () => {
     expect(find(panel(), 'Inscribir a una actividad')).toBeTruthy();
     await openTab('Cuotas y pagos');
     expect(find(panel(), 'Emitir cargos')).toBeTruthy();
+  });
+
+  it('inscribir desde la solapa de actividades abre la inscripción con el socio cargado', async () => {
+    await render(profile());
+    await openTab('Actividades');
+    expect(clean(panel())).toContain('Sin inscripciones activas');
+    find(panel(), 'Inscribir a una actividad')!.click();
+    await settle();
+    expect(dialog()!.getAttribute('aria-label')).toBe('Inscribir a una actividad');
+    expect(clean(dialog())).toContain('Sosa, Marcelo Fabián · N° 0612');
   });
 
   it('muestra el grupo y sus otros integrantes, y lleva a la ficha de cada uno', async () => {

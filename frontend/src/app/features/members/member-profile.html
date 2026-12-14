@@ -277,21 +277,7 @@
           }
         }
         @case ('activities') {
-          <div class="flex min-h-10 flex-none items-center justify-between gap-4">
-            <h2 class="subsection-title flex items-center gap-2">
-              <svg lucideTrophy [size]="16" aria-hidden="true"></svg>
-              Actividades
-            </h2>
-            @if (member.status === 'ACTIVE') {
-              <button type="button" [class]="primaryButton" (click)="dialog.set('enroll')">
-                <svg lucideClipboardList [size]="16" aria-hidden="true"></svg>
-                Inscribir a una actividad
-              </button>
-            }
-          </div>
-          <app-under-construction
-            message="Las actividades del socio todavía no se pueden ver desde la ficha."
-          />
+          <app-member-activities [member]="member" (enroll)="dialog.set('enroll')" />
         }
         @case ('billing') {
           <div class="flex flex-none items-center justify-between gap-4">
