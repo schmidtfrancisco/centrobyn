@@ -107,6 +107,22 @@ public final class MemberDtos {
             MemberStatus status) {
     }
 
+    /** Un socio del listado (US-2). */
+    public record MemberListItem(
+            Integer id,
+            Integer memberNumber,
+            String firstName,
+            String lastName,
+            DocumentType documentType,
+            String documentNumber,
+            ProfileCategory category,
+            MemberStatus status) {
+    }
+
+    /** @param total socios que coinciden con la búsqueda y los filtros, no solo los de la página */
+    public record MemberPage(List<MemberListItem> items, int page, int size, long total) {
+    }
+
     public record NextNumberResponse(Integer memberNumber) {
     }
 

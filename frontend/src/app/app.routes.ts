@@ -8,6 +8,11 @@ const APP_NAME = 'Centro Blanco y Negro';
 /** Opciones del menú que ya tienen pantalla propia. */
 const featureRoutes: Routes = [
   {
+    path: 'socios',
+    title: `Socios · ${APP_NAME}`,
+    loadComponent: () => import('./features/members/members').then((m) => m.Members),
+  },
+  {
     path: 'socios/nuevo',
     title: `Nuevo socio · ${APP_NAME}`,
     loadComponent: () => import('./features/members/new-member').then((m) => m.NewMember),
@@ -98,9 +103,7 @@ const featureRoutes: Routes = [
 ];
 
 /** Acciones que ya funcionan desde una opción del menú que todavía no tiene pantalla. */
-const COMING_SOON_ACTIONS: Record<string, ComingSoonAction> = {
-  socios: { label: 'Nuevo socio', path: '/socios/nuevo' },
-};
+const COMING_SOON_ACTIONS: Record<string, ComingSoonAction> = {};
 
 /** Opciones del menú que todavía no tienen pantalla propia. */
 const comingSoonRoutes: Routes = MENU.flatMap((section) => section.items)

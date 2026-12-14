@@ -5,6 +5,48 @@ import { DocumentType } from '../../shared/format/person';
 
 export type MemberStatus = 'ACTIVE' | 'INACTIVE';
 
+/** Filtro de estado del listado: `ALL` trae activos e inactivos. */
+export type MemberStatusFilter = MemberStatus | 'ALL';
+
+/** Columnas por las que se puede ordenar el listado. */
+export type MemberSort = 'memberNumber' | 'name' | 'documentNumber' | 'category' | 'status';
+export type SortDirection = 'asc' | 'desc';
+
+/** Tamaños de página que acepta la API; el primero es el de siempre. */
+export const MEMBER_PAGE_SIZES = [25, 50, 100] as const;
+export type MemberPageSize = (typeof MEMBER_PAGE_SIZES)[number];
+
+/** Lo que se pide al listado de socios (US-2). */
+export interface MemberListQuery {
+  search: string;
+  status: MemberStatusFilter;
+  categoryId: number | null;
+  sort: MemberSort;
+  direction: SortDirection;
+  page: number;
+  size: MemberPageSize;
+}
+
+/** Un socio del listado (`GET /api/members`). */
+export interface MemberListItem {
+  id: number;
+  memberNumber: number;
+  firstName: string;
+  lastName: string;
+  documentType: DocumentType | null;
+  documentNumber: string | null;
+  category: { id: number; name: string; isActive: boolean };
+  status: MemberStatus;
+}
+
+export interface MemberPage {
+  items: MemberListItem[];
+  page: number;
+  size: number;
+  /** Socios que coinciden con la búsqueda y los filtros, no solo los de la página. */
+  total: number;
+}
+
 /** Persona del buscador (`GET /api/people/search`), con los roles que ya tiene. */
 export interface PersonResult {
   id: number;
@@ -112,10 +154,29 @@ export interface MemberProfile {
   } | null;
 }
 
-/** Cliente de socios, personas y grupos familiares: el alta (US-1) y la ficha (US-3). */
+/** Cliente de socios, personas y grupos familiares: el alta (US-1), el listado (US-2) y la ficha (US-3). */
 @Injectable({ providedIn: 'root' })
 export class MembersService {
   private readonly http = inject(HttpClient);
+
+  /** Solo manda lo que no es el valor por defecto de la API, salvo la página y su tamaño. */
+  list(query: MemberListQuery): Promise<MemberPage> {
+    let params = new HttpParams();
+    if (query.search.trim()) {
+      params = params.set('search', query.search.trim());
+    }
+    if (query.status !== 'ACTIVE') {
+      params = params.set('status', query.status);
+    }
+    if (query.categoryId !== null) {
+      params = params.set('categoryId', query.categoryId);
+    }
+    if (query.sort !== 'name' || query.direction !== 'asc') {
+      params = params.set('sort', query.sort).set('direction', query.direction);
+    }
+    params = params.set('page', query.page).set('size', query.size);
+    return firstValueFrom(this.http.get<MemberPage>('/api/members', { params }));
+  }
 
   searchPeople(text: string): Promise<PersonResult[]> {
     const params = new HttpParams().set('q', text);

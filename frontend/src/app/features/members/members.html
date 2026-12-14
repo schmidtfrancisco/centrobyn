@@ -1,0 +1,444 @@
+<div class="flex items-center justify-between gap-6 border-b pb-6">
+  <div class="flex items-center gap-3">
+    <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
+      <svg lucideList [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
+    </span>
+    <h1 class="text-3xl font-semibold tracking-title">Listado de socios</h1>
+  </div>
+  @if (status() !== 'forbidden') {
+    <div class="flex items-center gap-2">
+      <div class="relative" data-export-menu>
+        <button
+          type="button"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="exportOpen()"
+          class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold whitespace-nowrap hover:border-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+          (click)="exportOpen.set(!exportOpen())"
+        >
+          <svg lucideDownload [size]="16" aria-hidden="true"></svg>
+          Exportar
+          @if (exportOpen()) {
+            <svg lucideChevronUp [size]="16" aria-hidden="true" class="text-neutral-500"></svg>
+          } @else {
+            <svg lucideChevronDown [size]="16" aria-hidden="true" class="text-neutral-500"></svg>
+          }
+        </button>
+        @if (exportOpen()) {
+          <!-- La exportación es de otra historia (US-11): las opciones se ven pero todavía no funcionan. -->
+          <div
+            role="menu"
+            aria-label="Exportar"
+            class="absolute top-[calc(100%+4px)] right-0 z-20 flex w-[260px] flex-col rounded-lg border bg-white p-1 shadow-[0_4px_12px_rgba(23,23,23,0.08)]"
+          >
+            <div class="px-3 py-2 text-xs leading-4 text-neutral-500">
+              Exporta los
+              <span class="font-semibold text-neutral-900 tabular-nums">{{
+                formatCount(total())
+              }}</span>
+              {{ total() === 1 ? 'socio que coincide' : 'socios que coinciden' }} con los filtros
+              aplicados.
+            </div>
+            <button
+              type="button"
+              role="menuitem"
+              aria-disabled="true"
+              title="Disponible próximamente"
+              class="flex w-full cursor-not-allowed items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm opacity-60"
+            >
+              <svg lucideFileText [size]="16" aria-hidden="true" class="flex-none"></svg>
+              <span class="flex flex-col gap-0.5">
+                <span class="font-semibold">PDF</span>
+                <span class="text-xs text-neutral-500">Para imprimir o compartir</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              aria-disabled="true"
+              title="Disponible próximamente"
+              class="flex w-full cursor-not-allowed items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm opacity-60"
+            >
+              <svg lucideFileSpreadsheet [size]="16" aria-hidden="true" class="flex-none"></svg>
+              <span class="flex flex-col gap-0.5">
+                <span class="font-semibold">Excel</span>
+                <span class="text-xs text-neutral-500">Para trabajar los datos (.xlsx)</span>
+              </span>
+            </button>
+          </div>
+        }
+      </div>
+      <a
+        routerLink="/socios/nuevo"
+        class="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+      >
+        <svg lucideUserPlus [size]="16" aria-hidden="true"></svg>
+        Nuevo socio
+      </a>
+    </div>
+  }
+</div>
+
+@if (status() !== 'forbidden') {
+  <div class="flex flex-col gap-3">
+    <div class="flex items-end gap-3">
+      <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+        <label for="members-search" class="text-xs font-semibold text-neutral-500">Buscar</label>
+        <div class="relative">
+          <svg
+            lucideSearch
+            [size]="16"
+            aria-hidden="true"
+            class="pointer-events-none absolute top-3 left-3 text-neutral-500"
+          ></svg>
+          <input
+            #searchInput
+            id="members-search"
+            type="text"
+            autocomplete="off"
+            placeholder="Buscar por nombre, documento o número de socio…"
+            class="h-10 w-full rounded-md border border-neutral-300 bg-white pr-4 pl-9 text-sm outline-none placeholder:text-neutral-400 focus:border-neutral-900"
+            [value]="searchText()"
+            (input)="onSearch(searchInput.value)"
+          />
+        </div>
+      </div>
+      <div class="flex w-[200px] flex-none flex-col gap-1.5">
+        <label for="members-status" class="text-xs font-semibold text-neutral-500">Estado</label>
+        <div class="relative">
+          <select
+            #statusSelect
+            id="members-status"
+            class="h-10 w-full cursor-pointer appearance-none rounded-md border border-neutral-300 bg-white pr-10 pl-4 text-sm outline-none focus:border-neutral-900"
+            (change)="onStatus(statusSelect.value)"
+          >
+            @for (option of statusOptions; track option.value) {
+              <option [value]="option.value" [selected]="option.value === query().status">
+                {{ option.label }}
+              </option>
+            }
+          </select>
+          <svg
+            lucideChevronDown
+            [size]="16"
+            aria-hidden="true"
+            class="pointer-events-none absolute top-3 right-3 text-neutral-500"
+          ></svg>
+        </div>
+      </div>
+      <button
+        type="button"
+        [attr.aria-expanded]="showMore()"
+        class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border px-4 text-sm font-semibold whitespace-nowrap hover:border-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+        [class]="showMore() ? 'border-neutral-900 bg-neutral-100' : 'border-neutral-300 bg-white'"
+        (click)="showMore.set(!showMore())"
+      >
+        <svg lucideSlidersHorizontal [size]="16" aria-hidden="true"></svg>
+        Más filtros
+        @if (moreCount(); as count) {
+          <span
+            class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-900 px-1.5 text-xs font-semibold text-white"
+            >{{ count }}</span
+          >
+        }
+      </button>
+      <button
+        type="button"
+        class="inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+        [disabled]="!hasFilters()"
+        (click)="clearFilters()"
+      >
+        <svg lucideFunnelX [size]="16" aria-hidden="true"></svg>
+        Limpiar filtros
+      </button>
+    </div>
+
+    @if (showMore()) {
+      <div class="flex items-end gap-3">
+        <div class="flex w-[220px] flex-none flex-col gap-1.5">
+          <label for="members-category" class="text-xs font-semibold text-neutral-500"
+            >Categoría</label
+          >
+          <div class="relative">
+            <select
+              #categorySelect
+              id="members-category"
+              class="h-10 w-full cursor-pointer appearance-none rounded-md border border-neutral-300 bg-white pr-10 pl-4 text-sm outline-none focus:border-neutral-900"
+              (focus)="onCategoriesFocus()"
+              (change)="onCategory(categorySelect.value)"
+            >
+              <option value="" [selected]="query().categoryId === null">Todas</option>
+              @for (category of categories(); track category.id) {
+                <option [value]="category.id" [selected]="category.id === query().categoryId">
+                  {{ category.name }}{{ category.isActive ? '' : ' (inactiva)' }}
+                </option>
+              }
+            </select>
+            <svg
+              lucideChevronDown
+              [size]="16"
+              aria-hidden="true"
+              class="pointer-events-none absolute top-3 right-3 text-neutral-500"
+            ></svg>
+          </div>
+        </div>
+        @if (categoriesFailed()) {
+          <p role="alert" class="pb-2.5 text-sm text-danger">No pudimos cargar las categorías.</p>
+        }
+      </div>
+    }
+  </div>
+}
+
+@if (refreshFailed()) {
+  <div
+    role="alert"
+    class="rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+  >
+    No pudimos actualizar el listado. Probá de nuevo en unos minutos.
+  </div>
+}
+
+@switch (status()) {
+  @case ('loading') {
+    <div
+      role="status"
+      class="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"
+    >
+      <span
+        class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+        aria-hidden="true"
+      ></span>
+      Cargando los socios…
+    </div>
+  }
+  @case ('error') {
+    <div role="alert" class="flex flex-col items-center gap-3 py-16 text-center">
+      <p class="text-sm text-neutral-500">No pudimos cargar los socios.</p>
+      <button
+        type="button"
+        class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold hover:border-neutral-900 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+        (click)="retry()"
+      >
+        <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+        Reintentar
+      </button>
+    </div>
+  }
+  @case ('forbidden') {
+    <div class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+      <span class="flex size-9 items-center justify-center rounded-full bg-neutral-100">
+        <svg lucideShieldX [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+      </span>
+      <div class="text-base font-semibold">No tenés acceso al listado de socios</div>
+      <p class="text-sm text-neutral-500">
+        El listado de socios lo ven la secretaría y el administrador.
+      </p>
+    </div>
+  }
+  @default {
+    @let grid = 'grid-cols-[96px_minmax(200px,1fr)_128px_148px_128px_16px]';
+    <div role="table" aria-label="Socios" class="flex flex-col rounded-lg border bg-white">
+      <div
+        role="row"
+        class="table-header grid h-10 items-center gap-x-4 rounded-t-[7px] border-b bg-neutral-100 px-3"
+        [class]="grid"
+      >
+        @for (column of columns; track column.sort) {
+          @let active = query().sort === column.sort;
+          <div
+            role="columnheader"
+            class="flex min-w-0"
+            [class.justify-end]="column.align === 'end'"
+            [class.pl-4]="column.indent"
+            [attr.aria-sort]="ariaSort(column.sort)"
+          >
+            <button
+              type="button"
+              class="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 whitespace-nowrap uppercase hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-neutral-900"
+              [class.text-neutral-900]="active"
+              (click)="sortBy(column.sort)"
+            >
+              {{ column.label }}
+              @if (!active) {
+                <svg
+                  lucideArrowUpDown
+                  [size]="14"
+                  aria-hidden="true"
+                  class="text-neutral-500"
+                ></svg>
+              } @else if (query().direction === 'asc') {
+                <svg lucideArrowUp [size]="14" aria-hidden="true"></svg>
+              } @else {
+                <svg lucideArrowDown [size]="14" aria-hidden="true"></svg>
+              }
+            </button>
+          </div>
+        }
+        <div role="columnheader"><span class="sr-only">Abrir</span></div>
+      </div>
+
+      @for (item of items(); track item.id; let last = $last) {
+        @let inactive = item.status === 'INACTIVE';
+        <!-- El link del nombre cubre toda la fila. -->
+        <div
+          role="row"
+          class="relative grid h-11 items-center gap-x-4 px-3 text-sm hover:bg-neutral-100"
+          [class]="grid"
+          [class.border-b]="!last"
+          [class.border-neutral-100]="!last"
+          [class.rounded-b-[7px]]="last"
+        >
+          <div role="cell" class="tabular-nums">{{ memberNumberDigits(item.memberNumber) }}</div>
+          <div role="cell" class="min-w-0 pl-4">
+            <a
+              [routerLink]="['/socios', item.id]"
+              [title]="formatPerson(item)"
+              class="block truncate font-semibold outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-neutral-900"
+              [class.text-neutral-500]="inactive"
+              >{{ formatPerson(item) }}</a
+            >
+          </div>
+          <div
+            role="cell"
+            class="truncate text-right tabular-nums"
+            [class.text-neutral-500]="inactive"
+          >
+            @if (document(item); as document) {
+              {{ document }}
+            } @else {
+              <span class="text-neutral-400">—</span>
+            }
+          </div>
+          <div role="cell" class="truncate pl-4 text-neutral-500" [title]="item.category.name">
+            {{ item.category.name }}
+          </div>
+          <div role="cell">
+            @if (inactive) {
+              <span
+                class="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-600"
+              >
+                <svg lucidePower [size]="14" aria-hidden="true"></svg>
+                Inactivo
+              </span>
+            } @else {
+              <span
+                class="inline-flex items-center gap-1 rounded-md border border-success-border bg-success-bg px-2 py-0.5 text-xs font-semibold text-success"
+              >
+                <svg lucideCircleCheck [size]="14" aria-hidden="true"></svg>
+                Activo
+              </span>
+            }
+          </div>
+          <svg lucideChevronRight [size]="16" aria-hidden="true" class="text-neutral-500"></svg>
+        </div>
+      } @empty {
+        @let empty = emptyDescription();
+        <div role="status" class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+          <span class="flex size-9 items-center justify-center rounded-full bg-neutral-100">
+            <svg lucideSearchX [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+          </span>
+          <div class="text-base font-semibold">Ningún socio coincide con los filtros</div>
+          <p class="max-w-[420px] text-sm text-pretty text-neutral-500">
+            @if (empty.search) {
+              Buscaste “{{ empty.search }}”{{ empty.filters ? ' ' + empty.filters : '' }}.
+            } @else if (empty.filters) {
+              No hay socios {{ empty.filters }}.
+            } @else {
+              Todavía no hay socios cargados.
+            }
+            @if (hasFilters()) {
+              Probá quitando un filtro o revisá el número de documento.
+            }
+          </p>
+          @if (hasFilters()) {
+            <button
+              type="button"
+              class="mt-2 inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold whitespace-nowrap hover:border-neutral-900 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+              (click)="clearFilters()"
+            >
+              <svg lucideFunnelX [size]="16" aria-hidden="true"></svg>
+              Limpiar filtros
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="flex items-center justify-between gap-6 border-t pt-4">
+      <div class="flex items-center gap-6">
+        <div class="text-sm text-neutral-500" aria-live="polite">
+          Mostrando
+          <span class="font-semibold text-neutral-900 tabular-nums"
+            >{{ range().from }}–{{ range().to }}</span
+          >
+          de
+          <span class="font-semibold text-neutral-900 tabular-nums">{{
+            formatCount(total())
+          }}</span>
+          {{ total() === 1 ? 'socio' : 'socios' }}
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="members-page-size" class="text-xs text-neutral-500">Por página</label>
+          <div class="relative">
+            <select
+              #sizeSelect
+              id="members-page-size"
+              class="h-8 cursor-pointer appearance-none rounded-md border border-neutral-300 bg-white pr-8 pl-3 text-sm outline-none focus:border-neutral-900"
+              (change)="onSize(sizeSelect.value)"
+            >
+              @for (option of pageSizes; track option) {
+                <option [value]="option" [selected]="option === query().size">{{ option }}</option>
+              }
+            </select>
+            <svg
+              lucideChevronDown
+              [size]="16"
+              aria-hidden="true"
+              class="pointer-events-none absolute top-2 right-2 text-neutral-500"
+            ></svg>
+          </div>
+        </div>
+      </div>
+      <nav aria-label="Páginas" class="flex items-center gap-1">
+        <button
+          type="button"
+          class="inline-flex h-8 min-w-8 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3 text-sm font-semibold enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+          [disabled]="query().page === 0"
+          (click)="goTo(query().page - 1)"
+        >
+          <svg lucideChevronLeft [size]="16" aria-hidden="true"></svg>
+          Anterior
+        </button>
+        @for (link of pageLinks(); track $index) {
+          @if (link === 'gap') {
+            <span class="px-1 text-sm text-neutral-500" aria-hidden="true">…</span>
+          } @else {
+            <button
+              type="button"
+              class="h-8 min-w-8 rounded-md border px-3 text-sm font-semibold tabular-nums"
+              [class]="
+                link === query().page
+                  ? 'border-neutral-900 bg-neutral-900 text-white'
+                  : 'cursor-pointer border-neutral-300 bg-white hover:bg-neutral-100'
+              "
+              [attr.aria-current]="link === query().page ? 'page' : null"
+              [attr.aria-label]="'Página ' + (link + 1)"
+              (click)="goTo(link)"
+            >
+              {{ link + 1 }}
+            </button>
+          }
+        }
+        <button
+          type="button"
+          class="inline-flex h-8 min-w-8 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3 text-sm font-semibold enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+          [disabled]="query().page >= pageCount() - 1"
+          (click)="goTo(query().page + 1)"
+        >
+          Siguiente
+          <svg lucideChevronRight [size]="16" aria-hidden="true"></svg>
+        </button>
+      </nav>
+    </div>
+  }
+}

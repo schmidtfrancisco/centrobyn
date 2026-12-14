@@ -1,6 +1,7 @@
 package ar.org.centroblancoynegro.gestion.members;
 
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.EnrollmentFeeResponse;
+import ar.org.centroblancoynegro.gestion.members.MemberDtos.MemberPage;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.MemberProfileResponse;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.MemberRequest;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.MemberResponse;
@@ -11,12 +12,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
 
 /**
- * Socios (US-1: alta; US-3: ficha). Solo secretaría y administrador; ver {@code SecurityConfig}.
+ * Socios (US-1: alta; US-2: listado; US-3: ficha). Solo secretaría y administrador; ver {@code SecurityConfig}.
  */
 @RestController
 @RequestMapping(MemberController.PATH)
@@ -26,10 +28,29 @@ public class MemberController {
 
     private final MemberRegistrationService service;
     private final MemberProfileService profiles;
+    private final MemberListService list;
 
-    public MemberController(MemberRegistrationService service, MemberProfileService profiles) {
+    public MemberController(MemberRegistrationService service, MemberProfileService profiles,
+                            MemberListService list) {
         this.service = service;
         this.profiles = profiles;
+        this.list = list;
+    }
+
+    /**
+     * Todo es opcional: sin nada, los socios activos por apellido y nombre, de a 25.
+     * {@code status}: ACTIVE, INACTIVE o ALL. {@code sort}: memberNumber, name,
+     * documentNumber, category o status. {@code direction}: asc o desc.
+     */
+    @GetMapping
+    public MemberPage find(@RequestParam(required = false) String search,
+                           @RequestParam(required = false) String status,
+                           @RequestParam(required = false) Integer categoryId,
+                           @RequestParam(required = false) String sort,
+                           @RequestParam(required = false) String direction,
+                           @RequestParam(defaultValue = "0") int page,
+                           @RequestParam(defaultValue = "" + MemberListService.DEFAULT_PAGE_SIZE) int size) {
+        return list.find(search, status, categoryId, sort, direction, page, size);
     }
 
     /** La ficha del socio, activo o dado de baja. */
