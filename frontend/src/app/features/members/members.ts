@@ -219,15 +219,30 @@ export class Members implements OnDestroy {
 
   // ---- Carga -------------------------------------------------------------
 
+  /**
+   * Deja los filtros en la dirección. Solo navega si cambiaron: al entrar a la
+   * pantalla la dirección ya los tiene, y navegar en medio de esa navegación la
+   * cancela (el menú y la miga de pan quedarían en la pantalla anterior).
+   */
+  private syncUrl(query: MemberListQuery): void {
+    const params = toParams(query);
+    const current = this.route.snapshot.queryParamMap;
+    const changed = Object.entries(params).some(([key, value]) => current.get(key) !== value);
+    if (!changed) {
+      return;
+    }
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: params,
+      replaceUrl: true,
+    });
+  }
+
   private async load(): Promise<void> {
     this.cancelSearch();
     const id = ++this.lastRequest;
     const query = this.query();
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: toParams(query),
-      replaceUrl: true,
-    });
+    this.syncUrl(query);
     try {
       const result = await this.api.list(query);
       if (id !== this.lastRequest) {

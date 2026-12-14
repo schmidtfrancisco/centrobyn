@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { Shell } from '../../layout/shell/shell';
 import { MemberCategory } from '../member-categories/member-categories.service';
 import { Members, SEARCH_DELAY_MS } from './members';
 import { MemberListItem, MemberPage } from './members.service';
@@ -99,6 +100,37 @@ describe('Members', () => {
       (h) => text(h) === label,
     )!;
   const select = (id: string) => el().querySelector(`#${id}`) as HTMLSelectElement;
+
+  it('al entrar desde otra pantalla queda marcado en el menú y en la miga de pan', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([
+          {
+            path: '',
+            component: Shell,
+            children: [
+              { path: '', pathMatch: 'full', children: [] },
+              { path: 'socios', loadComponent: () => import('./members').then((m) => m.Members) },
+            ],
+          },
+        ]),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create('/');
+    const link = Array.from(el().querySelectorAll('nav a')).find((a) => text(a) === 'Socios');
+    (link as HTMLAnchorElement).click();
+    await settle();
+    http.expectOne('/api/member-categories').flush(CATEGORIES);
+    expectList('page=0&size=25', page([member()]));
+    await settle();
+
+    expect(TestBed.inject(Router).url).toBe('/socios');
+    expect(text(el().querySelector('[aria-current="page"]')!)).toBe('Socios');
+    expect(text(el().querySelector('main > div > div')!)).toBe('Socios');
+  });
 
   async function choose(id: string, value: string): Promise<void> {
     const element = select(id);
