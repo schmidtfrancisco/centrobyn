@@ -136,6 +136,10 @@ describe('MemberProfilePage', () => {
     for (const request of http.match((r) => r.url.endsWith('/enrollments'))) {
       request.flush([]);
     }
+    // La de cuotas y pagos, sus cargos pendientes (US-47).
+    for (const request of http.match((r) => r.url.endsWith('/charges/pending'))) {
+      request.flush({ items: [], totalDue: 0, billedTo: null });
+    }
     await settle();
   }
 
@@ -225,6 +229,16 @@ describe('MemberProfilePage', () => {
     expect(find(panel(), 'Inscribir a una actividad')).toBeTruthy();
     await openTab('Cuotas y pagos');
     expect(find(panel(), 'Emitir cargos')).toBeTruthy();
+  });
+
+  it('emitir cargos desde la solapa de cuotas y pagos abre la emisión con el socio cargado', async () => {
+    await render(INACTIVE);
+    await openTab('Cuotas y pagos');
+    expect(clean(panel())).toContain('Está al día');
+    find(panel(), 'Emitir cargos')!.click();
+    await settle();
+    expect(dialog()!.getAttribute('aria-label')).toBe('Generar cargo');
+    expect(clean(dialog())).toContain('Sosa, Marcelo Fabián · N° 0612');
   });
 
   it('inscribir desde la solapa de actividades abre la inscripción con el socio cargado', async () => {

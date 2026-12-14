@@ -9,7 +9,6 @@ import {
   LucideChevronRight,
   LucideCircleCheck,
   LucideDynamicIcon,
-  LucideFilePlus,
   LucideHash,
   LucideHouse,
   LucideLoaderCircle,
@@ -41,9 +40,9 @@ import {
 import { ACTION_CLASSES } from '../../shared/profile/action-tone';
 import { CollapsingHeader } from '../../shared/profile/collapsing-header';
 import { PersonalDatum, personalData } from '../../shared/profile/personal-data';
-import { UnderConstruction } from '../../shared/under-construction/under-construction';
 import { MemberActionDialog } from './member-action-dialog';
 import { MemberActivities } from './member-activities';
+import { MemberCharges } from './member-charges';
 import { MemberGuardians } from './member-guardians';
 import { MemberDialogId, memberActions } from './member-actions';
 import { MemberEnrollmentsService } from './member-enrollments.service';
@@ -56,10 +55,10 @@ type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions'
 /**
  * Ficha del socio (US-3): sus datos, su grupo familiar y el acceso a todo lo
  * que se puede hacer con él. Es de solo lectura. Los responsables se
- * administran en su solapa (US-9) y las actividades se ven en la suya (US-31),
- * que también da la tarjeta de actividades del resumen. El contenido de Cuotas y
- * pagos, el resto del resumen y cada acción son de otras historias: acá tienen su
- * lugar.
+ * administran en su solapa (US-9), las actividades se ven en la suya (US-31),
+ * que también da la tarjeta de actividades del resumen, y los cargos en Cuotas y
+ * pagos (US-47). El resto del resumen y cada acción son de otras historias: acá
+ * tienen su lugar.
  */
 @Component({
   selector: 'app-member-profile',
@@ -68,21 +67,19 @@ type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions'
     RouterLink,
     MemberActionDialog,
     MemberActivities,
+    MemberCharges,
     MemberGuardians,
-    UnderConstruction,
     LucideArrowLeft,
     LucideBanknote,
     LucideCalendarDays,
     LucideChevronRight,
     LucideCircleCheck,
     LucideDynamicIcon,
-    LucideFilePlus,
     LucideHash,
     LucideHouse,
     LucideLoaderCircle,
     LucidePencil,
     LucidePower,
-    LucideReceipt,
     LucideRotateCcw,
     LucideSearchX,
     LucideShieldX,
