@@ -275,6 +275,8 @@ export class MemberActivities implements OnInit {
   readonly member = input.required<MemberProfile>();
   /** Inscribir es de US-29: la ficha abre su modal con el socio cargado. */
   readonly enroll = output<void>();
+  /** Cuántas inscripciones vigentes tiene, cada vez que llegan: la ficha lo muestra en su resumen. */
+  readonly activeCount = output<number>();
 
   protected readonly menuItem =
     'flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900';
@@ -317,6 +319,7 @@ export class MemberActivities implements OnInit {
       if (load === this.lastLoad) {
         this.enrollments.set(enrollments);
         this.status.set('ready');
+        this.activeCount.emit(enrollments.filter((e) => e.isActive).length);
       }
     } catch {
       if (load === this.lastLoad) {

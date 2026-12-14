@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { ageOn, todayIso } from '../../shared/format/date';
 import { MemberProfilePage } from './member-profile';
 import { MemberProfile } from './members.service';
+import { MemberEnrollment } from './member-enrollments.service';
 
 const PERSON: MemberProfile['person'] = {
   id: 50,
@@ -78,10 +79,24 @@ describe('MemberProfilePage', () => {
     harness = await RouterTestingHarness.create('/socios/5');
   }
 
-  async function render(member: MemberProfile): Promise<void> {
+  async function render(
+    member: MemberProfile,
+    enrollments: MemberEnrollment[] = [],
+  ): Promise<void> {
     await open();
     http.expectOne('/api/members/5').flush(member);
     await settle();
+    flushActiveEnrollments(member.id, enrollments);
+    await settle();
+  }
+
+  /** Con la ficha, se piden las inscripciones vigentes para el resumen del encabezado. */
+  function flushActiveEnrollments(memberId: number, enrollments: MemberEnrollment[] = []): void {
+    http
+      .expectOne(
+        (r) => r.url === `/api/members/${memberId}/enrollments` && !r.params.has('includeClosed'),
+      )
+      .flush(enrollments);
   }
 
   async function fail(status: number, code: string): Promise<void> {
@@ -240,6 +255,8 @@ describe('MemberProfilePage', () => {
       .expectOne('/api/members/8')
       .flush(profile({ id: 8, person: { ...PERSON, firstName: 'Lucía Belén' } }));
     await settle();
+    flushActiveEnrollments(8);
+    await settle();
     expect(clean(header())).toContain('Sosa, Lucía Belén');
     expect(tabs()[0].getAttribute('aria-selected')).toBe('true');
   });
@@ -350,6 +367,75 @@ describe('MemberProfilePage', () => {
     await settle();
     http.expectOne('/api/members/5').flush(profile());
     await settle();
+    flushActiveEnrollments(5);
+    await settle();
     expect(clean(header())).toContain('Sosa, Marcelo Fabián');
+  });
+
+  describe('resumen de actividades', () => {
+    const enrollment = (id: number, isActive = true): MemberEnrollment => ({
+      id,
+      enrolledOn: '2026-03-01',
+      endedOn: isActive ? null : '2026-06-30',
+      isActive,
+      group: {
+        id: 10 + id,
+        name: `Grupo ${id}`,
+        discipline: { id: 1, name: 'Vóley', icon: 'ball-volleyball', colorHex: '#2563EB' },
+      },
+    });
+    const summaryCard = () =>
+      Array.from(header().querySelectorAll<HTMLElement>('.data-label')).find(
+        (label) => clean(label) === 'Actividades',
+      )!.nextElementSibling as HTMLElement;
+
+    it('cuenta las inscripciones vigentes', async () => {
+      await render(profile(), [enrollment(1), enrollment(2)]);
+      expect(clean(summaryCard())).toBe('2 inscripciones activas');
+      expect(summaryCard().className).toContain('text-neutral-900');
+    });
+
+    it('usa el singular con una sola', async () => {
+      await render(profile(), [enrollment(1)]);
+      expect(clean(summaryCard())).toBe('1 inscripción activa');
+    });
+
+    it('sin inscripciones vigentes lo dice apagado', async () => {
+      await render(profile());
+      expect(clean(summaryCard())).toBe('Sin inscripciones activas');
+      expect(summaryCard().className).toContain('text-neutral-400');
+    });
+
+    it('mientras carga y si falla, lo avisa', async () => {
+      await open();
+      http.expectOne('/api/members/5').flush(profile());
+      await settle();
+      expect(clean(summaryCard())).toBe('Cargando…');
+      http
+        .expectOne('/api/members/5/enrollments')
+        .flush({ status: 500, title: '', code: 'INTERNAL' }, { status: 500, statusText: 'x' });
+      await settle();
+      expect(clean(summaryCard())).toBe('No se pudo cargar');
+    });
+
+    it('se actualiza con lo que trae la solapa de actividades', async () => {
+      await render(profile());
+      tabs()
+        .find((tab) => clean(tab) === 'Actividades')!
+        .click();
+      await settle();
+      http.expectOne('/api/members/5/enrollments').flush([enrollment(1)]);
+      await settle();
+      expect(clean(summaryCard())).toBe('1 inscripción activa');
+
+      // Con las cerradas a la vista, cuenta solo las vigentes.
+      (panel().querySelector('[role="switch"]') as HTMLElement).click();
+      await settle();
+      http
+        .expectOne((r) => r.params.get('includeClosed') === 'true')
+        .flush([enrollment(1), enrollment(2), enrollment(3, false)]);
+      await settle();
+      expect(clean(summaryCard())).toBe('2 inscripciones activas');
+    });
   });
 });

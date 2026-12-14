@@ -98,16 +98,25 @@
             <ng-container [ngTemplateOutlet]="mainActions" />
           </div>
         </div>
-        <!-- Las inscripciones, la situación de cuenta y el último pago son de otras historias. -->
+        <!-- La situación de cuenta y el último pago son de otras historias. -->
         <div class="grid grid-cols-3 gap-4 px-8 pt-8">
-          @for (card of summary; track card.label) {
+          @for (card of summary(); track card.label) {
             <div class="flex items-center gap-4 rounded-lg border bg-white p-4">
               <span [class]="iconCircle">
                 <svg [lucideIcon]="card.icon" [size]="20" aria-hidden="true"></svg>
               </span>
               <div class="flex min-w-0 flex-col gap-1">
                 <div class="data-label">{{ card.label }}</div>
-                <div class="text-sm text-neutral-500">Todavía no disponible</div>
+                <div
+                  [class]="
+                    card.tone === 'pending'
+                      ? 'text-sm text-neutral-500'
+                      : 'truncate text-base font-semibold ' +
+                        (card.tone === 'empty' ? 'text-neutral-400' : 'text-neutral-900')
+                  "
+                >
+                  {{ card.text }}
+                </div>
               </div>
             </div>
           }
@@ -277,7 +286,11 @@
           }
         }
         @case ('activities') {
-          <app-member-activities [member]="member" (enroll)="dialog.set('enroll')" />
+          <app-member-activities
+            [member]="member"
+            (enroll)="dialog.set('enroll')"
+            (activeCount)="activeEnrollments.set($event)"
+          />
         }
         @case ('billing') {
           <div class="flex flex-none items-center justify-between gap-4">

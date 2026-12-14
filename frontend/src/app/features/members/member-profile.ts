@@ -46,16 +46,20 @@ import { MemberActionDialog } from './member-action-dialog';
 import { MemberActivities } from './member-activities';
 import { MemberGuardians } from './member-guardians';
 import { MemberDialogId, memberActions } from './member-actions';
+import { MemberEnrollmentsService } from './member-enrollments.service';
 import { MemberProfile, MembersService } from './members.service';
+
+type SummaryTone = 'value' | 'empty' | 'pending';
 
 type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions';
 
 /**
  * Ficha del socio (US-3): sus datos, su grupo familiar y el acceso a todo lo
  * que se puede hacer con él. Es de solo lectura. Los responsables se
- * administran en su solapa (US-9) y las actividades se ven en la suya (US-31).
- * El contenido de Cuotas y pagos, el resumen del encabezado y cada acción son
- * de otras historias: acá tienen su lugar.
+ * administran en su solapa (US-9) y las actividades se ven en la suya (US-31),
+ * que también da la tarjeta de actividades del resumen. El contenido de Cuotas y
+ * pagos, el resto del resumen y cada acción son de otras historias: acá tienen su
+ * lugar.
  */
 @Component({
   selector: 'app-member-profile',
@@ -92,6 +96,7 @@ type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions'
 })
 export class MemberProfilePage {
   private readonly api = inject(MembersService);
+  private readonly enrollmentsApi = inject(MemberEnrollmentsService);
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
   protected readonly status = signal<'loading' | 'ready' | 'error' | 'not-found' | 'forbidden'>(
@@ -101,6 +106,8 @@ export class MemberProfilePage {
   protected readonly tab = signal<Tab>('data');
   protected readonly header = new CollapsingHeader();
   protected readonly dialog = signal<MemberDialogId | null>(null);
+  /** Inscripciones vigentes del socio, para el resumen del encabezado. */
+  protected readonly activeEnrollments = signal<number | 'loading' | 'error'>('loading');
 
   private memberId = '';
   private lastLoad = 0;
@@ -113,11 +120,31 @@ export class MemberProfilePage {
   protected readonly personInitials = personInitials;
   protected readonly actionClasses = ACTION_CLASSES;
 
-  protected readonly summary: { label: string; icon: LucideIcon }[] = [
-    { label: 'Actividades', icon: LucideTrophy },
-    { label: 'Cuenta', icon: LucideWallet },
-    { label: 'Último pago', icon: LucideReceipt },
-  ];
+  /** `value`: un dato; `empty`: no hay nada que mostrar; `pending`: no se puede mostrar. */
+  protected readonly summary = computed(() => {
+    const cards: { label: string; icon: LucideIcon; text: string; tone: SummaryTone }[] = [
+      { label: 'Actividades', icon: LucideTrophy, ...this.activitiesSummary() },
+      { label: 'Cuenta', icon: LucideWallet, text: 'Todavía no disponible', tone: 'pending' },
+      { label: 'Último pago', icon: LucideReceipt, text: 'Todavía no disponible', tone: 'pending' },
+    ];
+    return cards;
+  });
+
+  private activitiesSummary(): { text: string; tone: SummaryTone } {
+    const count = this.activeEnrollments();
+    switch (count) {
+      case 'loading':
+        return { text: 'Cargando…', tone: 'pending' };
+      case 'error':
+        return { text: 'No se pudo cargar', tone: 'pending' };
+      case 0:
+        return { text: 'Sin inscripciones activas', tone: 'empty' };
+      case 1:
+        return { text: '1 inscripción activa', tone: 'value' };
+      default:
+        return { text: `${count} inscripciones activas`, tone: 'value' };
+    }
+  }
 
   protected readonly tabs = computed(() => {
     const member = this.member();
@@ -164,15 +191,30 @@ export class MemberProfilePage {
     const load = ++this.lastLoad;
     this.status.set('loading');
     this.member.set(null);
+    this.activeEnrollments.set('loading');
     try {
       const member = await this.api.profile(this.memberId);
       if (load === this.lastLoad) {
         this.member.set(member);
         this.status.set('ready');
+        void this.loadActiveEnrollments(load, member.id);
       }
     } catch (error) {
       if (load === this.lastLoad) {
         this.status.set(this.failure(error));
+      }
+    }
+  }
+
+  private async loadActiveEnrollments(load: number, memberId: number): Promise<void> {
+    try {
+      const enrollments = await this.enrollmentsApi.list(memberId, false);
+      if (load === this.lastLoad) {
+        this.activeEnrollments.set(enrollments.length);
+      }
+    } catch {
+      if (load === this.lastLoad) {
+        this.activeEnrollments.set('error');
       }
     }
   }
