@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
@@ -55,6 +55,12 @@ export class BillableConceptsService {
   /** Todo el catálogo, con activos e inactivos. */
   list(): Promise<BillableConcept[]> {
     return firstValueFrom(this.http.get<BillableConcept[]>(this.url));
+  }
+
+  /** Los de un grupo, activos e inactivos, con el por defecto primero. */
+  ofGroup(groupId: number): Promise<BillableConcept[]> {
+    const params = new HttpParams().set('type', 'ACTIVITY').set('disciplineGroupId', groupId);
+    return firstValueFrom(this.http.get<BillableConcept[]>(this.url, { params }));
   }
 
   create(request: CreateConceptRequest): Promise<BillableConcept> {

@@ -129,7 +129,7 @@ public class SecurityConfig {
                                 .authenticated()
                         .requestMatchers(disciplines, disciplines + "/**")
                                 .hasRole("ADMIN")
-                        // Grupos de disciplinas (US-35 y US-19): secretaría y administrador.
+                        // Grupos de disciplinas (US-35, US-19 y US-22): secretaría y administrador.
                         .requestMatchers(disciplineGroups, disciplineGroups + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
                         // Profesores (US-28, US-26 y US-25): secretaría y administrador.

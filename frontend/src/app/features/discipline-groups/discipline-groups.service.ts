@@ -23,7 +23,7 @@ export interface DisciplineGroupListItem {
 /** Datos de un grupo, tal como los devuelve `/api/discipline-groups/{id}`. */
 export interface DisciplineGroup {
   id: number;
-  discipline: { id: number; name: string; isActive: boolean };
+  discipline: { id: number; name: string; icon: string; colorHex: string; isActive: boolean };
   name: string;
   minAge: number | null;
   maxAge: number | null;
@@ -65,7 +65,7 @@ export interface DisciplineGroupFilters {
   includeInactive: boolean;
 }
 
-/** Cliente de `/api/discipline-groups` (US-35 y US-19). Los errores llegan como Problem Details. */
+/** Cliente de `/api/discipline-groups` (US-35, US-19 y US-22). Los errores llegan como Problem Details. */
 @Injectable({ providedIn: 'root' })
 export class DisciplineGroupsService {
   private readonly http = inject(HttpClient);
@@ -92,8 +92,9 @@ export class DisciplineGroupsService {
     return firstValueFrom(this.http.get<DisciplineGroupListItem[]>(this.url, { params }));
   }
 
-  get(id: number): Promise<DisciplineGroup> {
-    return firstValueFrom(this.http.get<DisciplineGroup>(`${this.url}/${id}`));
+  /** Falla con `GROUP_NOT_FOUND` si el grupo no existe. */
+  get(id: number | string): Promise<DisciplineGroup> {
+    return firstValueFrom(this.http.get<DisciplineGroup>(`${this.url}/${encodeURIComponent(id)}`));
   }
 
   create(request: CreateDisciplineGroupRequest): Promise<DisciplineGroup> {

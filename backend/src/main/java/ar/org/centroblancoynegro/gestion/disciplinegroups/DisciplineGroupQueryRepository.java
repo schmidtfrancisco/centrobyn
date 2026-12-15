@@ -3,7 +3,6 @@ package ar.org.centroblancoynegro.gestion.disciplinegroups;
 import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupDtos.AccountSummary;
 import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupDtos.DisciplineGroupListItem;
 import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupDtos.DisciplineGroupResponse;
-import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupDtos.DisciplineReference;
 import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupDtos.DisciplineSummary;
 import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupDtos.TeacherSummary;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,7 +42,8 @@ public class DisciplineGroupQueryRepository {
 
     private static final String SELECT_ONE = """
             SELECT g.id, g.name, g.min_age, g.max_age, g.gender::text AS gender, g.capacity, g.is_active,
-                   d.id AS discipline_id, d.name AS discipline_name, d.is_active AS discipline_active,
+                   d.id AS discipline_id, d.name AS discipline_name, d.icon, d.color_hex,
+                   d.is_active AS discipline_active,
                    a.id AS account_id, a.number_code, a.name AS account_name,
                    ARRAY(SELECT m.month::int FROM group_billing_months m
                          WHERE m.discipline_group_id = g.id ORDER BY m.month) AS billing_months,
@@ -97,8 +97,7 @@ public class DisciplineGroupQueryRepository {
         Integer accountId = rs.getObject("account_id", Integer.class);
         return new DisciplineGroupResponse(
                 rs.getInt("id"),
-                new DisciplineReference(rs.getInt("discipline_id"), rs.getString("discipline_name"),
-                        rs.getBoolean("discipline_active")),
+                discipline(rs),
                 rs.getString("name"),
                 rs.getObject("min_age", Integer.class),
                 rs.getObject("max_age", Integer.class),
@@ -111,6 +110,11 @@ public class DisciplineGroupQueryRepository {
                 rs.getLong("active_enrollments"));
     }
 
+    private static DisciplineSummary discipline(ResultSet rs) throws SQLException {
+        return new DisciplineSummary(rs.getInt("discipline_id"), rs.getString("discipline_name"),
+                rs.getString("icon"), rs.getString("color_hex"), rs.getBoolean("discipline_active"));
+    }
+
     private static GroupGender gender(ResultSet rs) throws SQLException {
         String gender = rs.getString("gender");
         return gender == null ? null : GroupGender.valueOf(gender);
@@ -121,8 +125,7 @@ public class DisciplineGroupQueryRepository {
         return new DisciplineGroupListItem(
                 rs.getInt("id"),
                 rs.getString("name"),
-                new DisciplineSummary(rs.getInt("discipline_id"), rs.getString("discipline_name"),
-                        rs.getString("icon"), rs.getString("color_hex"), rs.getBoolean("discipline_active")),
+                discipline(rs),
                 rs.getObject("min_age", Integer.class),
                 rs.getObject("max_age", Integer.class),
                 gender(rs),

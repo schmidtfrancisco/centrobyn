@@ -107,12 +107,16 @@ class DisciplineGroupManagementIntegrationTests {
         ResultActions created = create(body).andExpect(status().isCreated());
         int id = idOf(created);
         created.andExpect(header().string("Location", URL + "/" + id));
+        Map<String, Object> discipline = jdbc.queryForMap(
+                "SELECT icon, color_hex FROM disciplines WHERE id = ?", volleyId);
 
         for (ResultActions response : List.of(created, send(get(URL + "/" + id), null))) {
             response
                     .andExpect(jsonPath("$.id").value(id))
                     .andExpect(jsonPath("$.discipline.id").value(volleyId))
                     .andExpect(jsonPath("$.discipline.name").value("Vóley"))
+                    .andExpect(jsonPath("$.discipline.icon").value(discipline.get("icon")))
+                    .andExpect(jsonPath("$.discipline.colorHex").value(discipline.get("color_hex")))
                     .andExpect(jsonPath("$.discipline.isActive").value(true))
                     .andExpect(jsonPath("$.name").value("Sub-14"))
                     .andExpect(jsonPath("$.minAge").value(12))
@@ -356,6 +360,26 @@ class DisciplineGroupManagementIntegrationTests {
                 enrollmentId))
                 .containsEntry("description", "Vóley Sub-14 - Septiembre")
                 .containsEntry("income_account_id", accountId);
+    }
+
+    /** US-22: la ficha de un grupo que ya no está vigente trae lo mismo, y cuenta solo las inscripciones vigentes. */
+    @Test
+    void get_inactiveGroupOfAnInactiveDiscipline_countsOnlyTheCurrentEnrollments() throws Exception {
+        int id = insertGroup(insertDiscipline("Tenis", false), "Mayores");
+        jdbc.update("UPDATE discipline_groups SET is_active = false WHERE id = ?", id);
+        enroll(id, null);
+        enroll(id, TODAY.plusDays(1));
+        enroll(id, TODAY);
+        enroll(id, TODAY.minusDays(1));
+
+        send(get(URL + "/" + id), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isActive").value(false))
+                .andExpect(jsonPath("$.discipline.name").value("Tenis"))
+                .andExpect(jsonPath("$.discipline.icon").value("lucide:trophy"))
+                .andExpect(jsonPath("$.discipline.isActive").value(false))
+                .andExpect(jsonPath("$.billingMonths").isEmpty())
+                .andExpect(jsonPath("$.activeEnrollments").value(2));
     }
 
     @Test

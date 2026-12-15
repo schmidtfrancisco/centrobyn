@@ -49,7 +49,13 @@ const HOCKEY = discipline({ id: 3, name: 'Hockey', isActive: false });
 
 const DETAIL: DisciplineGroup = {
   id: 10,
-  discipline: { id: 1, name: 'Vóley', isActive: true },
+  discipline: {
+    id: 1,
+    name: 'Vóley',
+    icon: VOLLEY.icon,
+    colorHex: VOLLEY.colorHex,
+    isActive: true,
+  },
   name: 'Sub-14',
   minAge: 12,
   maxAge: 14,
@@ -366,7 +372,8 @@ describe('DisciplineGroupFormDialog', () => {
     expect(el.querySelector('#group-price')).toBeNull();
     expect(el.querySelector('[aria-labelledby="group-months"]')).toBeNull();
     const links = Array.from(el.querySelectorAll('a')).map((a) => a.getAttribute('href'));
-    expect(links).toEqual(['/grupos/10', '/conceptos']);
+    expect(links).toEqual(['/conceptos']);
+    expect(text()).toContain('Editar meses de cobro');
 
     expect(value('#group-name')).toBe('Sub-14');
     expect(submitButton().disabled).toBe(true);

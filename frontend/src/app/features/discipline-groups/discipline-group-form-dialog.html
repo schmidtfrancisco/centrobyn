@@ -259,20 +259,21 @@
           }
         </div>
 
-        @if (group(); as group) {
+        @if (isEdit()) {
           <!-- Lo que se cambia en otra pantalla -->
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span class="help-text flex items-center gap-1.5">
               <svg lucideInfo [size]="14" aria-hidden="true" class="flex-none"></svg>
               Los meses de cobro se cambian desde la ficha del grupo.
             </span>
-            <a
-              [routerLink]="['/grupos', group.id]"
-              class="flex items-center gap-1.5 text-sm font-semibold hover:underline"
+            <button
+              type="button"
+              class="flex cursor-pointer items-center gap-1.5 text-sm font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+              (click)="editMonths.emit()"
             >
               <svg lucideCalendar [size]="14" aria-hidden="true" class="flex-none"></svg>
               Editar meses de cobro
-            </a>
+            </button>
           </div>
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span class="help-text flex items-center gap-1.5">

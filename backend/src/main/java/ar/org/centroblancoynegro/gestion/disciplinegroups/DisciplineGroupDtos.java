@@ -68,9 +68,6 @@ public final class DisciplineGroupDtos {
             Integer incomeAccountId) {
     }
 
-    public record DisciplineReference(Integer id, String name, @JsonProperty("isActive") boolean isActive) {
-    }
-
     public record AccountSummary(Integer id, String numberCode, String name) {
     }
 
@@ -83,7 +80,7 @@ public final class DisciplineGroupDtos {
      */
     public record DisciplineGroupResponse(
             Integer id,
-            DisciplineReference discipline,
+            DisciplineSummary discipline,
             String name,
             Integer minAge,
             Integer maxAge,

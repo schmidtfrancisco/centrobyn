@@ -115,8 +115,8 @@ public class BillableConceptService {
     }
 
     @Transactional(readOnly = true)
-    public List<ConceptResponse> find(ChargeType type, Integer disciplineId) {
-        return queries.find(type, disciplineId, today()).stream().sorted(CATALOG_ORDER).toList();
+    public List<ConceptResponse> find(ChargeType type, Integer disciplineId, Integer disciplineGroupId) {
+        return queries.find(type, disciplineId, disciplineGroupId, today()).stream().sorted(CATALOG_ORDER).toList();
     }
 
     // ---- Alta y edición ------------------------------------------------------

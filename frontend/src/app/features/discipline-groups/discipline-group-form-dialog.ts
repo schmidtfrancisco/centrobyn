@@ -40,37 +40,16 @@ import { Discipline, DisciplinesService } from '../disciplines/disciplines.servi
 import { IncomeAccountSelect } from '../disciplines/income-account-select';
 import {
   DisciplineGroup,
-  DisciplineGroupListItem,
   DisciplineGroupsService,
   GroupGender,
   UpdateDisciplineGroupRequest,
 } from './discipline-groups.service';
 import { DisciplineSelect } from './discipline-select';
+import { GENDERS, MONTHS } from './group-options';
 
 const AGE_MAX = 120;
 /** Lo que entra en la base. */
 const CAPACITY_MAX = 32767;
-
-const GENDERS: { value: GroupGender; label: string }[] = [
-  { value: 'MIXED', label: 'Mixto' },
-  { value: 'FEMALE', label: 'Femenino' },
-  { value: 'MALE', label: 'Masculino' },
-];
-
-const MONTHS = [
-  ['Ene', 'Enero'],
-  ['Feb', 'Febrero'],
-  ['Mar', 'Marzo'],
-  ['Abr', 'Abril'],
-  ['May', 'Mayo'],
-  ['Jun', 'Junio'],
-  ['Jul', 'Julio'],
-  ['Ago', 'Agosto'],
-  ['Sep', 'Septiembre'],
-  ['Oct', 'Octubre'],
-  ['Nov', 'Noviembre'],
-  ['Dic', 'Diciembre'],
-].map(([label, name], index) => ({ value: index + 1, label, name }));
 
 const ALL_MONTHS = MONTHS.map((month) => month.value);
 
@@ -135,10 +114,12 @@ export class DisciplineGroupFormDialog implements OnInit {
   private readonly injector = inject(Injector);
 
   /** Grupo a editar; sin él, es un alta. */
-  readonly group = input<DisciplineGroupListItem | null>(null);
+  readonly group = input<Pick<DisciplineGroup, 'id' | 'discipline'> | null>(null);
 
   readonly saved = output<DisciplineGroup>();
   readonly closed = output<void>();
+  /** Los meses de cobro tienen su propio modal en la ficha del grupo. */
+  readonly editMonths = output<void>();
 
   protected readonly icon = LucideUsers;
   protected readonly genders = GENDERS;

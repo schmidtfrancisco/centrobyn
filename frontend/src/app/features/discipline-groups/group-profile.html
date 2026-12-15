@@ -1,0 +1,526 @@
+@let focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+@let button =
+  'inline-flex h-10 flex-none cursor-pointer items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold whitespace-nowrap ' +
+  focusRing;
+@let primaryButton = button + ' bg-neutral-900 text-white hover:bg-neutral-700';
+@let secondaryButton =
+  button +
+  ' border border-neutral-300 bg-white text-neutral-900 hover:border-neutral-900 hover:bg-neutral-100';
+@let collapsible =
+  'grid flex-none transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none ';
+@let expanded = 'grid-rows-[1fr]';
+@let collapsed = 'grid-rows-[0fr] opacity-0';
+@let emptyState = 'flex flex-col items-center justify-center gap-2 px-6 py-16 text-center';
+@let iconCircle =
+  'flex size-9 flex-none items-center justify-center rounded-full bg-neutral-100 text-neutral-600';
+@let smallCircle =
+  'flex size-7 flex-none items-center justify-center rounded-full bg-neutral-100 text-neutral-600';
+
+<a
+  routerLink="/grupos"
+  [class]="
+    'inline-flex items-center gap-1.5 self-start text-sm font-semibold text-neutral-900 hover:underline ' +
+    focusRing
+  "
+>
+  <svg lucideArrowLeft [size]="16" aria-hidden="true"></svg>
+  Volver al listado de grupos
+</a>
+
+@switch (status()) {
+  @case ('loading') {
+    <div
+      role="status"
+      class="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"
+    >
+      <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+      Cargando la ficha…
+    </div>
+  }
+  @case ('error') {
+    <div role="alert" class="flex flex-col items-center gap-3 py-16 text-center">
+      <p class="text-sm text-neutral-500">No pudimos cargar la ficha del grupo.</p>
+      <button type="button" [class]="secondaryButton" (click)="load()">
+        <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+        Reintentar
+      </button>
+    </div>
+  }
+  @case ('not-found') {
+    <div role="alert" [class]="emptyState">
+      <span [class]="iconCircle">
+        <svg lucideSearchX [size]="16" aria-hidden="true"></svg>
+      </span>
+      <h1 class="text-base font-semibold">No encontramos el grupo</h1>
+      <p class="text-sm text-neutral-500">Volvé al listado de grupos y buscalo por nombre.</p>
+    </div>
+  }
+  @case ('forbidden') {
+    <div role="alert" [class]="emptyState">
+      <span [class]="iconCircle">
+        <svg lucideShieldX [size]="16" aria-hidden="true"></svg>
+      </span>
+      <h1 class="text-base font-semibold">No tenés acceso a la ficha del grupo</h1>
+      <p class="text-sm text-neutral-500">Las fichas las ven la secretaría y la administración.</p>
+    </div>
+  }
+}
+
+@if (group(); as group) {
+  <section
+    aria-labelledby="ficha-nombre"
+    class="flex min-h-0 flex-1 basis-0 flex-col rounded-lg border bg-white"
+  >
+    <!-- Encabezado completo, con el resumen -->
+    <div
+      data-testid="full-header"
+      [class]="collapsible + (compact() ? collapsed : expanded)"
+      [attr.inert]="compact() ? '' : null"
+    >
+      <div class="min-h-0 overflow-hidden">
+        <div class="relative flex flex-col items-center gap-4 px-8 pt-10 text-center">
+          <div class="flex size-24 items-center justify-center">
+            <app-discipline-icon
+              [icon]="group.discipline.icon"
+              [color]="group.discipline.colorHex"
+              [size]="64"
+            />
+          </div>
+          <h1 id="ficha-nombre" class="text-2xl font-semibold tracking-title wrap-anywhere">
+            {{ group.name }}
+          </h1>
+          <ng-container [ngTemplateOutlet]="statusBadge" />
+          <ng-container
+            [ngTemplateOutlet]="groupFacts"
+            [ngTemplateOutletContext]="{
+              list: 'mt-2 justify-center gap-12',
+              item: 'items-center',
+              value: 'text-xl',
+            }"
+          />
+          <div class="absolute top-8 right-8">
+            <ng-container [ngTemplateOutlet]="mainActions" />
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-4 px-8 pt-8">
+          @if (occupancy(); as occupancy) {
+            <div class="flex items-center gap-4 rounded-lg border bg-white p-4">
+              <span [class]="iconCircle">
+                <svg lucideUsers [size]="20" aria-hidden="true"></svg>
+              </span>
+              <div class="flex min-w-0 flex-1 flex-col gap-1">
+                <div class="data-label">Ocupación</div>
+                <div class="flex items-center gap-3 whitespace-nowrap">
+                  <span
+                    class="text-base font-semibold"
+                    [class.text-warning]="occupancy.limit?.state === 'exceeded'"
+                    >{{ occupancy.text }}</span
+                  >
+                  @if (occupancy.limit; as limit) {
+                    <ng-container
+                      [ngTemplateOutlet]="occupancyBar"
+                      [ngTemplateOutletContext]="{ $implicit: limit, size: 'h-1.5 min-w-8 flex-1' }"
+                    />
+                    <ng-container
+                      [ngTemplateOutlet]="occupancyLegend"
+                      [ngTemplateOutletContext]="{ $implicit: limit }"
+                    />
+                  }
+                </div>
+              </div>
+            </div>
+          }
+          @for (card of pendingSummary; track card.label) {
+            <div class="flex items-center gap-4 rounded-lg border bg-white p-4">
+              <span [class]="iconCircle">
+                <svg [lucideIcon]="card.icon" [size]="20" aria-hidden="true"></svg>
+              </span>
+              <div class="flex min-w-0 flex-col gap-1">
+                <div class="data-label">{{ card.label }}</div>
+                <div class="text-sm text-neutral-500">Todavía no disponible</div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Encabezado achicado: en Datos, siempre; en las otras solapas, al bajar -->
+    <div
+      data-testid="compact-header"
+      [class]="collapsible + (compact() ? expanded : collapsed)"
+      [attr.inert]="compact() ? null : ''"
+    >
+      <div class="min-h-0 overflow-hidden">
+        <div class="flex flex-col gap-4 px-8 pt-6">
+          <div class="flex items-start justify-between gap-6">
+            <div class="flex min-w-0 items-center gap-4">
+              <div class="flex size-16 flex-none items-center justify-center">
+                <app-discipline-icon
+                  [icon]="group.discipline.icon"
+                  [color]="group.discipline.colorHex"
+                  [size]="40"
+                />
+              </div>
+              <div class="flex min-w-0 flex-col items-start gap-1.5">
+                <h1 class="text-2xl font-semibold tracking-title wrap-anywhere">
+                  {{ group.name }}
+                </h1>
+                <ng-container [ngTemplateOutlet]="statusBadge" />
+              </div>
+            </div>
+            <ng-container [ngTemplateOutlet]="mainActions" />
+          </div>
+          <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+            <ng-container
+              [ngTemplateOutlet]="groupFacts"
+              [ngTemplateOutletContext]="{ list: 'gap-10', item: 'items-start', value: 'text-sm' }"
+            />
+            <div class="flex gap-3 whitespace-nowrap">
+              @if (occupancy(); as occupancy) {
+                <div
+                  class="flex items-center gap-2 rounded-lg border bg-white px-3 py-1"
+                  [title]="occupancy.limit?.legend ?? ''"
+                >
+                  <span [class]="smallCircle">
+                    <svg lucideUsers [size]="16" aria-hidden="true"></svg>
+                  </span>
+                  <div class="flex flex-col">
+                    <div class="text-xs font-semibold text-neutral-500">Ocupación</div>
+                    <div class="flex items-center gap-2">
+                      <span
+                        class="text-sm font-semibold"
+                        [class.text-warning]="occupancy.limit?.state === 'exceeded'"
+                        >{{ occupancy.text }}</span
+                      >
+                      @if (occupancy.limit; as limit) {
+                        <ng-container
+                          [ngTemplateOutlet]="occupancyBar"
+                          [ngTemplateOutletContext]="{ $implicit: limit, size: 'h-1 w-12' }"
+                        />
+                        @if (limit.state === 'exceeded') {
+                          <ng-container
+                            [ngTemplateOutlet]="occupancyLegend"
+                            [ngTemplateOutletContext]="{ $implicit: limit }"
+                          />
+                        }
+                      }
+                    </div>
+                  </div>
+                </div>
+              }
+              @for (card of pendingSummary; track card.label) {
+                <div class="flex items-center gap-2 rounded-lg border bg-white px-3 py-1">
+                  <span [class]="smallCircle">
+                    <svg [lucideIcon]="card.icon" [size]="16" aria-hidden="true"></svg>
+                  </span>
+                  <div class="flex flex-col">
+                    <div class="text-xs font-semibold text-neutral-500">{{ card.label }}</div>
+                    <div class="text-sm text-neutral-500" title="Todavía no disponible">
+                      No disponible
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      role="tablist"
+      aria-label="Secciones de la ficha"
+      class="mt-6 flex flex-none gap-6 border-b px-8"
+    >
+      @for (item of tabs; track item.id) {
+        <button
+          type="button"
+          role="tab"
+          aria-controls="ficha-panel"
+          [id]="'ficha-tab-' + item.id"
+          [attr.aria-selected]="tab() === item.id"
+          [class]="
+            'inline-flex cursor-pointer items-center gap-2 border-b-2 py-3 text-sm font-semibold whitespace-nowrap ' +
+            focusRing +
+            (tab() === item.id
+              ? ' border-neutral-900 text-neutral-900'
+              : ' border-transparent text-neutral-500 hover:text-neutral-900')
+          "
+          (click)="selectTab(item.id)"
+        >
+          <svg [lucideIcon]="item.icon" [size]="16" aria-hidden="true"></svg>
+          {{ item.label }}
+        </button>
+      }
+    </div>
+
+    <div
+      #panel
+      id="ficha-panel"
+      role="tabpanel"
+      tabindex="0"
+      [attr.aria-labelledby]="'ficha-tab-' + tab()"
+      class="flex min-h-0 flex-1 flex-col overflow-y-auto px-8 py-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900"
+      (scroll)="header.onScroll(panel)"
+      (wheel)="header.onWheel($event, panel)"
+    >
+      @switch (tab()) {
+        @case ('data') {
+          <div class="flex flex-none flex-col gap-8">
+            <dl class="grid grid-cols-2 gap-x-12 gap-y-6 rounded-lg border bg-white p-8">
+              <div class="flex min-w-0 items-start gap-4">
+                <span [class]="iconCircle">
+                  <svg lucideLandmark [size]="20" aria-hidden="true"></svg>
+                </span>
+                <div class="flex min-w-0 flex-col gap-1">
+                  <dt class="data-label">Cuenta asociada</dt>
+                  @if (group.incomeAccount; as account) {
+                    <dd class="text-base wrap-anywhere">
+                      <span class="font-semibold">{{ account.numberCode }}</span> —
+                      {{ account.name }}
+                    </dd>
+                  } @else {
+                    <dd class="text-base text-neutral-500">Sin asignar</dd>
+                  }
+                </div>
+              </div>
+              <div class="flex min-w-0 items-start gap-4">
+                <span [class]="iconCircle">
+                  <svg lucideUsers [size]="20" aria-hidden="true"></svg>
+                </span>
+                <div class="flex min-w-0 flex-col gap-1">
+                  <dt class="data-label">Cupo</dt>
+                  @if (group.capacity !== null) {
+                    <dd class="text-base">{{ group.capacity }}</dd>
+                  } @else {
+                    <dd class="text-base text-neutral-500">Sin límite</dd>
+                  }
+                </div>
+              </div>
+              <div class="col-span-2 flex min-w-0 items-start gap-4">
+                <span [class]="iconCircle">
+                  <svg lucideCalendar [size]="20" aria-hidden="true"></svg>
+                </span>
+                <div class="flex min-w-0 flex-col gap-1">
+                  <dt class="data-label">Meses de cobro</dt>
+                  <dd>
+                    <ul class="flex flex-wrap gap-1.5">
+                      @for (month of months(); track month.value) {
+                        <li
+                          class="inline-flex h-7 w-10 items-center justify-center rounded-full text-xs font-semibold"
+                          [class]="
+                            month.billed
+                              ? 'bg-neutral-900 text-white'
+                              : 'bg-neutral-100 text-neutral-600'
+                          "
+                          [attr.data-billed]="month.billed"
+                          [title]="month.name + (month.billed ? ': se cobra' : ': no se cobra')"
+                        >
+                          {{ month.label
+                          }}<span class="sr-only">{{
+                            month.billed ? ': se cobra' : ': no se cobra'
+                          }}</span>
+                        </li>
+                      }
+                    </ul>
+                  </dd>
+                </div>
+              </div>
+            </dl>
+            <app-group-prices [groupId]="group.id" (manage)="dialog.set('prices')" />
+          </div>
+        }
+        @case ('schedules') {
+          <div class="flex min-h-10 flex-none items-center justify-between gap-4">
+            <h2 class="subsection-title flex items-center gap-2">
+              <svg lucideCalendarClock [size]="16" aria-hidden="true"></svg>
+              Horarios del grupo
+            </h2>
+            <button type="button" [class]="primaryButton" (click)="dialog.set('add-schedule')">
+              <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+              Agregar horario
+            </button>
+          </div>
+          <app-under-construction
+            message="Los horarios del grupo todavía no se pueden ver desde la ficha."
+          />
+        }
+        @case ('teachers') {
+          <div class="flex min-h-10 flex-none items-center justify-between gap-4">
+            <h2 class="subsection-title flex items-center gap-2">
+              <svg lucideGraduationCap [size]="16" aria-hidden="true"></svg>
+              Profesores del grupo
+            </h2>
+            <button type="button" [class]="primaryButton" (click)="dialog.set('assign-teacher')">
+              <svg lucideLink [size]="16" aria-hidden="true"></svg>
+              Vincular profesor
+            </button>
+          </div>
+          <app-under-construction
+            message="Los profesores del grupo todavía no se pueden ver desde la ficha."
+          />
+        }
+        @case ('enrollments') {
+          <div class="flex min-h-10 flex-none items-center justify-between gap-4">
+            <div class="flex flex-col gap-1">
+              <h2 class="subsection-title flex items-center gap-2">
+                <svg lucideClipboardList [size]="16" aria-hidden="true"></svg>
+                Inscripciones
+              </h2>
+              <p class="text-sm text-neutral-500">
+                {{ count(group.activeEnrollments, 'inscripción activa', 'inscripciones activas') }}
+              </p>
+            </div>
+            @if (current()) {
+              <button type="button" [class]="primaryButton" (click)="dialog.set('enroll')">
+                <svg lucideClipboardList [size]="16" aria-hidden="true"></svg>
+                Inscribir socio
+              </button>
+            }
+          </div>
+          <app-under-construction
+            message="El listado de inscriptos todavía no se puede ver desde la ficha."
+          />
+        }
+        @case ('collections') {
+          <div class="flex min-h-10 flex-none items-center">
+            <h2 class="subsection-title flex items-center gap-2">
+              <svg lucideBanknote [size]="16" aria-hidden="true"></svg>
+              Cobros del grupo
+            </h2>
+          </div>
+          <app-under-construction
+            message="Los cobros del grupo todavía no se pueden ver desde la ficha."
+          />
+        }
+        @case ('actions') {
+          <div class="grid flex-none auto-rows-fr grid-cols-3 gap-4">
+            @for (action of actions(); track action.label) {
+              @let classes = actionClasses[action.tone];
+              <button
+                type="button"
+                [class]="
+                  'flex min-w-0 cursor-pointer items-center gap-4 rounded-lg border p-4 text-left ' +
+                  focusRing +
+                  ' ' +
+                  classes.card
+                "
+                (click)="dialog.set(action.dialog)"
+              >
+                <span
+                  [class]="
+                    'flex size-9 flex-none items-center justify-center rounded-full ' +
+                    classes.circle
+                  "
+                >
+                  <svg [lucideIcon]="action.icon" [size]="20" aria-hidden="true"></svg>
+                </span>
+                <span class="flex min-w-0 flex-1 flex-col gap-1">
+                  <span class="truncate text-sm font-semibold" [title]="action.label">{{
+                    action.label
+                  }}</span>
+                  <span [class]="'truncate text-xs ' + classes.hint" [title]="action.hint">{{
+                    action.hint
+                  }}</span>
+                </span>
+                <svg lucideChevronRight [size]="16" aria-hidden="true" class="flex-none"></svg>
+              </button>
+            }
+          </div>
+        }
+      }
+    </div>
+  </section>
+
+  @let openDialog = dialog();
+  @if (openDialog === 'edit') {
+    <app-discipline-group-form-dialog
+      [group]="group"
+      (saved)="updated($event)"
+      (editMonths)="dialog.set('billing-months')"
+      (closed)="dialog.set(null)"
+    />
+  } @else if (openDialog) {
+    <app-group-action-dialog [action]="openDialog" [group]="group" (closed)="dialog.set(null)" />
+  }
+
+  <!-- Partes que se repiten en los dos tamaños del encabezado -->
+
+  <ng-template #groupFacts let-list="list" let-item="item" let-value="value">
+    <dl [class]="'flex ' + list">
+      @for (fact of facts(); track fact.label) {
+        <div [class]="'flex min-w-0 flex-col gap-1 ' + item">
+          <dt class="data-label flex items-center gap-1.5">
+            <svg [lucideIcon]="fact.icon" [size]="14" aria-hidden="true"></svg>
+            {{ fact.label }}
+          </dt>
+          <dd [class]="value + (fact.value ? ' wrap-anywhere' : ' text-neutral-500')">
+            {{ fact.value ?? fact.empty }}
+          </dd>
+        </div>
+      }
+    </dl>
+  </ng-template>
+
+  <ng-template #mainActions>
+    <div class="flex flex-none items-center gap-2">
+      @if (current()) {
+        <button type="button" [class]="primaryButton" (click)="dialog.set('enroll')">
+          <svg lucideClipboardList [size]="16" aria-hidden="true"></svg>
+          Inscribir socio
+        </button>
+      }
+      <button type="button" [class]="secondaryButton" (click)="dialog.set('edit')">
+        <svg lucidePencil [size]="16" aria-hidden="true"></svg>
+        Editar
+      </button>
+    </div>
+  </ng-template>
+
+  <ng-template #occupancyBar let-limit let-size="size">
+    <span aria-hidden="true" [class]="'overflow-hidden rounded-full bg-neutral-200 ' + size">
+      <span
+        class="block h-full rounded-full"
+        [class]="limit.state === 'free' ? 'bg-neutral-900' : 'bg-warning'"
+        [style.width.%]="limit.percent"
+      ></span>
+    </span>
+  </ng-template>
+
+  <ng-template #occupancyLegend let-limit>
+    <span
+      class="inline-flex items-center gap-1 text-xs"
+      [class]="limit.state === 'exceeded' ? 'font-semibold text-warning' : 'text-neutral-500'"
+    >
+      @if (limit.state === 'exceeded') {
+        <svg lucideTriangleAlert [size]="14" aria-hidden="true"></svg>
+      }
+      {{ limit.legend }}
+    </span>
+  </ng-template>
+
+  <ng-template #statusBadge>
+    @if (current()) {
+      <span
+        class="inline-flex items-center gap-1 rounded-md border border-success-border bg-success-bg px-2 py-0.5 text-xs font-semibold text-success"
+      >
+        <svg lucideCircleCheck [size]="14" aria-hidden="true"></svg>
+        Activo
+      </span>
+    } @else {
+      <span
+        class="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-600"
+      >
+        <svg lucidePower [size]="14" aria-hidden="true"></svg>
+        Inactivo
+      </span>
+      @if (group.isActive) {
+        <span class="text-sm text-neutral-500">
+          La disciplina {{ group.discipline.name }} está desactivada.
+        </span>
+      }
+    }
+  </ng-template>
+}

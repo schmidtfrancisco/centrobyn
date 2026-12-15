@@ -506,6 +506,23 @@ class BillableConceptIntegrationTests {
         expectInvalid(send(get(URL).param("disciplineId", "abc"), null), "disciplineId");
     }
 
+    @Test
+    void find_byGroup_returnsOnlyItsConcepts_theDefaultFirst() throws Exception {
+        int sibling = insertGroup(disciplineId, "Sub-16", null);
+        int siblingGeneral = insertConcept("ACTIVITY", null, sibling, null, true, true);
+        int rate = insertConcept("ACTIVITY", "Cadetes", groupId, categoryId, false, true);
+        int inactive = insertConcept("ACTIVITY", "Abono", groupId, null, false, false);
+
+        send(get(URL).param("type", "ACTIVITY").param("disciplineGroupId", "" + groupId), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", contains(groupGeneralId, rate, inactive)));
+        send(get(URL).param("disciplineId", "" + disciplineId).param("disciplineGroupId", "" + sibling), null)
+                .andExpect(jsonPath("$[*].id", contains(siblingGeneral)));
+        send(get(URL).param("type", "OTHER").param("disciplineGroupId", "" + groupId), null)
+                .andExpect(jsonPath("$.length()").value(0));
+        expectInvalid(send(get(URL).param("disciplineGroupId", "abc"), null), "disciplineGroupId");
+    }
+
     // ---- Permisos --------------------------------------------------------
 
     @ParameterizedTest

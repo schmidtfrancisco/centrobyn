@@ -79,10 +79,12 @@ public class BillableConceptQueryRepository {
     /**
      * Activos e inactivos: los activos primero y, después, por nombre.
      *
-     * @param type         {@code null}: todos los tipos
-     * @param disciplineId {@code null}: sin filtrar; con una, solo los conceptos de sus grupos
+     * @param type              {@code null}: todos los tipos
+     * @param disciplineId      {@code null}: sin filtrar; con una, solo los conceptos de sus grupos
+     * @param disciplineGroupId {@code null}: sin filtrar; con uno, solo los conceptos de ese grupo
      */
-    public List<ConceptResponse> find(ChargeType type, Integer disciplineId, LocalDate today) {
+    public List<ConceptResponse> find(ChargeType type, Integer disciplineId, Integer disciplineGroupId,
+                                      LocalDate today) {
         StringBuilder sql = new StringBuilder(SELECT);
         List<Object> params = new ArrayList<>();
         params.add(Date.valueOf(today));
@@ -93,6 +95,10 @@ public class BillableConceptQueryRepository {
         if (disciplineId != null) {
             sql.append(" AND g.discipline_id = ?");
             params.add(disciplineId);
+        }
+        if (disciplineGroupId != null) {
+            sql.append(" AND bc.discipline_group_id = ?");
+            params.add(disciplineGroupId);
         }
         sql.append(" ORDER BY bc.is_active DESC, lower(bc.name), bc.id");
         return jdbc.query(sql.toString(), CONCEPT, params.toArray());

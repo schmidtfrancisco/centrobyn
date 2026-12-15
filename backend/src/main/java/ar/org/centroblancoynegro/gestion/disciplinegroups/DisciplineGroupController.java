@@ -18,8 +18,8 @@ import java.net.URI;
 import java.util.List;
 
 /**
- * Grupos de disciplinas (US-35 y US-19). Los ven, crean y editan la secretaría y el administrador
- * ({@code SecurityConfig}).
+ * Grupos de disciplinas (US-35, US-19 y US-22). Los ven, crean y editan la secretaría y el
+ * administrador ({@code SecurityConfig}).
  */
 @RestController
 @RequestMapping(DisciplineGroupController.PATH)
