@@ -308,7 +308,8 @@ export class GroupEnrollments implements OnInit {
     void this.load();
   }
 
-  protected async load(): Promise<void> {
+  /** También la llama la ficha, después de inscribir a alguien. */
+  async load(): Promise<void> {
     const load = ++this.lastLoad;
     const includeClosed = this.showClosed();
     // Al mostrar u ocultar las cerradas, lo que ya se ve queda hasta que llega lo nuevo.

@@ -9,6 +9,7 @@ import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptControl
 import ar.org.centroblancoynegro.gestion.clubsettings.ClubSettingsController;
 import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupController;
 import ar.org.centroblancoynegro.gestion.disciplines.DisciplineController;
+import ar.org.centroblancoynegro.gestion.enrollments.EnrollmentController;
 import ar.org.centroblancoynegro.gestion.familygroups.FamilyGroupController;
 import ar.org.centroblancoynegro.gestion.financialaccounts.FinancialAccountController;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryController;
@@ -107,6 +108,7 @@ public class SecurityConfig {
         String users = UserController.PATH;
         String clubSettings = ClubSettingsController.PATH;
         String billableConcepts = BillableConceptController.PATH;
+        String enrollments = EnrollmentController.PATH;
         http
                 .authenticationManager(new ProviderManager(
                         authenticationProvider(userDetailsService, passwordEncoder)))
@@ -140,6 +142,9 @@ public class SecurityConfig {
                         // (US-1, US-2, US-3, US-9, US-31 y US-47): secretaría y administrador.
                         // El buscador de personas lo puede usar cualquiera con sesión.
                         .requestMatchers(members, members + "/**", familyGroups, familyGroups + "/**")
+                                .hasAnyRole("ADMIN", "STAFF")
+                        // Inscripciones (US-29): secretaría y administrador.
+                        .requestMatchers(enrollments, enrollments + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
                         // Terceros (US-64): los administra la secretaría; el contador los ve.
                         .requestMatchers(HttpMethod.GET, thirdParties, thirdParties + "/**")

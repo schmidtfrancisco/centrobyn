@@ -24,6 +24,8 @@ export interface BillableConcept {
   account: { id: number; numberCode: string; name: string } | null;
   /** Precio vigente hoy; `null` si no tiene. */
   currentPrice: number | null;
+  /** Si es la que se le aplicaría al socio pedido sin tarifa fija; sin socio, no viene. */
+  isApplicable?: boolean;
 }
 
 /** Lo que se puede editar. El código y la cuenta, solo en los esporádicos. */
@@ -57,9 +59,15 @@ export class BillableConceptsService {
     return firstValueFrom(this.http.get<BillableConcept[]>(this.url));
   }
 
-  /** Los de un grupo, activos e inactivos, con el por defecto primero. */
-  ofGroup(groupId: number): Promise<BillableConcept[]> {
-    const params = new HttpParams().set('type', 'ACTIVITY').set('disciplineGroupId', groupId);
+  /**
+   * Los de un grupo, activos e inactivos, con el por defecto primero. Con un
+   * socio, viene señalada la tarifa que le corresponde (US-29).
+   */
+  ofGroup(groupId: number, memberId: number | null = null): Promise<BillableConcept[]> {
+    let params = new HttpParams().set('type', 'ACTIVITY').set('disciplineGroupId', groupId);
+    if (memberId !== null) {
+      params = params.set('memberId', memberId);
+    }
     return firstValueFrom(this.http.get<BillableConcept[]>(this.url, { params }));
   }
 

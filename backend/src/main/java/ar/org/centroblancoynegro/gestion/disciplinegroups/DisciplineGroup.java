@@ -101,6 +101,25 @@ public class DisciplineGroup {
         return discipline;
     }
 
+    public String getName() {
+        return name;
+    }
+
+    /** {@code null}: sin mínimo. */
+    public Integer getMinAge() {
+        return minAge;
+    }
+
+    /** {@code null}: sin máximo. */
+    public Integer getMaxAge() {
+        return maxAge;
+    }
+
+    /** {@code null}: sin límite. */
+    public Integer getCapacity() {
+        return capacity;
+    }
+
     public boolean isActive() {
         return active;
     }

@@ -427,6 +427,12 @@
       (editMonths)="dialog.set('billing-months')"
       (closed)="dialog.set(null)"
     />
+  } @else if (openDialog === 'enroll') {
+    <app-enrollment-form-dialog
+      [group]="group"
+      (enrolled)="enrolled()"
+      (closed)="dialog.set(null)"
+    />
   } @else if (openDialog) {
     <app-group-action-dialog [action]="openDialog" [group]="group" (closed)="dialog.set(null)" />
   }

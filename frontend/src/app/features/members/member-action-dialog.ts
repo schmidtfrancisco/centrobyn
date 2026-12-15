@@ -3,7 +3,7 @@ import { LucideX } from '@lucide/angular';
 import { formatMemberNumber, formatPerson } from '../../shared/format/person';
 import { Modal } from '../../shared/modal/modal';
 import { UnderConstruction } from '../../shared/under-construction/under-construction';
-import { ACTION_DIALOGS, MemberDialogId } from './member-actions';
+import { ACTION_DIALOGS, PendingMemberDialogId } from './member-actions';
 import { MemberProfile } from './members.service';
 
 /**
@@ -38,7 +38,7 @@ import { MemberProfile } from './members.service';
   `,
 })
 export class MemberActionDialog {
-  readonly action = input.required<MemberDialogId>();
+  readonly action = input.required<PendingMemberDialogId>();
   readonly member = input.required<MemberProfile>();
   readonly closed = output<void>();
 

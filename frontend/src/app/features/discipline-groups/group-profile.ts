@@ -35,6 +35,7 @@ import { DisciplineIcon } from '../../shared/discipline-icon/discipline-icon';
 import { ACTION_CLASSES } from '../../shared/profile/action-tone';
 import { CollapsingHeader } from '../../shared/profile/collapsing-header';
 import { UnderConstruction } from '../../shared/under-construction/under-construction';
+import { EnrollmentFormDialog } from '../enrollments/enrollment-form-dialog';
 import { formatAgeRange } from '../member-categories/age-range';
 import { DisciplineGroupFormDialog } from './discipline-group-form-dialog';
 import { DisciplineGroup, DisciplineGroupsService } from './discipline-groups.service';
@@ -75,7 +76,7 @@ function occupancyOf({ activeEnrollments: enrolled, capacity }: DisciplineGroup)
 /**
  * Ficha del grupo (US-22): sus datos, sus precios, su ocupación y el acceso a
  * todo lo que se puede hacer con él. Es de solo lectura; «Editar» abre el modal
- * de la US-19. El contenido de las otras solapas, el resto del resumen y las
+ * de la US-19 e «Inscribir», el de la US-29. El contenido de las otras solapas, el resto del resumen y las
  * demás acciones son de otras historias: acá tienen su lugar.
  */
 @Component({
@@ -85,6 +86,7 @@ function occupancyOf({ activeEnrollments: enrolled, capacity }: DisciplineGroup)
     RouterLink,
     DisciplineGroupFormDialog,
     DisciplineIcon,
+    EnrollmentFormDialog,
     GroupActionDialog,
     GroupEnrollments,
     GroupPrices,
@@ -117,6 +119,7 @@ function occupancyOf({ activeEnrollments: enrolled, capacity }: DisciplineGroup)
 export class GroupProfilePage {
   private readonly api = inject(DisciplineGroupsService);
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  private readonly enrollments = viewChild(GroupEnrollments);
 
   protected readonly status = signal<'loading' | 'ready' | 'error' | 'not-found' | 'forbidden'>(
     'loading',
@@ -241,6 +244,20 @@ export class GroupProfilePage {
   /** El total de la solapa Inscripciones y la ocupación son el mismo número: el último que llegó. */
   protected updateOccupancy(activeEnrollments: number): void {
     this.group.update((group) => group && { ...group, activeEnrollments });
+  }
+
+  /** Se inscribió a alguien (US-29): cambian la ocupación y, si está a la vista, el listado. */
+  protected async enrolled(): Promise<void> {
+    void this.enrollments()?.load();
+    const load = this.lastLoad;
+    try {
+      const { activeEnrollments } = await this.api.get(this.groupId);
+      if (load === this.lastLoad) {
+        this.updateOccupancy(activeEnrollments);
+      }
+    } catch {
+      // La inscripción ya se guardó: la ocupación queda como estaba hasta la próxima carga.
+    }
   }
 
   /** La edición devuelve la ficha actualizada. */

@@ -3,10 +3,13 @@ package ar.org.centroblancoynegro.gestion.enrollments;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Respuestas de {@code /api/members/{memberId}/enrollments} y de
- * {@code /api/discipline-groups/{groupId}/enrollments}.
+ * {@code /api/discipline-groups/{groupId}/enrollments}; pedido y respuesta de
+ * {@code /api/enrollments}.
  */
 public final class EnrollmentDtos {
 
@@ -50,5 +53,58 @@ public final class EnrollmentDtos {
             LocalDate endedOn,
             @JsonProperty("isActive") boolean isActive,
             MemberSummary member) {
+    }
+
+    /** @param conceptId la tarifa fija; {@code null}: se le cobra la que le corresponda por su categoría */
+    public record CreateEnrollmentRequest(
+            Integer memberId,
+            Integer disciplineGroupId,
+            LocalDate enrolledOn,
+            Integer conceptId) {
+    }
+
+    public record DisciplineReference(Integer id, String name) {
+    }
+
+    public record GroupReference(Integer id, String name, DisciplineReference discipline) {
+    }
+
+    /** @param name el agregado del concepto; {@code null} en el general del grupo */
+    public record ConceptReference(Integer id, String name) {
+    }
+
+    /** Algo que la secretaría tiene que saber, pero que no impidió inscribir. */
+    public record EnrollmentWarning(WarningCode code, Map<String, Object> details) {
+    }
+
+    public enum WarningCode {
+
+        /** El grupo quedó excedido: {@code capacity} y {@code activeEnrollments}, con la nueva incluida. */
+        CAPACITY_EXCEEDED,
+
+        /** {@code age}, a la fecha de inscripción, y el rango del grupo: {@code minAge} y {@code maxAge}. */
+        AGE_OUT_OF_RANGE,
+
+        /**
+         * No se le va a poder facturar. {@code concept} es el que no tiene precio
+         * vigente; {@code null} si el grupo no tiene ninguna tarifa para el socio.
+         */
+        NO_CURRENT_PRICE
+    }
+
+    /**
+     * La inscripción recién creada (US-29).
+     *
+     * @param concept {@code null} si quedó sin tarifa fija
+     */
+    public record CreatedEnrollmentResponse(
+            Long id,
+            LocalDate enrolledOn,
+            LocalDate endedOn,
+            @JsonProperty("isActive") boolean isActive,
+            MemberSummary member,
+            GroupReference group,
+            ConceptReference concept,
+            List<EnrollmentWarning> warnings) {
     }
 }

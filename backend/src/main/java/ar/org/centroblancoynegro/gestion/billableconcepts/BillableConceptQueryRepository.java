@@ -67,7 +67,8 @@ public class BillableConceptQueryRepository {
                 group,
                 category,
                 account,
-                rs.getBigDecimal("amount"));
+                rs.getBigDecimal("amount"),
+                null);
     };
 
     private final JdbcTemplate jdbc;
@@ -106,6 +107,18 @@ public class BillableConceptQueryRepository {
 
     public Optional<ConceptResponse> findById(Integer id, LocalDate today) {
         return jdbc.query(SELECT + " AND bc.id = ?", CONCEPT, Date.valueOf(today), id).stream().findFirst();
+    }
+
+    /**
+     * La tarifa de un socio sin tarifa fija: la del grupo para su categoría o, si
+     * no hay, el concepto por defecto del grupo. Vacío si el grupo no tiene ninguna.
+     */
+    public Optional<ConceptResponse> findApplicable(Integer groupId, Integer categoryId, LocalDate today) {
+        return jdbc.query(SELECT + """
+                 AND bc.charge_type = 'ACTIVITY' AND bc.is_active AND bc.discipline_group_id = ?
+                 AND (bc.member_category_id = ? OR bc.is_default)
+                ORDER BY bc.is_default LIMIT 1
+                """, CONCEPT, Date.valueOf(today), groupId, categoryId).stream().findFirst();
     }
 
     /** «Vóley · Sub-14 — Matrícula», «Cadete — Seguro» o, en un esporádico, su nombre. */

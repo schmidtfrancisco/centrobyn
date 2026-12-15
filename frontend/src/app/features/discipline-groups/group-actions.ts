@@ -17,7 +17,6 @@ import { DisciplineGroup } from './discipline-groups.service';
 
 /** Título e ícono del modal provisorio de cada acción: cada una es de otra historia. */
 export const PENDING_DIALOGS = {
-  enroll: { title: 'Inscribir un socio', icon: LucideClipboardList },
   prices: { title: 'Conceptos y precios', icon: LucideCircleDollarSign },
   'assign-teacher': { title: 'Asignar profesor', icon: LucideLink },
   'add-schedule': { title: 'Agregar horario', icon: LucideCalendarClock },
@@ -29,8 +28,8 @@ export const PENDING_DIALOGS = {
 
 export type PendingDialogId = keyof typeof PENDING_DIALOGS;
 
-/** Los modales que se abren sobre la ficha. La edición ya existe (US-19). */
-export type GroupDialogId = PendingDialogId | 'edit';
+/** Los modales que se abren sobre la ficha. La edición (US-19) y la inscripción (US-29) ya existen. */
+export type GroupDialogId = PendingDialogId | 'edit' | 'enroll';
 
 /** Una tarjeta de la solapa de acciones. */
 export interface GroupAction {

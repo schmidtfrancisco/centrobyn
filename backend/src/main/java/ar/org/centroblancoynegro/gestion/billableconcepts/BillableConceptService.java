@@ -9,11 +9,14 @@ import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptDtos.Cr
 import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptDtos.UpdateConceptRequest;
 import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptRepository.Scope;
 import ar.org.centroblancoynegro.gestion.clubsettings.ClubSettingsRepository;
+import ar.org.centroblancoynegro.gestion.disciplinegroups.CurrentGroups;
 import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroup;
 import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupRepository;
 import ar.org.centroblancoynegro.gestion.disciplines.DisciplineRepository;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategory;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryRepository;
+import ar.org.centroblancoynegro.gestion.members.Member;
+import ar.org.centroblancoynegro.gestion.members.MemberRepository;
 import ar.org.centroblancoynegro.gestion.web.ApiException;
 import ar.org.centroblancoynegro.gestion.web.ApiExceptionHandler;
 import ar.org.centroblancoynegro.gestion.web.ApiProblem;
@@ -90,6 +93,7 @@ public class BillableConceptService {
     private final DisciplineRepository disciplines;
     private final MemberCategoryRepository categories;
     private final AccountRepository accounts;
+    private final MemberRepository members;
     private final ClubSettingsRepository settings;
     private final Clock clock;
     private final TransactionTemplate transaction;
@@ -100,6 +104,7 @@ public class BillableConceptService {
                                   DisciplineRepository disciplines,
                                   MemberCategoryRepository categories,
                                   AccountRepository accounts,
+                                  MemberRepository members,
                                   ClubSettingsRepository settings,
                                   Clock clock,
                                   PlatformTransactionManager transactionManager) {
@@ -109,14 +114,32 @@ public class BillableConceptService {
         this.disciplines = disciplines;
         this.categories = categories;
         this.accounts = accounts;
+        this.members = members;
         this.settings = settings;
         this.clock = clock;
         this.transaction = new TransactionTemplate(transactionManager);
     }
 
+    /**
+     * @param memberId {@code null}: sin señalar ninguno; con uno, señala el que se le aplicaría en el grupo
+     *                 pedido (sin grupo, ninguno)
+     */
     @Transactional(readOnly = true)
-    public List<ConceptResponse> find(ChargeType type, Integer disciplineId, Integer disciplineGroupId) {
-        return queries.find(type, disciplineId, disciplineGroupId, today()).stream().sorted(CATALOG_ORDER).toList();
+    public List<ConceptResponse> find(ChargeType type, Integer disciplineId, Integer disciplineGroupId,
+                                      Integer memberId) {
+        List<ConceptResponse> found = queries.find(type, disciplineId, disciplineGroupId, today()).stream()
+                .sorted(CATALOG_ORDER)
+                .toList();
+        if (memberId == null) {
+            return found;
+        }
+        Member member = members.findById(memberId)
+                .orElseThrow(() -> new ApiException(ApiProblem.of(404, "El socio no existe", "MEMBER_NOT_FOUND")));
+        Integer applicableId = disciplineGroupId == null ? null
+                : queries.findApplicable(disciplineGroupId, member.getCategory().getId(), today())
+                        .map(ConceptResponse::id)
+                        .orElse(null);
+        return found.stream().map(concept -> concept.withApplicable(concept.id().equals(applicableId))).toList();
     }
 
     // ---- Alta y edición ------------------------------------------------------
@@ -166,7 +189,7 @@ public class BillableConceptService {
         }
         rejectInvalid(fields);
 
-        checkGroupActive(group);
+        CurrentGroups.check(group);
         if (category != null) {
             checkCategoryActive(category);
         }
@@ -302,7 +325,7 @@ public class BillableConceptService {
         DisciplineGroup group = concept.getDisciplineGroup();
         MemberCategory category = concept.getMemberCategory();
         if (group != null) {
-            checkGroupActive(group);
+            CurrentGroups.check(group);
         }
         if (category != null) {
             checkCategoryActive(category);
@@ -419,19 +442,6 @@ public class BillableConceptService {
         if (data.account() != null) {
             IncomeAccounts.check(data.account());
         }
-    }
-
-    private static void checkGroupActive(DisciplineGroup group) {
-        if (!group.isActive()) {
-            throw groupInactive("El grupo está desactivado", "GROUP");
-        }
-        if (!group.getDiscipline().isActive()) {
-            throw groupInactive("La disciplina del grupo está desactivada", "DISCIPLINE");
-        }
-    }
-
-    private static ApiException groupInactive(String title, String reason) {
-        return new ApiException(new ApiProblem(409, title, "GROUP_INACTIVE", Map.of("reason", reason)));
     }
 
     private static void checkCategoryActive(MemberCategory category) {

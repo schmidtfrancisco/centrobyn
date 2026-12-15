@@ -40,6 +40,7 @@ import {
 import { ACTION_CLASSES } from '../../shared/profile/action-tone';
 import { CollapsingHeader } from '../../shared/profile/collapsing-header';
 import { PersonalDatum, personalData } from '../../shared/profile/personal-data';
+import { EnrollmentFormDialog } from '../enrollments/enrollment-form-dialog';
 import { MemberActionDialog } from './member-action-dialog';
 import { MemberActivities } from './member-activities';
 import { MemberCharges } from './member-charges';
@@ -65,6 +66,7 @@ type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions'
   imports: [
     NgTemplateOutlet,
     RouterLink,
+    EnrollmentFormDialog,
     MemberActionDialog,
     MemberActivities,
     MemberCharges,
@@ -95,6 +97,7 @@ export class MemberProfilePage {
   private readonly api = inject(MembersService);
   private readonly enrollmentsApi = inject(MemberEnrollmentsService);
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  private readonly activities = viewChild(MemberActivities);
 
   protected readonly status = signal<'loading' | 'ready' | 'error' | 'not-found' | 'forbidden'>(
     'loading',
@@ -214,6 +217,12 @@ export class MemberProfilePage {
         this.activeEnrollments.set('error');
       }
     }
+  }
+
+  /** Se lo inscribió (US-29): cambian el resumen y, si está a la vista, la solapa de actividades. */
+  protected enrolled(memberId: number): void {
+    void this.activities()?.load();
+    void this.loadActiveEnrollments(this.lastLoad, memberId);
   }
 
   private failure(error: unknown): 'error' | 'not-found' | 'forbidden' {

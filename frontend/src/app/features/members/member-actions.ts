@@ -14,9 +14,8 @@ import {
 import { ActionTone } from '../../shared/profile/action-tone';
 import { MemberProfile } from './members.service';
 
-/** Título e ícono del modal de cada acción sobre el socio. */
+/** Título e ícono del modal provisorio de cada acción: cada una es de otra historia. */
 export const ACTION_DIALOGS = {
-  enroll: { title: 'Inscribir a una actividad', icon: LucideClipboardList },
   edit: { title: 'Editar socio', icon: LucidePencil },
   'change-category': { title: 'Cambiar categoría', icon: LucideTags },
   charge: { title: 'Generar cargo', icon: LucideFilePlus },
@@ -27,8 +26,10 @@ export const ACTION_DIALOGS = {
   reactivate: { title: 'Reactivar socio', icon: LucideRotateCcw },
 } satisfies Record<string, { title: string; icon: LucideIcon }>;
 
-/** Las acciones que abren un modal sobre la ficha. */
-export type MemberDialogId = keyof typeof ACTION_DIALOGS;
+export type PendingMemberDialogId = keyof typeof ACTION_DIALOGS;
+
+/** Las acciones que abren un modal sobre la ficha. La inscripción ya existe (US-29). */
+export type MemberDialogId = PendingMemberDialogId | 'enroll';
 
 /** Una tarjeta de la solapa de acciones. */
 export interface MemberAction {

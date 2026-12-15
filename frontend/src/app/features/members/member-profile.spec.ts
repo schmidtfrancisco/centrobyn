@@ -2,8 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { ageOn, todayIso } from '../../shared/format/date';
+import { EnrollmentFormDialog } from '../enrollments/enrollment-form-dialog';
 import { MemberProfilePage } from './member-profile';
 import { MemberProfile } from './members.service';
 import { MemberEnrollment } from './member-enrollments.service';
@@ -247,8 +249,43 @@ describe('MemberProfilePage', () => {
     expect(clean(panel())).toContain('Sin inscripciones activas');
     find(panel(), 'Inscribir a una actividad')!.click();
     await settle();
-    expect(dialog()!.getAttribute('aria-label')).toBe('Inscribir a una actividad');
-    expect(clean(dialog())).toContain('Sosa, Marcelo Fabián · N° 0612');
+    http.expectOne('/api/discipline-groups').flush([]);
+    await settle();
+    expect(dialog()!.getAttribute('aria-label')).toBe('Inscribir a un grupo');
+    expect(clean(dialog())).toContain('Sosa, Marcelo Fabián');
+    expect(clean(dialog())).toContain('N° 0612');
+  });
+
+  it('al inscribirlo se actualizan el resumen y la solapa de actividades', async () => {
+    await render(profile());
+    await openTab('Actividades');
+    find(panel(), 'Inscribir a una actividad')!.click();
+    await settle();
+    http.expectOne('/api/discipline-groups').flush([]);
+    harness.fixture.debugElement
+      .query(By.directive(EnrollmentFormDialog))
+      .componentInstance.enrolled.emit();
+    await settle();
+    const requests = http.match('/api/members/5/enrollments');
+    expect(requests).toHaveLength(2);
+    for (const request of requests) {
+      request.flush([
+        {
+          id: 9,
+          enrolledOn: '2026-03-01',
+          endedOn: null,
+          isActive: true,
+          group: {
+            id: 21,
+            name: 'Cadetes B',
+            discipline: { id: 4, name: 'Vóley', icon: 'tabler:swimming', colorHex: '#17B7D1' },
+          },
+        },
+      ]);
+    }
+    await settle();
+    expect(clean(header())).toContain('1 inscripción activa');
+    expect(clean(panel())).toContain('Cadetes B');
   });
 
   it('muestra el grupo y sus otros integrantes, y lleva a la ficha de cada uno', async () => {

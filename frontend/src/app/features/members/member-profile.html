@@ -326,8 +326,15 @@
     </div>
   </section>
 
-  @if (dialog(); as action) {
-    <app-member-action-dialog [action]="action" [member]="member" (closed)="dialog.set(null)" />
+  @let openDialog = dialog();
+  @if (openDialog === 'enroll') {
+    <app-enrollment-form-dialog
+      [member]="member"
+      (enrolled)="enrolled(member.id)"
+      (closed)="dialog.set(null)"
+    />
+  } @else if (openDialog) {
+    <app-member-action-dialog [action]="openDialog" [member]="member" (closed)="dialog.set(null)" />
   }
 
   <!-- Partes que se repiten en los dos tamaños del encabezado -->

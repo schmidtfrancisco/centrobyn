@@ -1,5 +1,6 @@
 package ar.org.centroblancoynegro.gestion.billableconcepts;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.math.BigDecimal;
@@ -47,6 +48,7 @@ public final class BillableConceptDtos {
      * @param category     los de cuota societaria y las tarifas por categoría de un grupo
      * @param account      la propia en los esporádicos; en los demás, la del grupo o la categoría
      * @param currentPrice precio vigente hoy; {@code null} si no tiene
+     * @param isApplicable si es el que se le aplicaría al socio pedido sin tarifa fija; sin socio, no viene
      */
     public record ConceptResponse(
             Integer id,
@@ -59,6 +61,12 @@ public final class BillableConceptDtos {
             GroupReference group,
             CategoryReference category,
             AccountReference account,
-            BigDecimal currentPrice) {
+            BigDecimal currentPrice,
+            @JsonProperty("isApplicable") @JsonInclude(JsonInclude.Include.NON_NULL) Boolean isApplicable) {
+
+        ConceptResponse withApplicable(boolean applicable) {
+            return new ConceptResponse(id, chargeType, code, name, fullName, isDefault, isActive, group, category,
+                    account, currentPrice, applicable);
+        }
     }
 }

@@ -1,0 +1,241 @@
+@let button =
+  'inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+@let secondaryButton =
+  button +
+  ' cursor-pointer border border-neutral-300 bg-white hover:border-neutral-900 hover:bg-neutral-100';
+@let warningBox =
+  'flex flex-none items-start gap-2 rounded-md border border-warning-border bg-warning-bg px-4 py-3 text-sm text-pretty text-warning';
+@let linkButton =
+  'inline-flex flex-none cursor-pointer items-center gap-1.5 text-13 font-semibold whitespace-nowrap hover:underline hover:underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+
+<app-modal
+  size="confirm"
+  title="Inscribir a un grupo"
+  [icon]="icon"
+  [iconSize]="16"
+  (closed)="close()"
+>
+  @if (result(); as result) {
+    <div
+      role="status"
+      class="flex flex-none items-start gap-2 rounded-md border border-success-border bg-success-bg px-4 py-3 text-sm text-pretty text-success"
+    >
+      <svg lucideCircleCheck [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+      <span>
+        La inscripción de <span class="font-semibold">{{ formatPerson(result.member) }}</span> a
+        <span class="font-semibold">{{ groupLabel(result.group) }}</span> quedó registrada desde el
+        {{ formatDate(result.enrolledOn) }}.
+      </span>
+    </div>
+    <div class="flex flex-none flex-col gap-2">
+      <h4 class="field-label">Tené en cuenta</h4>
+      @for (warning of result.warnings; track warning.code) {
+        <div data-testid="result-warning" [class]="warningBox">
+          <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+          <span>{{ warningMessage(warning) }}</span>
+        </div>
+      }
+    </div>
+  } @else {
+    <form id="enrollment-form" class="contents" novalidate (submit)="submit($event)">
+      @if (failure(); as failure) {
+        <div
+          role="alert"
+          class="flex flex-none items-start gap-2 rounded-md border border-danger-border bg-danger-bg px-4 py-3 text-sm text-pretty text-danger"
+        >
+          <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+          <span>{{ failure }}</span>
+        </div>
+      }
+
+      @if (member(); as member) {
+        <div
+          data-testid="fixed-member"
+          class="flex flex-none items-center gap-3 rounded-lg border bg-neutral-50 px-4 py-3"
+        >
+          <span
+            class="flex size-9 flex-none items-center justify-center rounded-full bg-neutral-100"
+          >
+            <svg lucideUser [size]="20" aria-hidden="true"></svg>
+          </span>
+          <div class="flex min-w-0 flex-col gap-0.5">
+            <div class="text-sm font-semibold wrap-anywhere">{{ formatPerson(member.person) }}</div>
+            <div class="text-xs text-neutral-500">
+              Socio {{ formatMemberNumber(member.memberNumber) }}
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-none flex-col gap-1.5">
+          @if (chosenGroup(); as group) {
+            <div class="field-label">Grupo</div>
+            <div
+              data-testid="chosen-group"
+              class="flex items-center justify-between gap-4 rounded-lg border border-neutral-900 bg-neutral-50 px-4 py-3"
+            >
+              <app-group-summary [group]="group" />
+              <button type="button" [class]="linkButton" (click)="changeGroup()">
+                <svg lucideRefreshCw [size]="16" aria-hidden="true"></svg>
+                Cambiar
+              </button>
+            </div>
+          } @else {
+            <label for="in-grupo" class="field-label">Grupo</label>
+            <app-group-picker inputId="in-grupo" (selected)="selectGroup($event)" />
+          }
+        </div>
+        <ng-container [ngTemplateOutlet]="groupNotices" />
+      } @else if (group(); as group) {
+        <div
+          data-testid="fixed-group"
+          class="flex flex-none items-center rounded-lg border bg-neutral-50 px-4 py-3"
+        >
+          <app-group-summary [group]="group" />
+        </div>
+        <ng-container [ngTemplateOutlet]="groupNotices" />
+
+        <div class="flex flex-none flex-col gap-1.5">
+          @if (chosenMember(); as member) {
+            <div class="field-label">Socio</div>
+            <div
+              data-testid="chosen-member"
+              class="flex items-center justify-between gap-4 rounded-lg border border-neutral-900 bg-neutral-50 px-4 py-3"
+            >
+              <div class="flex min-w-0 flex-col gap-0.5">
+                <div class="text-sm font-semibold wrap-anywhere">{{ formatPerson(member) }}</div>
+                <div class="text-xs text-neutral-500">
+                  Socio {{ formatMemberNumber(member.memberNumber) }}
+                </div>
+              </div>
+              <button type="button" [class]="linkButton" (click)="changeMember()">
+                <svg lucideRefreshCw [size]="16" aria-hidden="true"></svg>
+                Cambiar
+              </button>
+            </div>
+          } @else {
+            <label for="in-socio" class="field-label">Socio</label>
+            <app-member-picker
+              inputId="in-socio"
+              [groupId]="group.id"
+              (selected)="selectMember($event)"
+            />
+          }
+        </div>
+      }
+
+      <div class="flex flex-none flex-col gap-1.5">
+        <label for="in-tarifa" class="field-label">
+          Tarifa <span class="font-normal text-neutral-500">· opcional</span>
+        </label>
+        <p class="text-xs text-neutral-500">
+          @switch (feeStatus()) {
+            @case ('idle') {
+              Elegí primero un grupo para ver sus tarifas.
+            }
+            @case ('loading') {
+              Cargando las tarifas…
+            }
+            @case ('error') {
+              No pudimos cargar las tarifas.
+              <button
+                type="button"
+                class="cursor-pointer font-semibold text-neutral-900 underline underline-offset-2"
+                (click)="loadFees()"
+              >
+                Reintentar
+              </button>
+            }
+            @default {
+              Para casos especiales (ej. media cuota)
+            }
+          }
+        </p>
+        <app-fee-select
+          inputId="in-tarifa"
+          describedBy="in-tarifa-error"
+          [concepts]="fees()"
+          [value]="conceptId()"
+          [disabled]="feeStatus() !== 'ready'"
+          [invalid]="!!feeError()"
+          (changed)="selectFee($event)"
+        />
+        <app-field-error errorId="in-tarifa-error" [message]="feeError()" />
+      </div>
+      @if (priceNotice(); as notice) {
+        <div role="status" data-testid="notice" [class]="warningBox">
+          <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+          <span>{{ notice }}</span>
+        </div>
+      }
+
+      <div class="flex flex-none flex-col gap-1.5">
+        <label for="in-fecha" class="field-label">Fecha de inscripción</label>
+        <app-date-field
+          inputId="in-fecha"
+          label="la fecha de inscripción"
+          describedBy="in-fecha-error"
+          [max]="today"
+          [invalid]="!!dateError()"
+          [value]="date()"
+          (valueChange)="editDate($event)"
+        />
+        <app-field-error errorId="in-fecha-error" [message]="dateError()" />
+      </div>
+    </form>
+  }
+
+  <div modal-footer class="contents">
+    @if (result()) {
+      <button type="button" [class]="secondaryButton" (click)="close()">
+        <svg lucideX [size]="16" aria-hidden="true"></svg>
+        Cerrar
+      </button>
+    } @else {
+      <button type="button" [class]="secondaryButton" [disabled]="saving()" (click)="close()">
+        <svg lucideX [size]="16" aria-hidden="true"></svg>
+        Cancelar
+      </button>
+      <button
+        type="submit"
+        form="enrollment-form"
+        [disabled]="!canConfirm()"
+        [class]="
+          button +
+          (canConfirm()
+            ? ' cursor-pointer bg-neutral-900 text-white hover:bg-neutral-700'
+            : ' cursor-not-allowed bg-neutral-200 text-neutral-400')
+        "
+      >
+        @if (saving()) {
+          <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+          Inscribiendo…
+        } @else {
+          <svg lucideClipboardList [size]="16" aria-hidden="true"></svg>
+          Confirmar inscripción
+        }
+      </button>
+    }
+  </div>
+</app-modal>
+
+<ng-template #groupNotices>
+  @if (capacityNotice() || ageNotice()) {
+    <div role="status" class="flex flex-none flex-col gap-2">
+      @if (capacityNotice(); as full) {
+        <div data-testid="notice" [class]="warningBox">
+          <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+          <span
+            >Este grupo ya alcanzó su cupo <span class="font-semibold">({{ full }})</span>. Se
+            anotará igual y quedará excedido.</span
+          >
+        </div>
+      }
+      @if (ageNotice(); as notice) {
+        <div data-testid="notice" [class]="warningBox">
+          <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+          <span>{{ notice }}</span>
+        </div>
+      }
+    </div>
+  }
+</ng-template>

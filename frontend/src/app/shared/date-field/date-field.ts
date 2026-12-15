@@ -1,4 +1,13 @@
-import { Component, ElementRef, computed, inject, input, model, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  model,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {
   LucideCalendar,
   LucideChevronDown,
@@ -60,6 +69,7 @@ interface Day {
 
     @if (open()) {
       <div
+        #panel
         role="dialog"
         [attr.aria-label]="'Calendario de ' + label()"
         class="absolute top-full left-0 z-50 mt-1 flex w-[288px] flex-col gap-3 rounded-lg border bg-white p-3"
@@ -155,6 +165,7 @@ interface Day {
 })
 export class DateField {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
   /** Texto del campo, DD/MM/AAAA. */
   readonly value = model('');
@@ -229,6 +240,8 @@ export class DateField {
     this.year.set(Number(base.slice(0, 4)));
     this.month.set(Number(base.slice(5, 7)));
     this.open.set(true);
+    // Dentro de un modal, el calendario puede quedar debajo del borde con scroll.
+    setTimeout(() => this.panel()?.nativeElement.scrollIntoView?.({ block: 'nearest' }));
   }
 
   protected shift(delta: number): void {

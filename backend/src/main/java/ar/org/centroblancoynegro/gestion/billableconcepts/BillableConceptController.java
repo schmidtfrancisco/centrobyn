@@ -33,12 +33,16 @@ public class BillableConceptController {
         this.service = service;
     }
 
-    /** Activos e inactivos, con su precio vigente hoy en Argentina. Los filtros son opcionales. */
+    /**
+     * Activos e inactivos, con su precio vigente hoy en Argentina. Los filtros son opcionales.
+     * {@code memberId} no filtra: señala la tarifa que se le aplicaría a ese socio (US-29).
+     */
     @GetMapping
     public List<ConceptResponse> find(@RequestParam(required = false) ChargeType type,
                                       @RequestParam(required = false) Integer disciplineId,
-                                      @RequestParam(required = false) Integer disciplineGroupId) {
-        return service.find(type, disciplineId, disciplineGroupId);
+                                      @RequestParam(required = false) Integer disciplineGroupId,
+                                      @RequestParam(required = false) Integer memberId) {
+        return service.find(type, disciplineId, disciplineGroupId, memberId);
     }
 
     @PostMapping

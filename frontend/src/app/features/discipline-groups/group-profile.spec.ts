@@ -2,9 +2,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { BillableConcept } from '../billable-concepts/billable-concepts.service';
 import { DisciplineGroup } from './discipline-groups.service';
+import { EnrollmentFormDialog } from '../enrollments/enrollment-form-dialog';
 import { GroupProfilePage } from './group-profile';
 
 const SWIMMING = {
@@ -284,8 +286,26 @@ describe('GroupProfilePage', () => {
     await openTab('Inscripciones');
     await flushEnrollments();
     await click(panel(), 'Inscribir socio');
-    expect(dialog()!.getAttribute('aria-label')).toBe('Inscribir un socio');
-    expect(clean(dialog())).toContain('Natación · Pre-competitivo');
+    http.expectOne(CONCEPTS_URL).flush(CONCEPTS);
+    await settle();
+    expect(dialog()!.getAttribute('aria-label')).toBe('Inscribir a un grupo');
+    expect(clean(dialog())).toContain('Natación — Pre-competitivo');
+  });
+
+  it('al inscribir a alguien se actualizan el listado y la ocupación', async () => {
+    await render(group({ activeEnrollments: 1 }));
+    await openTab('Inscripciones');
+    await flushEnrollments();
+    await click(panel(), 'Inscribir socio');
+    http.expectOne(CONCEPTS_URL).flush(CONCEPTS);
+    harness.fixture.debugElement
+      .query(By.directive(EnrollmentFormDialog))
+      .componentInstance.enrolled.emit();
+    await settle();
+    await flushEnrollments();
+    http.expectOne('/api/discipline-groups/7').flush(group({ activeEnrollments: 2 }));
+    await settle();
+    expect(squash(clean(fullHeader()))).toContain('Ocupación2/10');
   });
 
   it('ofrece todas las acciones de un grupo activo, y las destacadas en el encabezado', async () => {
