@@ -98,6 +98,20 @@ describe('GroupProfilePage', () => {
     await harness.fixture.whenStable();
   }
 
+  /** Lo que pide la solapa Inscripciones al abrirse. */
+  async function flushEnrollments(): Promise<void> {
+    http.expectOne('/api/discipline-groups/7/enrollments').flush([
+      {
+        id: 1,
+        enrolledOn: '2026-03-14',
+        endedOn: null,
+        isActive: true,
+        member: { id: 52, memberNumber: 987, firstName: 'Juana', lastName: 'Peralta' },
+      },
+    ]);
+    await settle();
+  }
+
   afterEach(() => http.verify());
 
   const clean = (element: Element | null) =>
@@ -249,10 +263,29 @@ describe('GroupProfilePage', () => {
     await openTab('Profesores');
     expect(find(panel(), 'Vincular profesor')).toBeTruthy();
     await openTab('Inscripciones');
-    expect(clean(panel())).toContain('8 inscripciones activas');
+    await flushEnrollments();
     expect(find(panel(), 'Inscribir socio')).toBeTruthy();
     await openTab('Cobros');
     expect(clean(panel())).toContain('Cobros del grupo');
+  });
+
+  it('el total de Inscripciones coincide siempre con la ocupación', async () => {
+    await render(group({ activeEnrollments: 8 }));
+    await openTab('Inscripciones');
+    expect(clean(panel())).toContain('8 inscripciones activas');
+    // Desde que se abrió la ficha, alguien más dio bajas.
+    await flushEnrollments();
+    expect(clean(panel())).toContain('1 inscripción activa');
+    expect(squash(clean(fullHeader()))).toContain('Ocupación1/109lugareslibres');
+  });
+
+  it('desde Inscripciones se inscribe con el grupo cargado', async () => {
+    await render(group());
+    await openTab('Inscripciones');
+    await flushEnrollments();
+    await click(panel(), 'Inscribir socio');
+    expect(dialog()!.getAttribute('aria-label')).toBe('Inscribir un socio');
+    expect(clean(dialog())).toContain('Natación · Pre-competitivo');
   });
 
   it('ofrece todas las acciones de un grupo activo, y las destacadas en el encabezado', async () => {
@@ -279,6 +312,9 @@ describe('GroupProfilePage', () => {
     expect(prices()).toHaveLength(2);
     for (const label of tabs().map(clean).slice(1)) {
       await openTab(label);
+      if (label === 'Inscripciones') {
+        await flushEnrollments();
+      }
       expect(find(el(), 'Inscribir')).toBeUndefined();
     }
     expect(actionLabels()).toEqual([

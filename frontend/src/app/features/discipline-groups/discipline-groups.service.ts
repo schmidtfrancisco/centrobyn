@@ -38,6 +38,18 @@ export interface DisciplineGroup {
   activeEnrollments: number;
 }
 
+/** Una inscripción al grupo, tal como la devuelve `/api/discipline-groups/{id}/enrollments` (US-32). */
+export interface GroupEnrollment {
+  /** El de la inscripción. */
+  id: number;
+  enrolledOn: string;
+  /** `null` si no tiene fecha de baja. */
+  endedOn: string | null;
+  /** Sin fecha de baja o con una posterior a hoy. */
+  isActive: boolean;
+  member: { id: number; memberNumber: number; firstName: string; lastName: string };
+}
+
 /** Lo que se puede editar después del alta. */
 export interface UpdateDisciplineGroupRequest {
   name: string;
@@ -65,7 +77,7 @@ export interface DisciplineGroupFilters {
   includeInactive: boolean;
 }
 
-/** Cliente de `/api/discipline-groups` (US-35, US-19 y US-22). Los errores llegan como Problem Details. */
+/** Cliente de `/api/discipline-groups` (US-35, US-19, US-22 y US-32). Los errores llegan como Problem Details. */
 @Injectable({ providedIn: 'root' })
 export class DisciplineGroupsService {
   private readonly http = inject(HttpClient);
@@ -95,6 +107,17 @@ export class DisciplineGroupsService {
   /** Falla con `GROUP_NOT_FOUND` si el grupo no existe. */
   get(id: number | string): Promise<DisciplineGroup> {
     return firstValueFrom(this.http.get<DisciplineGroup>(`${this.url}/${encodeURIComponent(id)}`));
+  }
+
+  /**
+   * Primero las vigentes y después las cerradas, cada parte por apellido y nombre.
+   * Sin `includeClosed`, solo las vigentes.
+   */
+  listEnrollments(id: number, includeClosed: boolean): Promise<GroupEnrollment[]> {
+    const params = includeClosed ? new HttpParams().set('includeClosed', 'true') : undefined;
+    return firstValueFrom(
+      this.http.get<GroupEnrollment[]>(`${this.url}/${id}/enrollments`, { params }),
+    );
   }
 
   create(request: CreateDisciplineGroupRequest): Promise<DisciplineGroup> {

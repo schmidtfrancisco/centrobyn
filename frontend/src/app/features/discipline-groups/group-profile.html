@@ -363,25 +363,10 @@
           />
         }
         @case ('enrollments') {
-          <div class="flex min-h-10 flex-none items-center justify-between gap-4">
-            <div class="flex flex-col gap-1">
-              <h2 class="subsection-title flex items-center gap-2">
-                <svg lucideClipboardList [size]="16" aria-hidden="true"></svg>
-                Inscripciones
-              </h2>
-              <p class="text-sm text-neutral-500">
-                {{ count(group.activeEnrollments, 'inscripción activa', 'inscripciones activas') }}
-              </p>
-            </div>
-            @if (current()) {
-              <button type="button" [class]="primaryButton" (click)="dialog.set('enroll')">
-                <svg lucideClipboardList [size]="16" aria-hidden="true"></svg>
-                Inscribir socio
-              </button>
-            }
-          </div>
-          <app-under-construction
-            message="El listado de inscriptos todavía no se puede ver desde la ficha."
+          <app-group-enrollments
+            [group]="group"
+            (enroll)="dialog.set('enroll')"
+            (activeCount)="updateOccupancy($event)"
           />
         }
         @case ('collections') {

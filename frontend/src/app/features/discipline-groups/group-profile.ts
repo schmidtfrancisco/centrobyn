@@ -40,6 +40,7 @@ import { DisciplineGroupFormDialog } from './discipline-group-form-dialog';
 import { DisciplineGroup, DisciplineGroupsService } from './discipline-groups.service';
 import { GroupActionDialog } from './group-action-dialog';
 import { GroupDialogId, groupActions, isCurrent } from './group-actions';
+import { GroupEnrollments } from './group-enrollments';
 import { GENDERS, MONTHS } from './group-options';
 import { GroupPrices } from './group-prices';
 
@@ -85,6 +86,7 @@ function occupancyOf({ activeEnrollments: enrolled, capacity }: DisciplineGroup)
     DisciplineGroupFormDialog,
     DisciplineIcon,
     GroupActionDialog,
+    GroupEnrollments,
     GroupPrices,
     UnderConstruction,
     LucideArrowLeft,
@@ -128,7 +130,6 @@ export class GroupProfilePage {
   private lastLoad = 0;
 
   protected readonly actionClasses = ACTION_CLASSES;
-  protected readonly count = count;
 
   /** Los horarios (US-24) y el profesor titular (US-27) son de otras historias. */
   protected readonly pendingSummary: { label: string; icon: LucideIcon }[] = [
@@ -235,6 +236,11 @@ export class GroupProfilePage {
       default:
         return 'error';
     }
+  }
+
+  /** El total de la solapa Inscripciones y la ocupación son el mismo número: el último que llegó. */
+  protected updateOccupancy(activeEnrollments: number): void {
+    this.group.update((group) => group && { ...group, activeEnrollments });
   }
 
   /** La edición devuelve la ficha actualizada. */

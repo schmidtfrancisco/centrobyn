@@ -27,6 +27,9 @@ public class MemberQueryRepository {
     private static final String NAME_ORDER = NORMALIZE.formatted("p.last_name") + " %1$s, "
             + NORMALIZE.formatted("p.first_name") + " %1$s, p.last_name %1$s, p.first_name %1$s";
 
+    /** El orden por apellido y nombre de los listados de socios; {@code p} es {@code people}. */
+    public static final String BY_NAME = NAME_ORDER.formatted("ASC");
+
     private static final String FROM = """
              FROM members m
              JOIN people p ON p.id = m.person_id
@@ -74,7 +77,7 @@ public class MemberQueryRepository {
     private static String orderBy(MemberSort sort, boolean descending) {
         String direction = descending ? "DESC" : "ASC";
         String byName = NAME_ORDER.formatted(direction);
-        String tieBreak = NAME_ORDER.formatted("ASC") + ", m.id";
+        String tieBreak = BY_NAME + ", m.id";
         return switch (sort) {
             case NAME -> byName + ", m.id " + direction;
             case MEMBER_NUMBER -> "m.member_number " + direction + ", m.id";

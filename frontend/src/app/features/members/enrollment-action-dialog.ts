@@ -4,11 +4,22 @@ import { formatDate } from '../../shared/format/date';
 import { formatMemberNumber, formatPerson } from '../../shared/format/person';
 import { Modal } from '../../shared/modal/modal';
 import { UnderConstruction } from '../../shared/under-construction/under-construction';
-import { MemberEnrollment } from './member-enrollments.service';
-import { MemberProfile } from './members.service';
 
 /** Lo que se puede hacer con una inscripción vigente desde su fila. */
 export type EnrollmentAction = 'end' | 'change-fee';
+
+/** Lo que hace falta del socio: el modal se abre desde su ficha y desde la del grupo. */
+export interface EnrollmentDialogMember {
+  memberNumber: number;
+  person: { firstName: string; lastName: string };
+}
+
+export interface EnrollmentDialogEnrollment {
+  /** El de la inscripción. */
+  id: number;
+  enrolledOn: string;
+  group: { name: string; discipline: { name: string } };
+}
 
 const DIALOGS = {
   end: { title: 'Dar de baja la inscripción', icon: LucideUserMinus },
@@ -55,8 +66,8 @@ const DIALOGS = {
 })
 export class EnrollmentActionDialog {
   readonly action = input.required<EnrollmentAction>();
-  readonly member = input.required<MemberProfile>();
-  readonly enrollment = input.required<MemberEnrollment>();
+  readonly member = input.required<EnrollmentDialogMember>();
+  readonly enrollment = input.required<EnrollmentDialogEnrollment>();
   readonly closed = output<void>();
 
   protected readonly dialog = computed(() => DIALOGS[this.action()]);

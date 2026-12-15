@@ -2,8 +2,6 @@ package ar.org.centroblancoynegro.gestion.enrollments;
 
 import ar.org.centroblancoynegro.gestion.enrollments.EnrollmentDtos.MemberEnrollmentResponse;
 import ar.org.centroblancoynegro.gestion.members.MemberController;
-import ar.org.centroblancoynegro.gestion.web.ApiException;
-import ar.org.centroblancoynegro.gestion.web.ApiExceptionHandler;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,8 +21,6 @@ public class MemberEnrollmentController {
 
     public static final String PATH = MemberController.PATH + "/{memberId}/enrollments";
 
-    private static final String INCLUDE_CLOSED = "includeClosed";
-
     private final EnrollmentService service;
 
     public MemberEnrollmentController(EnrollmentService service) {
@@ -38,22 +34,6 @@ public class MemberEnrollmentController {
     @GetMapping
     public List<MemberEnrollmentResponse> list(@PathVariable Integer memberId,
                                                @RequestParam MultiValueMap<String, String> params) {
-        return service.listForMember(memberId, includeClosed(params));
-    }
-
-    /**
-     * Se mira si el parámetro está, no solo su valor: Spring trata un valor
-     * vacío como si faltara.
-     */
-    private static boolean includeClosed(MultiValueMap<String, String> params) {
-        if (!params.containsKey(INCLUDE_CLOSED)) {
-            return false;
-        }
-        String value = params.getFirst(INCLUDE_CLOSED);
-        return switch (value == null ? "" : value.trim().toLowerCase()) {
-            case "", "true" -> true;
-            case "false" -> false;
-            default -> throw new ApiException(ApiExceptionHandler.validationError(List.of(INCLUDE_CLOSED)));
-        };
+        return service.listForMember(memberId, IncludeClosedParam.read(params));
     }
 }
