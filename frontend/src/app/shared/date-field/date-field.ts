@@ -44,14 +44,15 @@ interface Day {
       inputmode="numeric"
       autocomplete="off"
       placeholder="DD/MM/AAAA"
-      class="h-10 w-full rounded-md border bg-white pr-9 pl-3 text-sm tabular-nums outline-none"
+      class="h-10 w-full rounded-md border bg-white pr-9 pl-3 text-sm tabular-nums outline-none disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-400"
       [class]="
         invalid()
           ? 'border-danger'
-          : 'border-neutral-200 hover:border-neutral-300 focus:border-neutral-900'
+          : 'border-neutral-200 enabled:hover:border-neutral-300 focus:border-neutral-900'
       "
       [id]="inputId()"
       [value]="value()"
+      [disabled]="disabled()"
       [attr.aria-invalid]="invalid() ? true : null"
       [attr.aria-describedby]="describedBy()"
       (input)="onInput(field)"
@@ -59,9 +60,10 @@ interface Day {
     />
     <button
       type="button"
-      class="absolute top-0 right-0 flex h-10 w-9 cursor-pointer items-center justify-center rounded-md text-neutral-600 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+      class="absolute top-0 right-0 flex h-10 w-9 items-center justify-center rounded-md text-neutral-600 enabled:cursor-pointer enabled:hover:text-neutral-900 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
       [attr.aria-label]="'Elegir ' + label() + ' en el calendario'"
       [attr.aria-expanded]="open()"
+      [disabled]="disabled()"
       (click)="toggle()"
     >
       <svg lucideCalendar [size]="16" aria-hidden="true"></svg>
@@ -173,6 +175,7 @@ export class DateField {
   /** Para los textos de accesibilidad: «fecha de alta». */
   readonly label = input('la fecha');
   readonly invalid = input(false);
+  readonly disabled = input(false);
   readonly describedBy = input<string | null>(null);
   /** Última fecha que se puede elegir en el calendario (`AAAA-MM-DD`). */
   readonly max = input<string | null>(null);

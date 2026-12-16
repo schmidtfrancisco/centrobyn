@@ -123,17 +123,19 @@ export function formatPeriod(period: ChargePeriod): string {
               ></span>
             </button>
           </label>
-          <button
-            type="button"
-            [class]="
-              'inline-flex h-10 flex-none cursor-pointer items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-neutral-700 ' +
-              focusRing
-            "
-            (click)="issue.emit()"
-          >
-            <svg lucideFilePlus [size]="16" aria-hidden="true"></svg>
-            Emitir cargos
-          </button>
+          @if (member().status === 'ACTIVE') {
+            <button
+              type="button"
+              [class]="
+                'inline-flex h-10 flex-none cursor-pointer items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-neutral-700 ' +
+                focusRing
+              "
+              (click)="issue.emit()"
+            >
+              <svg lucideFilePlus [size]="16" aria-hidden="true"></svg>
+              Emitir cargos
+            </button>
+          }
         </div>
       </div>
 
@@ -490,7 +492,7 @@ export class MemberCharges implements OnInit {
   private readonly api = inject(MemberChargesService);
 
   readonly member = input.required<MemberProfile>();
-  /** Emitir cargos es de US-48: la ficha abre su modal con el socio cargado. */
+  /** Emitir cargos es de US-48: la ficha lleva a su pantalla con el socio cargado. */
   readonly issue = output<void>();
 
   protected readonly formatDate = formatDate;

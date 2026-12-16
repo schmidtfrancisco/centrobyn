@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   LucideArrowLeft,
   LucideBanknote,
@@ -96,6 +96,7 @@ type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions'
 export class MemberProfilePage {
   private readonly api = inject(MembersService);
   private readonly enrollmentsApi = inject(MemberEnrollmentsService);
+  private readonly router = inject(Router);
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly activities = viewChild(MemberActivities);
 
@@ -223,6 +224,11 @@ export class MemberProfilePage {
   protected enrolled(memberId: number): void {
     void this.activities()?.load();
     void this.loadActiveEnrollments(this.lastLoad, memberId);
+  }
+
+  /** Emitir cargos (US-48) tiene pantalla propia, con el socio ya elegido. */
+  protected issueCharges(memberId: number): void {
+    void this.router.navigate(['/cargos/emitir'], { queryParams: { socio: memberId } });
   }
 
   private failure(error: unknown): 'error' | 'not-found' | 'forbidden' {

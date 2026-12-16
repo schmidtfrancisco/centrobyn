@@ -66,6 +66,12 @@ const featureRoutes: Routes = [
     loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
   },
   {
+    // Con `?socio=` (desde la ficha) el socio viene elegido.
+    path: 'cargos/emitir',
+    title: `Emitir cargos a socio · ${APP_NAME}`,
+    loadComponent: () => import('./features/charges/charge-issue').then((m) => m.ChargeIssue),
+  },
+  {
     path: 'conceptos',
     title: `Conceptos y precios · ${APP_NAME}`,
     loadComponent: () =>
@@ -102,7 +108,9 @@ const featureRoutes: Routes = [
 ];
 
 /** Acciones que ya funcionan desde una opción del menú que todavía no tiene pantalla. */
-const COMING_SOON_ACTIONS: Record<string, ComingSoonAction> = {};
+const COMING_SOON_ACTIONS: Record<string, ComingSoonAction> = {
+  cargos: { label: 'Emitir cargos a socio', path: '/cargos/emitir' },
+};
 
 /** Opciones del menú que todavía no tienen pantalla propia. */
 const comingSoonRoutes: Routes = MENU.flatMap((section) => section.items)

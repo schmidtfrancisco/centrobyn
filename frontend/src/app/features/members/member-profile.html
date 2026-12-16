@@ -293,7 +293,7 @@
           />
         }
         @case ('billing') {
-          <app-member-charges [member]="member" (issue)="dialog.set('charge')" />
+          <app-member-charges [member]="member" (issue)="issueCharges(member.id)" />
         }
         @case ('actions') {
           <div class="grid flex-none auto-rows-fr grid-cols-3 gap-4">
@@ -304,8 +304,12 @@
                 focusRing +
                 ' ' +
                 classes.card;
-              @if (action.id === 'pay') {
-                <a routerLink="/cobros/nuevo" [queryParams]="{ socio: member.id }" [class]="card">
+              @if (action.id === 'pay' || action.id === 'charge') {
+                <a
+                  [routerLink]="action.id === 'pay' ? '/cobros/nuevo' : '/cargos/emitir'"
+                  [queryParams]="{ socio: member.id }"
+                  [class]="card"
+                >
                   <ng-container
                     [ngTemplateOutlet]="actionContent"
                     [ngTemplateOutletContext]="{ $implicit: action, classes: classes }"

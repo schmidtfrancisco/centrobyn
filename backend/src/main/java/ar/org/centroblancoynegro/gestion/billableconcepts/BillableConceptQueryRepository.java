@@ -121,6 +121,13 @@ public class BillableConceptQueryRepository {
                 """, CONCEPT, Date.valueOf(today), groupId, categoryId).stream().findFirst();
     }
 
+    /** La cuota societaria de la categoría: su concepto por defecto. Vacío si no tiene uno activo. */
+    public Optional<ConceptResponse> findMembership(Integer categoryId, LocalDate today) {
+        return jdbc.query(SELECT + """
+                 AND bc.charge_type = 'MEMBERSHIP' AND bc.is_active AND bc.is_default AND bc.member_category_id = ?
+                """, CONCEPT, Date.valueOf(today), categoryId).stream().findFirst();
+    }
+
     /** «Vóley · Sub-14 — Matrícula», «Cadete — Seguro» o, en un esporádico, su nombre. */
     private static String fullName(String name, GroupReference group, CategoryReference category) {
         String owner;

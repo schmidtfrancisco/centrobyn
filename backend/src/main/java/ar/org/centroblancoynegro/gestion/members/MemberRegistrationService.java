@@ -1,5 +1,6 @@
 package ar.org.centroblancoynegro.gestion.members;
 
+import ar.org.centroblancoynegro.gestion.charges.ChargeDescriptions;
 import ar.org.centroblancoynegro.gestion.familygroups.FamilyGroup;
 import ar.org.centroblancoynegro.gestion.familygroups.FamilyGroupRepository;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategory;
@@ -29,10 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Period;
-import java.time.format.TextStyle;
+import java.time.YearMonth;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -48,8 +48,6 @@ import java.util.Objects;
 public class MemberRegistrationService {
 
     static final int ADULT_AGE = 18;
-
-    private static final Locale SPANISH = Locale.forLanguageTag("es-AR");
 
     private final MemberRepository members;
     private final MemberGuardianRepository guardians;
@@ -350,10 +348,8 @@ public class MemberRegistrationService {
 
     /** Nombre del concepto más el período: "Inscripción - Diciembre 2026". */
     private static String chargeDescription(EnrollmentConcept concept, LocalDate today) {
-        String month = today.getMonth().getDisplayName(TextStyle.FULL_STANDALONE, SPANISH);
-        String period = Character.toUpperCase(month.charAt(0)) + month.substring(1) + " " + today.getYear();
         String name = concept.name() == null ? "Inscripción" : concept.name();
-        return name + " - " + period;
+        return ChargeDescriptions.of(name, YearMonth.from(today));
     }
 
     /** Lo que se cruzó con otra alta simultánea después de las verificaciones. */

@@ -1,0 +1,751 @@
+@let focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+@let button =
+  'inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold whitespace-nowrap enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ' +
+  focusRing;
+@let primaryButton = button + ' bg-neutral-900 text-white enabled:hover:bg-neutral-700';
+@let secondaryButton =
+  button +
+  ' cursor-pointer border border-neutral-300 bg-white text-neutral-900 hover:border-neutral-900 hover:bg-neutral-100';
+@let linkButton =
+  'inline-flex flex-none items-center gap-1.5 text-sm font-semibold whitespace-nowrap enabled:cursor-pointer enabled:hover:underline disabled:cursor-not-allowed disabled:opacity-50 ' +
+  focusRing;
+@let card = 'flex flex-col gap-6 rounded-lg border bg-white p-6';
+@let optionRow = 'flex min-h-9 items-center gap-3 rounded-md px-3 py-1.5 text-sm';
+@let conceptTitle = 'flex items-center gap-2 text-sm font-semibold';
+@let badge =
+  'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap';
+
+<!-- Encabezado -->
+<div class="flex items-center gap-3 border-b pb-6">
+  <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
+    <svg lucideFilePlus [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
+  </span>
+  <h1 class="text-3xl font-semibold tracking-title">Emitir cargos a socio</h1>
+</div>
+
+@if (forbidden()) {
+  <div
+    role="alert"
+    class="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+  >
+    <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+    <span>{{ forbiddenMessage }}</span>
+  </div>
+} @else if (issued(); as charges) {
+  <!-- Emisión registrada -->
+  <section
+    role="status"
+    class="mx-auto flex w-full max-w-[860px] flex-col items-center gap-4 rounded-lg border bg-white p-8 text-center"
+  >
+    <span class="flex size-11 items-center justify-center rounded-full bg-success-bg text-success">
+      <svg lucideCircleCheck [size]="24" aria-hidden="true"></svg>
+    </span>
+    <div class="flex flex-col gap-1">
+      <h2 class="text-xl font-semibold">
+        {{ charges.length === 1 ? 'Cargo emitido' : 'Cargos emitidos' }}
+      </h2>
+      <p class="text-sm text-neutral-500">
+        {{ formatPerson(member()!.person) }} ·
+        {{ charges.length === 1 ? '1 cargo' : charges.length + ' cargos' }} por
+        {{ formatMoney(issuedTotal()) }}, {{ charges.length === 1 ? 'pendiente' : 'pendientes' }} de
+        cobro
+      </p>
+    </div>
+    <ul class="flex w-full flex-col rounded-lg border text-left">
+      @for (charge of charges; track charge.id) {
+        <li
+          class="flex min-h-11 items-center justify-between gap-8 border-b border-neutral-100 px-3 py-2 text-sm last:border-b-0"
+        >
+          <span class="min-w-0 wrap-anywhere">{{ charge.description }}</span>
+          <span class="flex flex-none gap-8">
+            <span class="text-neutral-500">Vence {{ formatDate(charge.dueDate) }}</span>
+            <span class="w-24 text-right font-semibold">{{ formatMoney(charge.amount) }}</span>
+          </span>
+        </li>
+      }
+    </ul>
+    <div class="flex gap-3">
+      <a [routerLink]="['/socios', member()!.id]" [class]="secondaryButton">Ver ficha del socio</a>
+      <button type="button" [class]="primaryButton" (click)="startOver()">
+        <svg lucideFilePlus [size]="16" aria-hidden="true"></svg>
+        Emitir otros cargos
+      </button>
+    </div>
+  </section>
+} @else {
+  <div class="grid grid-cols-2 gap-6">
+    <div class="flex min-w-0 flex-col gap-6">
+      <!-- 1. Socio -->
+      <section aria-labelledby="step-member" [class]="card">
+        <ng-container
+          [ngTemplateOutlet]="step"
+          [ngTemplateOutletContext]="{
+            number: 1,
+            id: 'step-member',
+            title: 'Socio',
+            done: ready(),
+          }"
+        />
+        @if (member(); as member) {
+          <div
+            data-testid="chosen-member"
+            class="flex items-center justify-between gap-4 rounded-lg border bg-neutral-50 px-4 py-3"
+          >
+            <div class="flex min-w-0 flex-col gap-0.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-semibold wrap-anywhere">{{
+                  formatPerson(member.person)
+                }}</span>
+                @if (!ready()) {
+                  <span [class]="badge + ' border-neutral-200 bg-neutral-100 text-neutral-600'">
+                    <svg lucideUserX [size]="14" aria-hidden="true"></svg>
+                    Dado de baja
+                  </span>
+                }
+              </div>
+              <div class="text-xs text-neutral-500">
+                Socio {{ formatMemberNumber(member.memberNumber) }}
+              </div>
+            </div>
+            @if (!fromProfile()) {
+              <button
+                type="button"
+                [class]="linkButton"
+                [disabled]="saving()"
+                (click)="changeMember()"
+              >
+                <svg lucideRefreshCw [size]="14" aria-hidden="true"></svg>
+                Cambiar
+              </button>
+            }
+          </div>
+          @if (!ready()) {
+            <div
+              role="alert"
+              class="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+            >
+              <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+              <span>El socio está dado de baja: no se le pueden emitir cargos.</span>
+            </div>
+          }
+        } @else if (memberStatus() === 'loading') {
+          <div role="status" class="flex items-center gap-2 py-2 text-sm text-neutral-500">
+            <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+            Cargando el socio…
+          </div>
+        } @else if (memberStatus() === 'error') {
+          <div role="alert" class="flex items-center justify-between gap-4">
+            <p class="text-sm text-danger">No pudimos cargar el socio.</p>
+            <button type="button" [class]="linkButton" (click)="retryMember()">
+              <svg lucideRotateCcw [size]="14" aria-hidden="true"></svg>
+              Reintentar
+            </button>
+          </div>
+        } @else {
+          @if (memberStatus() === 'not-found') {
+            <p role="alert" class="text-sm text-danger">
+              No encontramos a ese socio. Buscá a otro.
+            </p>
+          }
+          <div class="flex flex-col gap-1.5">
+            <label for="issue-member" class="sr-only">Buscar socio</label>
+            <app-member-picker inputId="issue-member" (selected)="loadMember($event.id)" />
+          </div>
+        }
+      </section>
+
+      <!-- 2. Período -->
+      <section aria-labelledby="step-periods" [class]="card">
+        <ng-container
+          [ngTemplateOutlet]="step"
+          [ngTemplateOutletContext]="{
+            number: 2,
+            id: 'step-periods',
+            title: 'Período',
+            done: selectedMonths().length > 0,
+            disabled: !ready(),
+          }"
+        />
+        <div
+          class="flex flex-col gap-6"
+          [class.opacity-50]="!ready()"
+          [attr.inert]="ready() && !saving() ? null : ''"
+        >
+          <div class="flex flex-col gap-1.5">
+            <label for="issue-year" class="field-label">Año</label>
+            <div class="relative w-40">
+              <select
+                #yearSelect
+                id="issue-year"
+                class="h-10 w-full cursor-pointer appearance-none rounded-md border border-neutral-200 bg-white pr-9 pl-3 text-sm outline-none hover:border-neutral-300 focus:border-neutral-900"
+                (change)="selectYear(+yearSelect.value)"
+              >
+                @for (option of years(); track option) {
+                  <option [value]="option" [selected]="option === year()">{{ option }}</option>
+                }
+              </select>
+              <svg
+                lucideChevronDown
+                [size]="16"
+                aria-hidden="true"
+                class="pointer-events-none absolute top-3 right-3 text-neutral-500"
+              ></svg>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-4">
+              <div id="issue-months" class="field-label">Meses</div>
+              <div class="flex items-center gap-4">
+                <button
+                  type="button"
+                  [class]="linkButton"
+                  [disabled]="!canSelectYear()"
+                  (click)="selectWholeYear()"
+                >
+                  <svg lucideCheck [size]="14" aria-hidden="true"></svg>
+                  Todo el año
+                </button>
+                <button
+                  type="button"
+                  [class]="linkButton"
+                  [disabled]="selectedMonths().length === 0"
+                  (click)="clearMonths()"
+                >
+                  <svg lucideX [size]="14" aria-hidden="true"></svg>
+                  Limpiar
+                </button>
+              </div>
+            </div>
+            <div role="group" aria-labelledby="issue-months" class="grid grid-cols-4 gap-2">
+              @for (month of months(); track month.key) {
+                <button
+                  type="button"
+                  [attr.aria-pressed]="month.selected"
+                  [attr.aria-label]="month.name"
+                  [disabled]="month.disabled"
+                  [class]="
+                    'h-10 rounded-md border text-sm enabled:cursor-pointer disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400 ' +
+                    focusRing +
+                    (month.selected
+                      ? ' border-neutral-900 bg-neutral-900 font-semibold text-white'
+                      : ' border-neutral-200 bg-white enabled:hover:border-neutral-300 enabled:hover:bg-neutral-100')
+                  "
+                  (click)="toggleMonth(month.key)"
+                >
+                  {{ month.name.slice(0, 3) }}
+                </button>
+              }
+            </div>
+            <div class="help-text" aria-live="polite">{{ monthsLabel() }}</div>
+            @switch (yearStatus()) {
+              @case ('closed') {
+                <div
+                  data-testid="year-closed"
+                  class="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-bg p-3 text-sm text-warning"
+                >
+                  <svg
+                    lucideTriangleAlert
+                    [size]="16"
+                    aria-hidden="true"
+                    class="mt-0.5 flex-none"
+                  ></svg>
+                  <span>{{ yearClosedMessage() }}</span>
+                </div>
+              }
+              @case ('error') {
+                <div role="alert" class="flex items-center justify-between gap-4">
+                  <p class="text-sm text-danger">No pudimos cargar los meses.</p>
+                  <button type="button" [class]="linkButton" (click)="loadYear(year())">
+                    <svg lucideRotateCcw [size]="14" aria-hidden="true"></svg>
+                    Reintentar
+                  </button>
+                </div>
+              }
+            }
+            @if (someBeforeJoined()) {
+              <div class="help-text">
+                Es socio desde el {{ formatDate(member()!.joinedOn) }}: los meses anteriores no se
+                pueden elegir.
+              </div>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="issue-due-date" class="field-label">Vencimiento</label>
+            <app-date-field
+              class="w-45"
+              inputId="issue-due-date"
+              label="el vencimiento"
+              describedBy="issue-due-date-help"
+              [disabled]="!hasPastDue()"
+              [value]="dueDate()"
+              [invalid]="dueDateError() !== null"
+              (valueChange)="editDueDate($event)"
+            />
+            <app-field-error [message]="dueDateError()" />
+            <div id="issue-due-date-help" class="help-text">{{ dueDateHelp() }}</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 3. Conceptos -->
+    <section aria-labelledby="step-concepts" [class]="card + ' min-w-0'">
+      <ng-container
+        [ngTemplateOutlet]="step"
+        [ngTemplateOutletContext]="{
+          number: 3,
+          id: 'step-concepts',
+          title: 'Conceptos a emitir',
+          done: columns().length > 0,
+          disabled: !ready(),
+        }"
+      />
+      @if (!ready()) {
+        <p class="text-sm text-neutral-500">
+          {{
+            member()
+              ? 'No hay conceptos para emitirle a un socio dado de baja.'
+              : 'Elegí un socio para ver sus conceptos.'
+          }}
+        </p>
+      } @else if (preview()) {
+        <div class="flex flex-col gap-6" [attr.inert]="saving() ? '' : null">
+          <div class="flex flex-col gap-2">
+            <h3 [class]="conceptTitle">
+              <svg lucideRepeat [size]="16" aria-hidden="true"></svg>
+              Conceptos habituales
+            </h3>
+            <div class="-mx-3 flex flex-col gap-0.5">
+              @let membership = membershipItem();
+              <div data-testid="membership-option" [class]="optionRow + ' hover:bg-neutral-100'">
+                <ng-container
+                  [ngTemplateOutlet]="checkbox"
+                  [ngTemplateOutletContext]="{
+                    label: 'Cuota societaria · ' + membership.category,
+                    checked: membership.checked,
+                    blocked: membership.blocked !== null,
+                    toggle: onToggleMembership,
+                  }"
+                />
+                @if (membership.blocked; as reason) {
+                  <ng-container
+                    [ngTemplateOutlet]="note"
+                    [ngTemplateOutletContext]="{ $implicit: reason }"
+                  />
+                } @else if (membership.concept?.currentPrice === null) {
+                  <ng-container [ngTemplateOutlet]="noPrice" />
+                }
+              </div>
+              @for (item of groupItems(); track item.option.enrollmentId) {
+                <div
+                  data-testid="group-option"
+                  [class]="optionRow + ' flex-wrap hover:bg-neutral-100'"
+                >
+                  <ng-container
+                    [ngTemplateOutlet]="checkbox"
+                    [ngTemplateOutletContext]="{
+                      label: item.name,
+                      icon: item.icon,
+                      checked: item.checked,
+                      blocked: item.blocked !== null || item.concept === null,
+                      toggle: groupToggle(item.option, !item.checked),
+                    }"
+                  />
+                  @if (item.monthsBlocked === null && item.option.concepts.length > 0) {
+                    <div
+                      role="radiogroup"
+                      [attr.aria-label]="'Concepto de ' + item.name"
+                      class="ml-auto flex flex-wrap gap-0.5 rounded-md border border-neutral-300 bg-white p-0.5"
+                    >
+                      @for (concept of item.option.concepts; track concept.id) {
+                        @let chosen = concept.id === item.concept?.id;
+                        <button
+                          type="button"
+                          role="radio"
+                          [attr.aria-checked]="chosen"
+                          [disabled]="concept.currentPrice === 0"
+                          [attr.title]="concept.currentPrice === 0 ? zeroPriceMessage : null"
+                          [class]="
+                            'rounded-xs px-3 py-1 text-xs font-semibold enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ' +
+                            focusRing +
+                            (chosen
+                              ? ' bg-neutral-900 text-white'
+                              : ' text-neutral-700 enabled:hover:bg-neutral-100')
+                          "
+                          (click)="chooseConcept(item.option, concept.id)"
+                        >
+                          {{ concept.name ?? 'General' }}
+                        </button>
+                      }
+                    </div>
+                  }
+                  @if (item.blocked; as reason) {
+                    <ng-container
+                      [ngTemplateOutlet]="note"
+                      [ngTemplateOutletContext]="{ $implicit: reason }"
+                    />
+                  } @else if (item.concept?.currentPrice === null) {
+                    <ng-container [ngTemplateOutlet]="noPrice" />
+                  }
+                </div>
+              } @empty {
+                <p class="px-3 py-1.5 text-sm text-neutral-500">
+                  No está inscripto en ninguna actividad.
+                </p>
+              }
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <h3 [class]="conceptTitle">
+              <svg lucideBadgeDollarSign [size]="16" aria-hidden="true"></svg>
+              Conceptos esporádicos
+            </h3>
+            @if (preview()!.others.length === 0) {
+              <p class="text-sm text-neutral-500">No hay conceptos esporádicos activos.</p>
+            } @else {
+              <div class="relative">
+                <svg
+                  lucideSearch
+                  [size]="16"
+                  aria-hidden="true"
+                  class="pointer-events-none absolute top-3 left-3 text-neutral-500"
+                ></svg>
+                <input
+                  #otherInput
+                  type="text"
+                  autocomplete="off"
+                  aria-label="Buscar concepto esporádico"
+                  placeholder="Buscar concepto esporádico…"
+                  class="h-10 w-full rounded-md border border-neutral-200 bg-white pr-3 pl-9 text-sm outline-none hover:border-neutral-300 focus:border-neutral-900"
+                  [value]="otherSearch()"
+                  (input)="otherSearch.set(otherInput.value)"
+                />
+              </div>
+              <div class="-mx-3 flex max-h-80 flex-col gap-0.5 overflow-y-auto">
+                @for (item of otherItems(); track item.concept.id) {
+                  <div data-testid="other-option" [class]="optionRow + ' hover:bg-neutral-100'">
+                    <ng-container
+                      [ngTemplateOutlet]="checkbox"
+                      [ngTemplateOutletContext]="{
+                        label: item.concept.name,
+                        checked: item.checked,
+                        blocked: item.blocked,
+                        toggle: otherToggle(item.concept.id),
+                      }"
+                    />
+                    @if (item.blocked) {
+                      <ng-container
+                        [ngTemplateOutlet]="note"
+                        [ngTemplateOutletContext]="{ $implicit: zeroPriceMessage }"
+                      />
+                    } @else if (item.concept.currentPrice === null) {
+                      <ng-container [ngTemplateOutlet]="noPrice" />
+                    } @else {
+                      <span class="ml-auto whitespace-nowrap">{{
+                        formatMoney(item.concept.currentPrice)
+                      }}</span>
+                    }
+                  </div>
+                } @empty {
+                  <div class="flex flex-col items-center gap-2 px-6 py-8 text-center">
+                    <span
+                      class="flex size-9 items-center justify-center rounded-full bg-neutral-100 text-neutral-600"
+                    >
+                      <svg lucideSearchX [size]="16" aria-hidden="true"></svg>
+                    </span>
+                    <div class="text-base font-semibold">Sin resultados</div>
+                    <p class="text-sm text-neutral-500">Probá con otro nombre.</p>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      } @else if (previewStatus() === 'error') {
+        <div role="alert" class="flex flex-col items-center gap-3 py-12 text-center">
+          <p class="text-sm text-neutral-500">No pudimos cargar los conceptos del socio.</p>
+          <button type="button" [class]="secondaryButton" (click)="loadPreview()">
+            <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+            Reintentar
+          </button>
+        </div>
+      } @else {
+        <div
+          role="status"
+          class="flex items-center justify-center gap-2 py-12 text-sm text-neutral-500"
+        >
+          <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+          Cargando los conceptos…
+        </div>
+      }
+    </section>
+  </div>
+
+  <!-- 4. Previa -->
+  <section aria-labelledby="step-preview" class="flex flex-col rounded-lg border bg-white">
+    <div class="flex min-w-0 flex-col gap-6 p-6">
+      <div class="flex items-center gap-3">
+        <span
+          class="flex size-7 flex-none items-center justify-center rounded-full bg-neutral-100 text-sm font-semibold"
+          [class.opacity-50]="!hasPreview()"
+          aria-hidden="true"
+          >4</span
+        >
+        <h2 id="step-preview" class="text-xl font-semibold" [class.opacity-50]="!hasPreview()">
+          Previa
+        </h2>
+        @if (previewStatus() === 'loading' && preview()) {
+          <span role="status" class="flex items-center gap-2 text-sm text-neutral-500">
+            <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+            Actualizando…
+          </span>
+        }
+        @if (hasPreview()) {
+          <div
+            data-testid="preview-summary"
+            aria-live="polite"
+            class="ml-auto text-sm whitespace-nowrap text-neutral-500"
+          >
+            {{ summary()
+            }}<span class="font-semibold text-neutral-900">{{ formatMoney(total()) }}</span>
+          </div>
+        }
+      </div>
+
+      @if (hasPreview()) {
+        <div
+          class="overflow-x-auto rounded-lg border"
+          [class.opacity-50]="previewStatus() !== 'ready'"
+          [attr.aria-busy]="previewStatus() === 'loading'"
+        >
+          <table class="w-full" aria-label="Cargos a emitir">
+            <thead class="border-b bg-neutral-100">
+              <tr>
+                <th scope="col" class="table-header px-3 py-3 text-left align-top">Mes</th>
+                @for (column of columns(); track column.key) {
+                  <th scope="col" class="py-3 pr-3 pl-8 text-right align-top">
+                    <div
+                      class="table-header flex items-center justify-end gap-1.5 whitespace-nowrap"
+                    >
+                      @if (column.icon; as icon) {
+                        <app-discipline-icon [icon]="icon.key" [color]="icon.color" />
+                      }
+                      {{ column.title }}
+                    </div>
+                    <div class="mt-0.5 text-xs font-normal whitespace-nowrap text-neutral-500">
+                      {{ column.subtitle }}
+                    </div>
+                  </th>
+                }
+                <th scope="col" class="table-header py-3 pr-3 pl-8 text-right align-top">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows(); track row.key) {
+                <tr class="h-11 border-b border-neutral-100 text-sm whitespace-nowrap">
+                  <th scope="row" class="px-3 text-left font-semibold">{{ row.label }}</th>
+                  @for (cell of row.cells; track cell.key) {
+                    <td class="pr-3 pl-8 text-right">
+                      @if (cell.reason; as reason) {
+                        <span
+                          [class]="badge + ' border-neutral-200 bg-neutral-100 text-neutral-600'"
+                        >
+                          @if (reason === 'ALREADY_ISSUED') {
+                            <svg lucideCheck [size]="14" aria-hidden="true"></svg>
+                          } @else {
+                            <svg lucideInfo [size]="14" aria-hidden="true"></svg>
+                          }
+                          {{ unavailableLabels[reason] }}
+                        </span>
+                      } @else if (cell.amount === null) {
+                        <span [class]="badge + ' border-warning-border bg-warning-bg text-warning'">
+                          <svg lucideTriangleAlert [size]="14" aria-hidden="true"></svg>
+                          Sin precio
+                        </span>
+                      } @else {
+                        {{ formatMoney(cell.amount) }}
+                      }
+                    </td>
+                  }
+                  <td class="pr-3 pl-8 text-right font-semibold">{{ formatMoney(row.total) }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot class="border-t bg-neutral-100">
+              <tr class="h-11 text-sm font-semibold whitespace-nowrap">
+                <th scope="row" class="px-3 text-left font-semibold">Total general</th>
+                @for (amount of columnTotals(); track $index) {
+                  <td class="pr-3 pl-8 text-right">{{ formatMoney(amount) }}</td>
+                }
+                <td data-testid="grand-total" class="pr-3 pl-8 text-right">
+                  {{ formatMoney(total()) }}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        @if (omittedNote(); as text) {
+          <div class="help-text flex items-center gap-1.5">
+            <svg lucideInfo [size]="14" aria-hidden="true" class="flex-none"></svg>
+            {{ text }}
+          </div>
+        }
+        @if (missingPrice()) {
+          <div
+            class="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-bg p-3 text-sm text-warning"
+          >
+            <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+            <span>
+              Hay conceptos sin precio vigente. Cargales un precio o dejalos sin seleccionar: si no,
+              no se va a emitir ningún cargo.
+            </span>
+          </div>
+        }
+      } @else {
+        <div class="flex flex-col items-center gap-2 px-6 py-10 text-center">
+          <span
+            class="flex size-9 items-center justify-center rounded-full bg-neutral-100 text-neutral-600"
+          >
+            <svg lucideFileText [size]="16" aria-hidden="true"></svg>
+          </span>
+          <div class="text-base font-semibold">Todavía no hay nada para emitir</div>
+          <p class="text-sm text-neutral-500">
+            Elegí un socio, uno o más meses y al menos un concepto.
+          </p>
+        </div>
+      }
+
+      @if (failure(); as failure) {
+        <div
+          role="alert"
+          class="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+        >
+          <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+          <div class="flex flex-col gap-1">
+            <span>{{ failure.message }}</span>
+            @if (failure.details.length > 0) {
+              <ul class="list-disc pl-4">
+                @for (detail of failure.details; track $index) {
+                  <li>{{ detail }}</li>
+                }
+              </ul>
+            }
+          </div>
+        </div>
+      } @else if (previewStatus() === 'error' && preview()) {
+        <div role="alert" class="flex items-center justify-between gap-4">
+          <p class="text-sm text-danger">No pudimos actualizar la previa.</p>
+          <button type="button" [class]="linkButton" (click)="loadPreview()">
+            <svg lucideRotateCcw [size]="14" aria-hidden="true"></svg>
+            Reintentar
+          </button>
+        </div>
+      }
+    </div>
+
+    <div class="flex items-center justify-end gap-3 border-t px-6 py-4">
+      @if (pendingHint(); as hint) {
+        <div class="mr-auto text-sm text-neutral-500">{{ hint }}</div>
+      }
+      <button type="button" [class]="secondaryButton" [disabled]="saving()" (click)="cancel()">
+        <svg lucideX [size]="16" aria-hidden="true"></svg>
+        Cancelar
+      </button>
+      <button type="button" [class]="primaryButton" [disabled]="!canConfirm()" (click)="confirm()">
+        @if (saving()) {
+          <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+          Emitiendo cargos…
+        } @else {
+          <svg lucideFilePlus [size]="16" aria-hidden="true"></svg>
+          Confirmar emisión
+        }
+      </button>
+    </div>
+  </section>
+}
+
+<!-- Partes que se repiten -->
+
+<ng-template
+  #step
+  let-number="number"
+  let-id="id"
+  let-title="title"
+  let-done="done"
+  let-disabled="disabled"
+>
+  <div class="flex items-center gap-3" [class.opacity-50]="disabled">
+    @if (done) {
+      <span
+        class="flex size-7 flex-none items-center justify-center rounded-full bg-success-bg text-success"
+      >
+        <svg lucideCheck [size]="16" aria-hidden="true"></svg>
+      </span>
+    } @else {
+      <span
+        aria-hidden="true"
+        class="flex size-7 flex-none items-center justify-center rounded-full bg-neutral-100 text-sm font-semibold"
+        >{{ number }}</span
+      >
+    }
+    <h2 [id]="id" class="text-base font-semibold">{{ title }}</h2>
+  </div>
+</ng-template>
+
+<ng-template
+  #checkbox
+  let-label="label"
+  let-icon="icon"
+  let-checked="checked"
+  let-blocked="blocked"
+  let-toggle="toggle"
+>
+  <button
+    type="button"
+    role="checkbox"
+    [attr.aria-checked]="checked"
+    [disabled]="blocked"
+    [class]="
+      'flex min-w-0 flex-1 items-center gap-3 text-left enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ' +
+      focusRing
+    "
+    (click)="toggle()"
+  >
+    <span
+      class="flex size-4 flex-none items-center justify-center rounded-xs border text-white"
+      [class]="
+        checked
+          ? 'border-neutral-900 bg-neutral-900'
+          : blocked
+            ? 'border-neutral-300 bg-neutral-100'
+            : 'border-neutral-300 bg-white'
+      "
+    >
+      @if (checked) {
+        <svg lucideCheck [size]="12" aria-hidden="true"></svg>
+      }
+    </span>
+    @if (icon) {
+      <app-discipline-icon [icon]="icon.key" [color]="icon.color" />
+    }
+    <span class="min-w-0 wrap-anywhere">{{ label }}</span>
+  </button>
+</ng-template>
+
+<ng-template #note let-text>
+  <span class="help-text ml-auto flex items-center gap-1.5 text-right">
+    <svg lucideInfo [size]="14" aria-hidden="true" class="flex-none"></svg>
+    {{ text }}
+  </span>
+</ng-template>
+
+<ng-template #noPrice>
+  <span class="ml-auto flex items-center gap-1.5 text-xs whitespace-nowrap text-warning">
+    <svg lucideTriangleAlert [size]="14" aria-hidden="true" class="flex-none"></svg>
+    Sin precio vigente
+  </span>
+</ng-template>

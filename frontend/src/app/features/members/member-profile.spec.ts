@@ -233,14 +233,19 @@ describe('MemberProfilePage', () => {
     expect(find(panel(), 'Emitir cargos')).toBeTruthy();
   });
 
-  it('emitir cargos desde la solapa de cuotas y pagos abre la emisión con el socio cargado', async () => {
-    await render(INACTIVE);
+  it('emitir cargos desde la solapa de cuotas y pagos lleva a la emisión con el socio cargado', async () => {
+    await render(profile());
     await openTab('Cuotas y pagos');
     expect(clean(panel())).toContain('Está al día');
     find(panel(), 'Emitir cargos')!.click();
     await settle();
-    expect(dialog()!.getAttribute('aria-label')).toBe('Generar cargo');
-    expect(clean(dialog())).toContain('Sosa, Marcelo Fabián · N° 0612');
+    expect(TestBed.inject(Router).url).toBe('/cargos/emitir?socio=5');
+  });
+
+  it('a un socio dado de baja no le ofrece emitir cargos', async () => {
+    await render(INACTIVE);
+    await openTab('Cuotas y pagos');
+    expect(find(panel(), 'Emitir cargos')).toBeFalsy();
   });
 
   it('inscribir desde la solapa de actividades abre la inscripción con el socio cargado', async () => {

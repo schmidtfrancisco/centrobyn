@@ -20,9 +20,10 @@ export const MEMBER_SEARCH_DELAY_MS = 250;
 type Blocked = 'inactive' | 'enrolled' | null;
 
 /**
- * Selector del socio al inscribir desde la ficha del grupo (US-29). Busca por
- * nombre, documento o número. Los dados de baja y los que ya están en el grupo
- * aparecen señalados y no se pueden elegir.
+ * Selector de un socio al inscribirlo desde la ficha del grupo (US-29) o al
+ * emitirle cargos (US-48). Busca por nombre, documento o número. Los dados de
+ * baja y, con `groupId`, los que ya están en ese grupo aparecen señalados y no
+ * se pueden elegir.
  */
 @Component({
   selector: 'app-member-picker',
@@ -153,7 +154,8 @@ export class MemberPicker implements OnDestroy {
   private readonly groupsApi = inject(DisciplineGroupsService);
 
   readonly inputId = input.required<string>();
-  readonly groupId = input.required<number>();
+  /** El grupo en el que se lo va a inscribir; sin él, solo se descartan los dados de baja. */
+  readonly groupId = input<number | null>(null);
   readonly selected = output<MemberListItem>();
 
   protected readonly formatPerson = formatPerson;
@@ -188,6 +190,7 @@ export class MemberPicker implements OnDestroy {
   }
 
   private async search(text: string, search: number): Promise<void> {
+    const groupId = this.groupId();
     try {
       const [page, enrollments] = await Promise.all([
         this.membersApi.list({
@@ -199,7 +202,7 @@ export class MemberPicker implements OnDestroy {
           page: 0,
           size: MEMBER_PAGE_SIZES[0],
         }),
-        this.groupsApi.listEnrollments(this.groupId(), false),
+        groupId === null ? [] : this.groupsApi.listEnrollments(groupId, false),
       ]);
       if (search !== this.lastSearch) {
         return;

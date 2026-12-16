@@ -18,7 +18,6 @@ import { MemberProfile } from './members.service';
 export const ACTION_DIALOGS = {
   edit: { title: 'Editar socio', icon: LucidePencil },
   'change-category': { title: 'Cambiar categoría', icon: LucideTags },
-  charge: { title: 'Generar cargo', icon: LucideFilePlus },
   history: { title: 'Historial del socio', icon: LucideHistory },
   'join-group': { title: 'Incorporar a un grupo familiar', icon: LucideUsersRound },
   'leave-group': { title: 'Sacar del grupo familiar', icon: LucideUserMinus },
@@ -33,8 +32,8 @@ export type MemberDialogId = PendingMemberDialogId | 'enroll';
 
 /** Una tarjeta de la solapa de acciones. */
 export interface MemberAction {
-  /** `pay` no abre un modal: lleva a la pantalla de cobro. */
-  id: MemberDialogId | 'pay';
+  /** `pay` y `charge` no abren un modal: llevan a su pantalla. */
+  id: MemberDialogId | 'pay' | 'charge';
   label: string;
   icon: LucideIcon;
   hint: string;

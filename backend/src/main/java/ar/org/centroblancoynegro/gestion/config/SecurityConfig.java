@@ -6,6 +6,7 @@ import ar.org.centroblancoynegro.gestion.auth.ForbiddenHandler;
 import ar.org.centroblancoynegro.gestion.auth.LoginHandlers;
 import ar.org.centroblancoynegro.gestion.auth.LoginUserDetailsService;
 import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptController;
+import ar.org.centroblancoynegro.gestion.billingperiods.BillingPeriodController;
 import ar.org.centroblancoynegro.gestion.clubsettings.ClubSettingsController;
 import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupController;
 import ar.org.centroblancoynegro.gestion.disciplines.DisciplineController;
@@ -109,6 +110,7 @@ public class SecurityConfig {
         String clubSettings = ClubSettingsController.PATH;
         String billableConcepts = BillableConceptController.PATH;
         String enrollments = EnrollmentController.PATH;
+        String billingPeriods = BillingPeriodController.PATH;
         http
                 .authenticationManager(new ProviderManager(
                         authenticationProvider(userDetailsService, passwordEncoder)))
@@ -139,12 +141,15 @@ public class SecurityConfig {
                         .requestMatchers(teachers, teachers + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
                         // Socios, sus responsables, sus actividades, sus cargos y grupos familiares
-                        // (US-1, US-2, US-3, US-9, US-31 y US-47): secretaría y administrador.
+                        // (US-1, US-2, US-3, US-9, US-31, US-47 y US-48): secretaría y administrador.
                         // El buscador de personas lo puede usar cualquiera con sesión.
                         .requestMatchers(members, members + "/**", familyGroups, familyGroups + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
                         // Inscripciones (US-29): secretaría y administrador.
                         .requestMatchers(enrollments, enrollments + "/**")
+                                .hasAnyRole("ADMIN", "STAFF")
+                        // Períodos de facturación (US-48): secretaría y administrador.
+                        .requestMatchers(billingPeriods, billingPeriods + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
                         // Terceros (US-64): los administra la secretaría; el contador los ve.
                         .requestMatchers(HttpMethod.GET, thirdParties, thirdParties + "/**")
