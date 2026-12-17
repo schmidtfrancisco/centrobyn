@@ -27,9 +27,19 @@ public class EmailOutbox {
      * @param payload  los datos para armar el cuerpo; se guardan como JSON
      */
     public void enqueue(String toAddress, String subject, EmailTemplate template, Map<String, Object> payload) {
+        insert(toAddress, subject, template, payload, null);
+    }
+
+    /** El recibo de un pago: queda enlazado al pago, para poder saber si llegó. */
+    public void enqueueReceipt(long paymentId, String toAddress, String subject, Map<String, Object> payload) {
+        insert(toAddress, subject, EmailTemplate.RECEIPT, payload, paymentId);
+    }
+
+    private void insert(String toAddress, String subject, EmailTemplate template, Map<String, Object> payload,
+                        Long paymentId) {
         jdbc.update("""
-                INSERT INTO email_deliveries (to_address, subject, template, payload)
-                VALUES (?, ?, ?, ?)
-                """, toAddress, subject, template.name(), jsonMapper.writeValueAsString(payload));
+                INSERT INTO email_deliveries (to_address, subject, template, payload, payment_id)
+                VALUES (?, ?, ?, ?, ?)
+                """, toAddress, subject, template.name(), jsonMapper.writeValueAsString(payload), paymentId);
     }
 }

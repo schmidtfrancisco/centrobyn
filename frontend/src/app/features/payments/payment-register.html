@@ -1,0 +1,432 @@
+@let focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+@let linkButton =
+  'inline-flex flex-none cursor-pointer items-center gap-1 font-semibold whitespace-nowrap hover:underline ' +
+  focusRing;
+@let badge =
+  'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap';
+@let alertBox =
+  'flex items-start gap-2 rounded-md border border-danger-border bg-danger-bg p-3 text-sm text-danger';
+@let cardTitle = 'flex items-center gap-2 border-b px-6 py-3.5 text-sm font-semibold';
+@let chargeRow = 'grid grid-cols-[16px_72px_minmax(0,1fr)_88px_104px] items-center gap-x-3 px-3';
+
+@if (receipt(); as receipt) {
+  @let payer = member()!;
+  <app-payment-receipt
+    [payment]="receipt.payment"
+    [member]="{
+      firstName: payer.person.firstName,
+      lastName: payer.person.lastName,
+      memberNumber: payer.memberNumber,
+    }"
+    [lines]="receipt.lines"
+    (another)="startOver()"
+  />
+} @else {
+  <!-- Encabezado -->
+  <div class="flex items-center gap-4">
+    <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
+      <svg lucideBanknote [size]="24" aria-hidden="true"></svg>
+    </span>
+    <div class="flex flex-col gap-1">
+      <h1 class="text-3xl font-semibold tracking-title">Registrar pago</h1>
+      <div class="text-sm text-neutral-500">
+        Buscá el socio, elegí los cargos a cobrar y confirmá el cobro.
+      </div>
+    </div>
+  </div>
+
+  @if (forbidden()) {
+    <div role="alert" [class]="alertBox">
+      <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+      <span>No tenés permiso para registrar cobros.</span>
+    </div>
+  } @else {
+    <div
+      class="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-start gap-6"
+      [attr.inert]="saving() ? '' : null"
+    >
+      <!-- Socio y sus cargos pendientes -->
+      <div class="flex min-w-0 flex-col gap-4">
+        <app-payment-member-search #search (selected)="loadMember($event.id)" />
+
+        @switch (memberStatus()) {
+          @case ('loading') {
+            <div role="status" class="flex items-center gap-2 py-2 text-sm text-neutral-500">
+              <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+              Cargando los cargos del socio…
+            </div>
+          }
+          @case ('not-found') {
+            <p role="alert" class="text-sm text-danger">
+              No encontramos ese socio. Buscalo por nombre, documento o número.
+            </p>
+          }
+          @case ('error') {
+            <div role="alert" class="flex items-center justify-between gap-4">
+              <p class="text-sm text-danger">No pudimos cargar los cargos del socio.</p>
+              <button type="button" [class]="linkButton + ' text-sm'" (click)="retryMember()">
+                <svg lucideRefreshCw [size]="14" aria-hidden="true"></svg>
+                Reintentar
+              </button>
+            </div>
+          }
+        }
+
+        @if (search.status() === 'idle' && member(); as member) {
+          <section
+            aria-labelledby="payment-member"
+            class="overflow-hidden rounded-lg border bg-white"
+          >
+            <div
+              class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3.5"
+              [class.border-b]="rows().length > 0"
+            >
+              <div class="flex min-w-0 items-center gap-2">
+                <h2 id="payment-member" class="text-sm font-semibold wrap-anywhere">
+                  {{ formatPerson(member.person) }}
+                </h2>
+                @if (member.status === 'INACTIVE') {
+                  <span [class]="badge + ' border-neutral-200 bg-neutral-100 text-neutral-600'">
+                    <svg lucidePower [size]="14" aria-hidden="true"></svg>
+                    Inactivo
+                  </span>
+                }
+              </div>
+              <div class="text-xs text-neutral-500 tabular-nums">{{ memberDetail() }}</div>
+            </div>
+
+            @if (rows().length > 0) {
+              <div role="table" aria-labelledby="payment-member">
+                <div
+                  role="row"
+                  [class]="chargeRow + ' subsection-title h-10 border-b bg-neutral-100'"
+                >
+                  <div role="columnheader" class="flex">
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-label="Agregar todos los cargos"
+                      [attr.aria-checked]="allAdded()"
+                      [disabled]="!canAddAny()"
+                      [class]="
+                        'flex size-4 items-center justify-center rounded-xs border text-white enabled:cursor-pointer disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 ' +
+                        focusRing +
+                        (allAdded() === 'false'
+                          ? ' border-neutral-300 bg-white enabled:hover:border-neutral-900'
+                          : ' border-neutral-900 bg-neutral-900')
+                      "
+                      (click)="toggleAll()"
+                    >
+                      @switch (allAdded()) {
+                        @case ('true') {
+                          <svg lucideCheck [size]="12" aria-hidden="true"></svg>
+                        }
+                        @case ('mixed') {
+                          <svg lucideMinus [size]="12" aria-hidden="true"></svg>
+                        }
+                      }
+                    </button>
+                  </div>
+                  <div role="columnheader">Período</div>
+                  <div role="columnheader">Concepto</div>
+                  <div role="columnheader" class="text-right">Importe</div>
+                  <div role="columnheader" class="text-right">Vence</div>
+                </div>
+                @for (row of rows(); track row.charge.id) {
+                  @let charge = row.charge;
+                  <div
+                    role="row"
+                    [class]="
+                      chargeRow +
+                      ' border-b border-neutral-100 py-3 text-sm tabular-nums last:border-b-0 ' +
+                      (charge.inDebit
+                        ? 'text-neutral-400'
+                        : row.added
+                          ? 'bg-neutral-50 text-neutral-700'
+                          : 'text-neutral-700 hover:bg-neutral-100')
+                    "
+                  >
+                    <div role="cell" class="flex">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        [attr.aria-label]="'Agregar ' + chargeLabel(charge)"
+                        [attr.aria-checked]="row.added"
+                        [disabled]="charge.inDebit"
+                        [class]="
+                          'flex size-4 items-center justify-center rounded-xs border text-white enabled:cursor-pointer disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 ' +
+                          focusRing +
+                          (row.added
+                            ? ' border-neutral-900 bg-neutral-900'
+                            : ' border-neutral-300 bg-white enabled:hover:border-neutral-900')
+                        "
+                        (click)="toggle(charge)"
+                      >
+                        @if (row.added) {
+                          <svg lucideCheck [size]="12" aria-hidden="true"></svg>
+                        }
+                      </button>
+                    </div>
+                    <div role="cell">{{ shortPeriod(charge.period) }}</div>
+                    <div role="cell" class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                      <span class="text-pretty wrap-anywhere">{{ chargeConcept(charge) }}</span>
+                      @if (charge.inDebit) {
+                        <span
+                          title="Se cobra por débito automático este mes"
+                          [class]="badge + ' border-neutral-200 bg-neutral-100 text-neutral-600'"
+                        >
+                          <svg lucideRepeat [size]="14" aria-hidden="true"></svg>
+                          En débito del mes
+                        </span>
+                      } @else if (row.added) {
+                        <span [class]="badge + ' border-success-border bg-success-bg text-success'">
+                          <svg lucideCircleCheck [size]="14" aria-hidden="true"></svg>
+                          Agregado
+                        </span>
+                      }
+                    </div>
+                    <div role="cell" class="text-right" [class.text-neutral-900]="!charge.inDebit">
+                      {{ formatMoney(charge.amount) }}
+                    </div>
+                    <div role="cell" class="text-right">{{ formatDate(charge.dueDate) }}</div>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-4">
+        <!-- Cargos agregados -->
+        <section aria-labelledby="payment-added" class="overflow-hidden rounded-lg border bg-white">
+          <h2 id="payment-added" [class]="cardTitle">
+            <svg lucideFileText [size]="16" aria-hidden="true"></svg>
+            Cargos agregados
+          </h2>
+          @for (charge of added(); track charge.id) {
+            <div
+              data-testid="added-charge"
+              class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 border-neutral-100 px-6 py-3 text-sm"
+              [class.border-b]="!$last"
+            >
+              <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-neutral-700">
+                <span class="text-pretty wrap-anywhere">{{ chargeLabel(charge) }}</span>
+                @if (rejections()[charge.id]; as reason) {
+                  <span [class]="badge + ' border-danger-border bg-danger-bg text-danger'">
+                    <svg lucideCircleX [size]="14" aria-hidden="true"></svg>
+                    {{ reason === 'in-debit' ? 'En débito del mes' : 'Ya no está pendiente' }}
+                  </span>
+                }
+              </div>
+              <div class="text-right tabular-nums">{{ formatMoney(charge.amount) }}</div>
+              <button
+                type="button"
+                [class]="linkButton + ' text-sm'"
+                [attr.aria-label]="'Quitar ' + chargeLabel(charge)"
+                (click)="remove(charge.id)"
+              >
+                <svg lucideX [size]="14" aria-hidden="true"></svg>
+                Quitar
+              </button>
+            </div>
+          } @empty {
+            <div class="flex flex-col items-center gap-2 px-6 py-8 text-center">
+              <span
+                class="flex size-9 items-center justify-center rounded-full bg-neutral-100 text-neutral-600"
+              >
+                <svg lucideFileText [size]="16" aria-hidden="true"></svg>
+              </span>
+              <div class="text-sm text-pretty text-neutral-500">
+                {{
+                  member()
+                    ? 'Todavía no agregaste ningún cargo. Marcá los cargos a cobrar.'
+                    : 'Todavía no agregaste ningún cargo. Buscá un socio y marcá los cargos a cobrar.'
+                }}
+              </div>
+            </div>
+          }
+          <div class="flex flex-col gap-1 border-t px-6 py-3">
+            <div class="flex items-center justify-between gap-3">
+              <div class="text-sm font-semibold">Total</div>
+              <div
+                data-testid="payment-total"
+                aria-live="polite"
+                class="text-base font-semibold tabular-nums"
+              >
+                {{ formatMoney(total()) }}
+              </div>
+            </div>
+            @if (added().length > 0) {
+              <div data-testid="payment-summary" class="pt-1 text-xs text-neutral-500">
+                <div>A nombre de: {{ payerName() }}</div>
+                <div class="tabular-nums">Fecha: {{ dateText() || '—' }}</div>
+              </div>
+            }
+          </div>
+        </section>
+
+        <!-- Datos del pago -->
+        <section aria-labelledby="payment-data" class="rounded-lg border bg-white">
+          <h2 id="payment-data" [class]="cardTitle">
+            <svg lucideBanknote [size]="16" aria-hidden="true"></svg>
+            Datos del pago
+          </h2>
+          <div class="flex flex-col gap-4 p-6">
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-3">
+                <label for="payment-payer" class="field-label">Pagador</label>
+                @if (member() && !changingPayer()) {
+                  <button
+                    type="button"
+                    aria-label="Cambiar pagador"
+                    [class]="linkButton + ' text-xs'"
+                    (click)="changingPayer.set(true)"
+                  >
+                    <svg lucideRotateCcw [size]="14" aria-hidden="true"></svg>
+                    Cambiar
+                  </button>
+                }
+              </div>
+              @if (changingPayer()) {
+                <app-payer-search
+                  inputId="payment-payer"
+                  (selected)="choosePayer($event)"
+                  (cancelled)="changingPayer.set(false)"
+                />
+              } @else {
+                <input
+                  id="payment-payer"
+                  type="text"
+                  readonly
+                  aria-describedby="payment-payer-help"
+                  placeholder="Se sugiere al elegir el socio"
+                  class="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm outline-none focus:border-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:placeholder:text-neutral-400"
+                  [disabled]="!member()"
+                  [value]="member() ? payerName() : ''"
+                />
+                <div id="payment-payer-help" class="help-text text-pretty">
+                  @switch (payerStatus()) {
+                    @case ('loading') {
+                      Buscando a quién sugerir…
+                    }
+                    @case ('error') {
+                      <span role="alert" class="text-danger">
+                        No pudimos sugerir el pagador. Elegilo con «Cambiar».
+                      </span>
+                    }
+                    @default {
+                      {{ payerHelp() }}
+                    }
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <label for="payment-date" class="field-label">Fecha</label>
+              <app-date-field
+                inputId="payment-date"
+                label="la fecha del pago"
+                describedBy="payment-date-error"
+                [max]="today"
+                [value]="dateText()"
+                [invalid]="dateError() !== null"
+                (valueChange)="editDate($event)"
+              />
+              <app-field-error
+                aria-live="polite"
+                errorId="payment-date-error"
+                [message]="dateError()"
+              />
+            </div>
+
+            @if (optionsStatus() === 'error') {
+              <div role="alert" class="flex items-center justify-between gap-4">
+                <p class="text-sm text-danger">
+                  No pudimos cargar los medios de pago y las cuentas.
+                </p>
+                <button type="button" [class]="linkButton + ' text-sm'" (click)="loadOptions()">
+                  <svg lucideRefreshCw [size]="14" aria-hidden="true"></svg>
+                  Reintentar
+                </button>
+              </div>
+            }
+
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <span id="payment-method-label" class="field-label">Medio de pago</span>
+              <app-option-select
+                labelId="payment-method-label"
+                describedBy="payment-method-error"
+                placeholder="Elegí un medio de pago"
+                emptyText="No hay medios de pago activos."
+                [options]="methodOptions()"
+                [value]="method()?.id ?? null"
+                [currentLabel]="method()?.name ?? null"
+                [disabled]="optionsStatus() !== 'ready'"
+                [invalid]="methodError() !== null"
+                (changed)="chooseMethod($event)"
+              />
+              <app-field-error
+                aria-live="polite"
+                errorId="payment-method-error"
+                [message]="methodError()"
+              />
+            </div>
+
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <span id="payment-account-label" class="field-label">Cuenta</span>
+              <app-option-select
+                labelId="payment-account-label"
+                describedBy="payment-account-help"
+                emptyText="No hay cuentas activas para ese medio."
+                [placeholder]="method() ? 'Elegí una cuenta' : 'Elegí primero el medio de pago'"
+                [options]="accountOptions()"
+                [value]="account()?.id ?? null"
+                [currentLabel]="account()?.name ?? null"
+                [disabled]="method() === null"
+                [invalid]="accountError() !== null"
+                (changed)="chooseAccount($event)"
+              />
+              @if (accountError(); as message) {
+                <app-field-error
+                  aria-live="polite"
+                  errorId="payment-account-help"
+                  [message]="message"
+                />
+              } @else if (accountHelp(); as help) {
+                <div id="payment-account-help" class="help-text text-pretty">{{ help }}</div>
+              }
+            </div>
+          </div>
+        </section>
+
+        @if (alert(); as message) {
+          <div role="alert" [class]="alertBox">
+            <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+            <span class="text-pretty">{{ message }}</span>
+          </div>
+        }
+
+        <button
+          type="button"
+          [disabled]="!canConfirm()"
+          [class]="
+            'flex h-10 w-full items-center justify-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold text-white enabled:cursor-pointer enabled:hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50 ' +
+            focusRing
+          "
+          (click)="confirm()"
+        >
+          @if (saving()) {
+            <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+            Registrando cobro…
+          } @else {
+            <svg lucideBanknote [size]="16" aria-hidden="true"></svg>
+            <span class="tabular-nums">Confirmar cobro · {{ formatMoney(total()) }}</span>
+          }
+        </button>
+      </div>
+    </div>
+  }
+}

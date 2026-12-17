@@ -15,6 +15,8 @@ import ar.org.centroblancoynegro.gestion.familygroups.FamilyGroupController;
 import ar.org.centroblancoynegro.gestion.financialaccounts.FinancialAccountController;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryController;
 import ar.org.centroblancoynegro.gestion.members.MemberController;
+import ar.org.centroblancoynegro.gestion.paymentmethods.PaymentMethodController;
+import ar.org.centroblancoynegro.gestion.payments.PaymentController;
 import ar.org.centroblancoynegro.gestion.teachers.TeacherController;
 import ar.org.centroblancoynegro.gestion.thirdparties.ThirdPartyController;
 import ar.org.centroblancoynegro.gestion.users.UserController;
@@ -111,6 +113,8 @@ public class SecurityConfig {
         String billableConcepts = BillableConceptController.PATH;
         String enrollments = EnrollmentController.PATH;
         String billingPeriods = BillingPeriodController.PATH;
+        String payments = PaymentController.PATH;
+        String paymentMethods = PaymentMethodController.PATH;
         http
                 .authenticationManager(new ProviderManager(
                         authenticationProvider(userDetailsService, passwordEncoder)))
@@ -150,6 +154,9 @@ public class SecurityConfig {
                                 .hasAnyRole("ADMIN", "STAFF")
                         // Períodos de facturación (US-48): secretaría y administrador.
                         .requestMatchers(billingPeriods, billingPeriods + "/**")
+                                .hasAnyRole("ADMIN", "STAFF")
+                        // Cobros y los medios con que se cobra (US-51): secretaría y administrador.
+                        .requestMatchers(payments, payments + "/**", paymentMethods, paymentMethods + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
                         // Terceros (US-64): los administra la secretaría; el contador los ve.
                         .requestMatchers(HttpMethod.GET, thirdParties, thirdParties + "/**")

@@ -6,6 +6,7 @@ import ar.org.centroblancoynegro.gestion.charges.ChargeIssueDtos.IssueRequest;
 import ar.org.centroblancoynegro.gestion.charges.ChargeIssueDtos.IssuedCharge;
 import ar.org.centroblancoynegro.gestion.charges.ChargeIssueDtos.PreviewResponse;
 import ar.org.centroblancoynegro.gestion.members.MemberController;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -36,10 +38,16 @@ public class MemberChargeController {
         this.issues = issues;
     }
 
-    /** Todos los pendientes, del período más viejo al más reciente, con el total adeudado. */
+    /**
+     * Todos los pendientes, del período más viejo al más reciente, con el total
+     * adeudado. {@code paidOn}: la fecha del cobro, para sugerir el pagador (US-51);
+     * sin ella, hoy.
+     */
     @GetMapping("/pending")
-    public PendingChargesResponse pending(@PathVariable Integer memberId) {
-        return service.pending(memberId);
+    public PendingChargesResponse pending(@PathVariable Integer memberId,
+                                          @RequestParam(required = false)
+                                          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate paidOn) {
+        return service.pending(memberId, paidOn);
     }
 
     /** Pagados y anulados, de a 5. {@code direction}: asc o desc (por defecto). {@code page} empieza en 0. */

@@ -46,15 +46,20 @@ function pendingCharge(
   amount: number,
   dueDate: string,
 ): PendingCharge {
-  return { id, period: { year, month }, description, amount, dueDate };
+  return { id, period: { year, month }, description, amount, dueDate, inDebit: false };
 }
 
 const NOVEMBER = pendingCharge(1, 2025, 11, 'Cuota social', 11500, '2025-11-10');
 const AUGUST = pendingCharge(2, 2026, 8, 'Cuota social', 11500, '2026-08-10');
 const RAFFLE = pendingCharge(3, 2026, 9, 'Rifa aniversario', 11600, '2026-09-20');
 
-const DEBT: PendingCharges = { items: [NOVEMBER, AUGUST, RAFFLE], totalDue: 34600, billedTo: null };
-const UP_TO_DATE: PendingCharges = { items: [], totalDue: 0, billedTo: null };
+const DEBT: PendingCharges = {
+  items: [NOVEMBER, AUGUST, RAFFLE],
+  totalDue: 34600,
+  billedTo: null,
+  suggestedPayer: null,
+};
+const UP_TO_DATE: PendingCharges = { items: [], totalDue: 0, billedTo: null, suggestedPayer: null };
 
 function paid(id: number, month: number, amount: number, paidOn: string): HistoryCharge {
   return {

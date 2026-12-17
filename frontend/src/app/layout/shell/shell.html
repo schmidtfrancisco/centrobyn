@@ -1,5 +1,6 @@
-<div class="flex h-dvh">
-  <aside class="flex w-[220px] flex-none flex-col border-r bg-white">
+<!-- Al imprimir va solo el contenido de la pantalla. -->
+<div class="flex h-dvh print:block print:h-auto">
+  <aside class="flex w-[220px] flex-none flex-col border-r bg-white print:hidden">
     <div class="flex items-center gap-3 border-b p-4">
       <img src="logo.png" alt="" class="block size-8 flex-none" />
       <div class="flex flex-col">
@@ -46,8 +47,10 @@
     </nav>
   </aside>
 
-  <main class="flex min-w-0 flex-1 flex-col overflow-y-auto px-8 py-6 gap-3">
-    <div class="flex items-start justify-between gap-6">
+  <main
+    class="flex min-w-0 flex-1 flex-col overflow-y-auto px-8 py-6 gap-3 print:block print:overflow-visible print:p-0"
+  >
+    <div class="flex items-start justify-between gap-6 print:hidden">
       <div class="text-xs text-neutral-400">{{ breadcrumb() }}</div>
       @if (user(); as user) {
         <div class="flex items-center gap-3">

@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Respuestas de {@code /api/members/{memberId}/charges} (US-47). */
+/** Respuestas de {@code /api/members/{memberId}/charges} (US-47 y US-51). */
 public final class ChargeDtos {
 
     private ChargeDtos() {
@@ -29,9 +29,15 @@ public final class ChargeDtos {
      *
      * @param dueDate el vencimiento efectivo: el propio del cargo si lo tiene,
      *                si no el del período
+     * @param inDebit está en un lote de débito presentado y sin respuesta: no se
+     *                puede cobrar en el club (US-51)
      */
     public record PendingCharge(Long id, Period period, String description, BigDecimal amount,
-                                LocalDate dueDate) {
+                                LocalDate dueDate, boolean inDebit) {
+    }
+
+    /** A nombre de quién se propone el recibo (US-51). {@code id} es el de la persona. */
+    public record SuggestedPayer(Integer id, String firstName, String lastName) {
     }
 
     /**
@@ -39,8 +45,11 @@ public final class ChargeDtos {
      *
      * @param totalDue la suma de los pendientes
      * @param billedTo el responsable primario si el socio es menor; si no, {@code null}
+     * @param suggestedPayer el socio si es mayor; si es menor, su responsable primario
+     *                       o {@code null} si no tiene
      */
-    public record PendingChargesResponse(List<PendingCharge> items, BigDecimal totalDue, BilledTo billedTo) {
+    public record PendingChargesResponse(List<PendingCharge> items, BigDecimal totalDue, BilledTo billedTo,
+                                         SuggestedPayer suggestedPayer) {
     }
 
     /**

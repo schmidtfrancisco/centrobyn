@@ -140,7 +140,7 @@ describe('MemberProfilePage', () => {
     }
     // La de cuotas y pagos, sus cargos pendientes (US-47).
     for (const request of http.match((r) => r.url.endsWith('/charges/pending'))) {
-      request.flush({ items: [], totalDue: 0, billedTo: null });
+      request.flush({ items: [], totalDue: 0, billedTo: null, suggestedPayer: null });
     }
     await settle();
   }

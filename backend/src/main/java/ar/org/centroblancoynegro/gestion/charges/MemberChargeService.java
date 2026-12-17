@@ -4,6 +4,7 @@ import ar.org.centroblancoynegro.gestion.charges.ChargeDtos.BilledTo;
 import ar.org.centroblancoynegro.gestion.charges.ChargeDtos.ChargeHistoryPage;
 import ar.org.centroblancoynegro.gestion.charges.ChargeDtos.PendingCharge;
 import ar.org.centroblancoynegro.gestion.charges.ChargeDtos.PendingChargesResponse;
+import ar.org.centroblancoynegro.gestion.charges.ChargeDtos.SuggestedPayer;
 import ar.org.centroblancoynegro.gestion.charges.MemberChargeQueryRepository.MemberRow;
 import ar.org.centroblancoynegro.gestion.members.MemberRegistrationService;
 import ar.org.centroblancoynegro.gestion.web.ApiException;
@@ -41,18 +42,32 @@ public class MemberChargeService {
      * Si el socio es menor hoy (en la zona del club), se informa a su responsable
      * primario actual, a cuyo nombre quedan los cargos. Sin fecha de nacimiento
      * no se lo trata como menor, igual que en el resto del sistema.
+     *
+     * <p>El pagador sugerido depende de la edad a la fecha del pago, que puede no
+     * ser hoy.
+     *
+     * @param paidOn {@code null}: hoy
      */
     @Transactional(readOnly = true)
-    public PendingChargesResponse pending(Integer memberId) {
+    public PendingChargesResponse pending(Integer memberId, LocalDate paidOn) {
         MemberRow member = requireMember(memberId);
         List<PendingCharge> items = queries.pending(memberId);
         BigDecimal totalDue = items.stream()
                 .map(PendingCharge::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BilledTo billedTo = MemberRegistrationService.isMinor(member.birthDate(), LocalDate.now(clock))
-                ? queries.primaryGuardian(memberId).orElse(null)
-                : null;
-        return new PendingChargesResponse(items, totalDue, billedTo);
+        LocalDate today = LocalDate.now(clock);
+        BilledTo guardian = queries.primaryGuardian(memberId).orElse(null);
+        BilledTo billedTo = MemberRegistrationService.isMinor(member.birthDate(), today) ? guardian : null;
+        return new PendingChargesResponse(items, totalDue, billedTo,
+                suggestedPayer(member, guardian, paidOn == null ? today : paidOn));
+    }
+
+    private static SuggestedPayer suggestedPayer(MemberRow member, BilledTo guardian, LocalDate paidOn) {
+        if (!MemberRegistrationService.isMinor(member.birthDate(), paidOn)) {
+            return new SuggestedPayer(member.personId(), member.firstName(), member.lastName());
+        }
+        return guardian == null ? null
+                : new SuggestedPayer(guardian.id(), guardian.firstName(), guardian.lastName());
     }
 
     /**

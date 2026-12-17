@@ -32,6 +32,13 @@ public class ClubSettingsRepository {
             WHERE id = 1
             """;
 
+    private static final String NEXT_DESK_RECEIPT = """
+            UPDATE club_settings
+            SET last_desk_receipt_number = last_desk_receipt_number + 1
+            WHERE id = 1
+            RETURNING last_desk_receipt_number
+            """;
+
     private static final String CATEGORY = "SELECT id, name, is_active FROM member_categories WHERE id = ?";
 
     /**
@@ -110,6 +117,19 @@ public class ClubSettingsRepository {
         jdbc.update(UPDATE, settings.clubName(), settings.gracePeriodDays(), settings.paymentDueDay(),
                 settings.morosityProlongedDays(), settings.fullMemberCategoryId(), settings.enrollmentConceptId(),
                 settings.lastDeskReceipt(), settings.lastCollectorReceipt(), settings.lastIncomeReceipt());
+    }
+
+    /**
+     * Toma el número siguiente del talonario de secretaría. La fila queda
+     * bloqueada hasta el final de la transacción: otro cobro espera y toma el
+     * que sigue; si este falla, el contador vuelve atrás.
+     */
+    public long nextDeskReceipt() {
+        Long number = jdbc.queryForObject(NEXT_DESK_RECEIPT, Long.class);
+        if (number == null) {
+            throw new IllegalStateException("No hay configuración del club");
+        }
+        return number;
     }
 
     public Optional<Category> findCategory(int id) {

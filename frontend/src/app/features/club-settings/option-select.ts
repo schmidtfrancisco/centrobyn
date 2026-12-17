@@ -1,11 +1,21 @@
 import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
-import { LucideCheck, LucideChevronDown, LucideLock, LucidePower } from '@lucide/angular';
+import {
+  LucideCheck,
+  LucideChevronDown,
+  LucideDynamicIcon,
+  LucideLock,
+  LucidePower,
+  type LucideIcon,
+} from '@lucide/angular';
 
 export interface SelectOption {
   id: number;
   label: string;
   /** Dato a la derecha de la opción (por ejemplo, el precio). */
   detail?: string;
+  icon?: LucideIcon;
+  /** Aclaración debajo del nombre, en la lista. */
+  help?: string;
 }
 
 /**
@@ -16,9 +26,9 @@ export interface SelectOption {
  */
 @Component({
   selector: 'app-option-select',
-  imports: [LucideCheck, LucideChevronDown, LucideLock, LucidePower],
+  imports: [LucideCheck, LucideChevronDown, LucideDynamicIcon, LucideLock, LucidePower],
   host: {
-    class: 'relative block w-80',
+    class: 'relative block',
     '(document:mousedown)': 'onDocumentMouseDown($event)',
   },
   template: `
@@ -45,6 +55,9 @@ export interface SelectOption {
     >
       <span class="flex min-w-0 flex-1 items-center gap-2">
         @if (selectedLabel(); as label) {
+          @if (selectedIcon(); as icon) {
+            <svg [lucideIcon]="icon" [size]="16" aria-hidden="true" class="flex-none"></svg>
+          }
           <span class="truncate" [class]="disabled() ? 'text-neutral-400' : 'text-neutral-900'">
             {{ label }}
           </span>
@@ -82,13 +95,21 @@ export interface SelectOption {
           <div
             role="option"
             [attr.aria-selected]="option.id === value()"
-            class="flex h-9 flex-none cursor-pointer items-center gap-3 rounded-md px-3 text-sm"
+            class="flex min-h-9 flex-none cursor-pointer items-center gap-3 rounded-md px-3 py-1 text-sm"
             [class.bg-neutral-100]="active() === i"
             (mouseenter)="active.set(i)"
             (mousedown)="$event.preventDefault()"
             (click)="choose(option)"
           >
-            <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
+            @if (option.icon; as icon) {
+              <svg [lucideIcon]="icon" [size]="16" aria-hidden="true" class="flex-none"></svg>
+            }
+            <span class="min-w-0 flex-1 truncate">
+              {{ option.label }}
+              @if (option.help) {
+                <span class="block truncate text-xs text-neutral-500">{{ option.help }}</span>
+              }
+            </span>
             @if (option.detail) {
               <span class="whitespace-nowrap text-neutral-500">{{ option.detail }}</span>
             }
@@ -127,6 +148,10 @@ export class OptionSelect {
 
   protected readonly selectedLabel = computed(
     () => this.options().find((o) => o.id === this.value())?.label ?? this.currentLabel(),
+  );
+
+  protected readonly selectedIcon = computed(
+    () => this.options().find((o) => o.id === this.value())?.icon,
   );
 
   protected toggle(): void {

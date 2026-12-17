@@ -26,13 +26,14 @@ public class MemberChargeQueryRepository {
     /** Todos, sin paginar: son deuda viva. Del período más viejo al más reciente. */
     private static final String PENDING = """
             SELECT c.id, bp.year, bp.month, c.description, c.amount,
-                   COALESCE(c.due_date, bp.due_date) AS due_date
+                   COALESCE(c.due_date, bp.due_date) AS due_date,
+                   %s AS in_debit
             FROM charges c
             JOIN billing_periods bp ON bp.id = c.billing_period_id
             WHERE c.member_id = :memberId
               AND c.status = 'PENDING'
             ORDER BY bp.year, bp.month, c.id
-            """;
+            """.formatted(DebitLock.CONDITION);
 
     /** Pagados y anulados. El orden ({@code %s}) se completa con ASC o DESC, nunca con lo que manda el cliente. */
     private static final String HISTORY = """
@@ -54,8 +55,8 @@ public class MemberChargeQueryRepository {
               AND c.status IN ('PAID', 'CANCELLED')
             """;
 
-    private static final String BIRTH_DATE = """
-            SELECT p.birth_date
+    private static final String MEMBER = """
+            SELECT p.id AS person_id, p.first_name, p.last_name, p.birth_date
             FROM members m
             JOIN people p ON p.id = m.person_id
             WHERE m.id = :memberId
@@ -81,7 +82,8 @@ public class MemberChargeQueryRepository {
                 period(rs),
                 rs.getString("description"),
                 rs.getBigDecimal("amount"),
-                rs.getDate("due_date").toLocalDate()));
+                rs.getDate("due_date").toLocalDate(),
+                rs.getBoolean("in_debit")));
     }
 
     public List<HistoryCharge> history(int memberId, boolean ascending, int page, int size) {
@@ -111,13 +113,17 @@ public class MemberChargeQueryRepository {
     }
 
     /** Lo que hace falta saber del socio para decidir a quién se le reclama. */
-    public record MemberRow(LocalDate birthDate) {
+    public record MemberRow(Integer personId, String firstName, String lastName, LocalDate birthDate) {
     }
 
     /** Vacío si el socio no existe. La fecha de nacimiento puede no estar cargada. */
     public Optional<MemberRow> member(int memberId) {
-        return jdbc.query(BIRTH_DATE, Map.of("memberId", memberId),
-                        (rs, row) -> new MemberRow(localDate(rs, "birth_date")))
+        return jdbc.query(MEMBER, Map.of("memberId", memberId),
+                        (rs, row) -> new MemberRow(
+                                rs.getInt("person_id"),
+                                rs.getString("first_name"),
+                                rs.getString("last_name"),
+                                localDate(rs, "birth_date")))
                 .stream().findFirst();
     }
 

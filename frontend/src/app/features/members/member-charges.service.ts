@@ -16,6 +16,8 @@ export interface PendingCharge {
   amount: number;
   /** El vencimiento efectivo: el propio del cargo si lo tiene, si no el del período. */
   dueDate: string;
+  /** Está en el débito automático del mes: no se puede cobrar a mano. */
+  inDebit: boolean;
 }
 
 /** El responsable primario a cuyo nombre quedan los cargos de un socio menor. */
@@ -35,6 +37,8 @@ export interface PendingCharges {
   totalDue: number;
   /** Solo si el socio es menor. */
   billedTo: BilledTo | null;
+  /** A nombre de quién conviene cobrar: el socio o, si es menor, su responsable primario. */
+  suggestedPayer: { id: number; firstName: string; lastName: string } | null;
 }
 
 /** Un cargo pagado o anulado. */
@@ -67,9 +71,12 @@ export type HistoryDirection = 'asc' | 'desc';
 export class MemberChargesService {
   private readonly http = inject(HttpClient);
 
-  pending(memberId: number): Promise<PendingCharges> {
+  /** Con `paidOn` (`AAAA-MM-DD`), el pagador sugerido es según la edad a esa fecha, y no a hoy. */
+  pending(memberId: number, paidOn?: string): Promise<PendingCharges> {
     return firstValueFrom(
-      this.http.get<PendingCharges>(`/api/members/${memberId}/charges/pending`),
+      this.http.get<PendingCharges>(`/api/members/${memberId}/charges/pending`, {
+        params: paidOn ? { paidOn } : {},
+      }),
     );
   }
 

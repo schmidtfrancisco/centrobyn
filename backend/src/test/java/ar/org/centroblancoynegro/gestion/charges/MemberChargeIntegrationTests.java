@@ -125,16 +125,17 @@ class MemberChargeIntegrationTests {
                         {"items": [
                            {"id": %d, "period": {"year": 2091, "month": 11},
                             "description": "Cuota social - Noviembre 2091", "amount": 11500.00,
-                            "dueDate": "2091-11-10"},
+                            "dueDate": "2091-11-10", "inDebit": false},
                            {"id": %d, "period": {"year": 2092, "month": 8},
                             "description": "Cuota social - Agosto 2092", "amount": 11500.50,
-                            "dueDate": "2092-08-10"},
+                            "dueDate": "2092-08-10", "inDebit": false},
                            {"id": %d, "period": {"year": 2092, "month": 9},
                             "description": "Rifa aniversario", "amount": 11600.00,
-                            "dueDate": "2092-09-20"}],
+                            "dueDate": "2092-09-20", "inDebit": false}],
                          "totalDue": 34600.50,
-                         "billedTo": null}
-                        """.formatted(november, august, raffle), JsonCompareMode.STRICT));
+                         "billedTo": null,
+                         "suggestedPayer": {"id": %d, "firstName": "Socio", "lastName": "US-47"}}
+                        """.formatted(november, august, raffle, memberPersonId), JsonCompareMode.STRICT));
     }
 
     @Test
@@ -165,8 +166,9 @@ class MemberChargeIntegrationTests {
         pending(staff)
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {"items": [], "totalDue": 0, "billedTo": null}
-                        """, JsonCompareMode.STRICT));
+                        {"items": [], "totalDue": 0, "billedTo": null,
+                         "suggestedPayer": {"id": %d, "firstName": "Socio", "lastName": "US-47"}}
+                        """.formatted(memberPersonId), JsonCompareMode.STRICT));
     }
 
     @Test
@@ -199,8 +201,9 @@ class MemberChargeIntegrationTests {
                 .andExpect(content().json("""
                         {"items": [], "totalDue": 0,
                          "billedTo": {"id": %d, "firstName": "Gabriela Noemí", "lastName": "Bianchi",
-                                      "relationship": "Madre"}}
-                        """.formatted(mother), JsonCompareMode.STRICT));
+                                      "relationship": "Madre"},
+                         "suggestedPayer": {"id": %d, "firstName": "Gabriela Noemí", "lastName": "Bianchi"}}
+                        """.formatted(mother, mother), JsonCompareMode.STRICT));
     }
 
     @Test
