@@ -1,0 +1,20 @@
+# Salida de builds locales (el contenedor compila su propio jar)
+target/
+
+# Control de versiones e IDEs
+.git/
+.gitignore
+.idea/
+*.iml
+.vscode/
+
+# Secretos y archivos locales
+.env
+*.log
+
+# Archivos de Docker (no hace falta mandarlos al contexto)
+Dockerfile
+.dockerignore
+
+# Docs generadas por Initializr
+HELP.md

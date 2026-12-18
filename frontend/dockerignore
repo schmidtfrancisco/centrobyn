@@ -1,0 +1,16 @@
+# Se reinstalan / regeneran dentro del contenedor
+node_modules/
+dist/
+.angular/
+
+# Control de versiones e IDEs
+.git/
+.gitignore
+.vscode/
+.idea/
+
+# Archivos de Docker
+Dockerfile
+.dockerignore
+
+*.log
