@@ -149,7 +149,7 @@ public class SecurityConfig {
                         // El buscador de personas lo puede usar cualquiera con sesión.
                         .requestMatchers(members, members + "/**", familyGroups, familyGroups + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
-                        // Inscripciones (US-29): secretaría y administrador.
+                        // Inscripciones (US-29 y US-30): secretaría y administrador.
                         .requestMatchers(enrollments, enrollments + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
                         // Períodos de facturación (US-48): secretaría y administrador.

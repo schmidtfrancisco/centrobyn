@@ -14,9 +14,13 @@ import {
 } from '@lucide/angular';
 import { DisciplineIcon } from '../../shared/discipline-icon/discipline-icon';
 import { formatDate } from '../../shared/format/date';
-import { EnrollmentAction, EnrollmentActionDialog } from './enrollment-action-dialog';
+import { EnrollmentEndDialog } from '../enrollments/enrollment-end-dialog';
+import { EnrollmentActionDialog } from './enrollment-action-dialog';
 import { MemberEnrollment, MemberEnrollmentsService } from './member-enrollments.service';
 import { MemberProfile } from './members.service';
+
+/** Lo que se puede hacer con una inscripción vigente desde su fila. */
+type EnrollmentAction = 'end' | 'change-fee';
 
 /**
  * Solapa Actividades de la ficha del socio (US-31): sus inscripciones
@@ -31,6 +35,7 @@ import { MemberProfile } from './members.service';
     RouterLink,
     DisciplineIcon,
     EnrollmentActionDialog,
+    EnrollmentEndDialog,
     LucideBadgeDollarSign,
     LucideCalendar,
     LucideCircleMinus,
@@ -260,12 +265,20 @@ import { MemberProfile } from './members.service';
     </ng-template>
 
     @if (dialog(); as current) {
-      <app-enrollment-action-dialog
-        [action]="current.action"
-        [member]="member()"
-        [enrollment]="current.enrollment"
-        (closed)="dialog.set(null)"
-      />
+      @if (current.action === 'end') {
+        <app-enrollment-end-dialog
+          [member]="member()"
+          [enrollment]="current.enrollment"
+          (changed)="load()"
+          (closed)="dialog.set(null)"
+        />
+      } @else {
+        <app-enrollment-action-dialog
+          [member]="member()"
+          [enrollment]="current.enrollment"
+          (closed)="dialog.set(null)"
+        />
+      }
     }
   `,
 })
@@ -308,7 +321,7 @@ export class MemberActivities implements OnInit {
     void this.load();
   }
 
-  /** También la llama la ficha, después de inscribirlo. */
+  /** También después de una baja y, desde la ficha, después de inscribirlo. */
   async load(): Promise<void> {
     const load = ++this.lastLoad;
     // Al mostrar u ocultar las cerradas, lo que ya se ve queda hasta que llega lo nuevo.

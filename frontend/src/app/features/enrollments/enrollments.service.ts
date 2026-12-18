@@ -34,12 +34,24 @@ export interface CreatedEnrollment {
   warnings: EnrollmentWarning[];
 }
 
-/** Cliente de `/api/enrollments` (US-29). Los errores llegan como Problem Details. */
+/** La inscripción con su fecha de baja; sigue activa si es posterior a hoy. */
+export type EndedEnrollment = Omit<CreatedEnrollment, 'endedOn' | 'concept' | 'warnings'> & {
+  endedOn: string;
+};
+
+/** Cliente de `/api/enrollments` (US-29 y US-30). Los errores llegan como Problem Details. */
 @Injectable({ providedIn: 'root' })
 export class EnrollmentsService {
   private readonly http = inject(HttpClient);
 
   create(request: CreateEnrollmentRequest): Promise<CreatedEnrollment> {
     return firstValueFrom(this.http.post<CreatedEnrollment>('/api/enrollments', request));
+  }
+
+  /** @param endedOn `AAAA-MM-DD`; reemplaza a la baja programada, si había una */
+  end(id: number, endedOn: string): Promise<EndedEnrollment> {
+    return firstValueFrom(
+      this.http.post<EndedEnrollment>(`/api/enrollments/${id}/end`, { endedOn }),
+    );
   }
 }

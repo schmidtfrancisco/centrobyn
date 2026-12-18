@@ -157,8 +157,36 @@ describe('GroupEnrollments', () => {
     await settle();
     expect(el.querySelector('[role="menu"]')).toBeNull();
     expect(dialog()!.getAttribute('aria-label')).toBe('Dar de baja la inscripción');
-    expect(clean(dialog())).toContain('Peralta, Juana · N° 0987');
-    expect(clean(dialog())).toContain('Pre-competitivo · Natación · Desde 14/03/2026');
+    expect(clean(dialog())).toContain('Peralta, Juana Socio N° 0987');
+    expect(clean(dialog())).toContain('Pre-competitivo');
+    expect(clean(dialog())).toContain('Natación Inscripto desde 14/03/2026');
+  });
+
+  it('al dar de baja vuelve a pedir la lista y avisa cuántos quedan', async () => {
+    await render(ACTIVE);
+    menuButton(rows()[1])!.click();
+    await settle();
+    el.querySelector<HTMLElement>('[role="menuitem"]')!.click();
+    await settle();
+    button('Dar de baja')!.click();
+    await settle();
+    http.expectOne('/api/enrollments/2/end').flush({});
+    await settle();
+    http.expectOne(URL).flush([ACTIVE[0]]);
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(cells()).toEqual(['Domínguez, Tomás | 1042 | 27/04/2026']);
+    expect(counts).toEqual([2, 1]);
+  });
+
+  it('con una baja programada, la misma acción cambia la fecha', async () => {
+    await render([enrollment(1, TOMAS, '2026-04-27', '2099-12-31', true)]);
+    menuButton(rows()[0])!.click();
+    await settle();
+    el.querySelector<HTMLElement>('[role="menuitem"]')!.click();
+    await settle();
+    expect(dialog()!.getAttribute('aria-label')).toBe('Cambiar la fecha de baja');
+    expect(clean(dialog())).toContain('Baja programada para el 31/12/2099');
   });
 
   it('el menú se cierra al hacer clic afuera o con Escape', async () => {

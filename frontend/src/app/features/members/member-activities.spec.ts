@@ -225,13 +225,31 @@ describe('MemberActivities', () => {
     button('Dar de baja la inscripción', await openMenu(1))!.click();
     await settle();
     expect(dialog()!.getAttribute('aria-label')).toBe('Dar de baja la inscripción');
-    expect(clean(dialog())).toContain('Sosa Bianchi, Rodrigo Emanuel · N° 1078');
-    expect(clean(dialog())).toContain('Cadetes B · Vóley · Desde 05/03/2024');
+    expect(clean(dialog())).toContain('Sosa Bianchi, Rodrigo Emanuel Socio N° 1078');
+    expect(clean(dialog())).toContain('Cadetes B');
+    expect(clean(dialog())).toContain('Vóley Inscripto desde 05/03/2024');
     expect(el.querySelector('[role="menu"]')).toBeNull();
 
-    button('Cerrar', dialog()!)!.click();
+    button('Cancelar', dialog()!)!.click();
     await settle();
     expect(dialog()).toBeNull();
+  });
+
+  it('al darla de baja vuelve a pedir la lista y avisa cuántas quedan', async () => {
+    await render([SWIMMING_YOUTH, VOLLEY_CADETS]);
+    const counts: number[] = [];
+    fixture.componentInstance.activeCount.subscribe((count) => counts.push(count));
+    button('Dar de baja la inscripción', await openMenu(1))!.click();
+    await settle();
+    button('Dar de baja', dialog()!)!.click();
+    await settle();
+    http.expectOne('/api/enrollments/11/end').flush({});
+    await settle();
+    http.expectOne(URL).flush([SWIMMING_YOUTH]);
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(rows('Inscripciones vigentes')).toEqual(['Escuela juvenil Natación Desde 12/08/2025']);
+    expect(counts).toEqual([1]);
   });
 
   it('modificar la tarifa abre el cambio con esa inscripción cargada', async () => {

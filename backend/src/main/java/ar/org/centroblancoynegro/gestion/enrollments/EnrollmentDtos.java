@@ -107,4 +107,22 @@ public final class EnrollmentDtos {
             ConceptReference concept,
             List<EnrollmentWarning> warnings) {
     }
+
+    /** @param endedOn el primer día en que ya no está inscripto; puede ser futuro */
+    public record EndEnrollmentRequest(LocalDate endedOn) {
+    }
+
+    /**
+     * La inscripción con su fecha de baja (US-30).
+     *
+     * @param isActive {@code true} si la baja quedó programada para después de hoy
+     */
+    public record EndedEnrollmentResponse(
+            Long id,
+            LocalDate enrolledOn,
+            LocalDate endedOn,
+            @JsonProperty("isActive") boolean isActive,
+            MemberSummary member,
+            GroupReference group) {
+    }
 }

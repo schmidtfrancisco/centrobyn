@@ -10,7 +10,7 @@ import {
 } from '@lucide/angular';
 import { formatDate } from '../../shared/format/date';
 import { formatPerson, memberNumberDigits } from '../../shared/format/person';
-import { EnrollmentActionDialog } from '../members/enrollment-action-dialog';
+import { EnrollmentEndDialog } from '../enrollments/enrollment-end-dialog';
 import {
   DisciplineGroup,
   DisciplineGroupsService,
@@ -28,7 +28,7 @@ import { isCurrent } from './group-actions';
   selector: 'app-group-enrollments',
   imports: [
     RouterLink,
-    EnrollmentActionDialog,
+    EnrollmentEndDialog,
     LucideCircleMinus,
     LucideClipboardList,
     LucideClipboardX,
@@ -233,10 +233,10 @@ import { isCurrent } from './group-actions';
     }
 
     @if (endDialog(); as data) {
-      <app-enrollment-action-dialog
-        action="end"
+      <app-enrollment-end-dialog
         [member]="data.member"
         [enrollment]="data.enrollment"
+        (changed)="load()"
         (closed)="ending.set(null)"
       />
     }
@@ -294,10 +294,10 @@ export class GroupEnrollments implements OnInit {
     if (!enrollment) {
       return null;
     }
-    const { id, enrolledOn, member } = enrollment;
+    const { id, enrolledOn, endedOn, member } = enrollment;
     return {
       member: { memberNumber: member.memberNumber, person: member },
-      enrollment: { id, enrolledOn, group: this.group() },
+      enrollment: { id, enrolledOn, endedOn, group: this.group() },
     };
   });
 
@@ -308,7 +308,7 @@ export class GroupEnrollments implements OnInit {
     void this.load();
   }
 
-  /** También la llama la ficha, después de inscribir a alguien. */
+  /** También después de una baja y, desde la ficha, después de inscribir a alguien. */
   async load(): Promise<void> {
     const load = ++this.lastLoad;
     const includeClosed = this.showClosed();

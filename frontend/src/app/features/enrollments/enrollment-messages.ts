@@ -118,3 +118,44 @@ export function rejectionOf(error: unknown): Rejection {
       };
   }
 }
+
+export function beforeEnrollmentMessage(enrolledOn: string): string {
+  return `La fecha de baja no puede ser anterior al ${formatDate(enrolledOn)}, cuando se inscribió.`;
+}
+
+/**
+ * Por qué se rechazó la baja (US-30): por la fecha, porque ya no hay nada que
+ * dar de baja (`blocked`) o por otra cosa, y se puede volver a intentar.
+ */
+export interface EndRejection {
+  kind: 'date' | 'blocked' | 'form';
+  message: string;
+}
+
+export function endRejectionOf(error: unknown): EndRejection {
+  const problem = asProblem(error);
+  const details = problem?.details ?? {};
+  switch (problem?.code) {
+    case 'VALIDATION_ERROR':
+      return { kind: 'date', message: 'Ingresá una fecha válida (DD/MM/AAAA).' };
+    case 'END_BEFORE_ENROLLMENT':
+      return { kind: 'date', message: beforeEnrollmentMessage(String(details['enrolledOn'])) };
+    case 'ENROLLMENT_ALREADY_ENDED':
+      return {
+        kind: 'blocked',
+        message: `La inscripción ya está cerrada desde el ${formatDate(String(details['endedOn']))}.`,
+      };
+    case 'ENROLLMENT_NOT_FOUND':
+      return { kind: 'blocked', message: 'La inscripción ya no existe.' };
+    case 'FORBIDDEN':
+      return {
+        kind: 'form',
+        message: 'Solo la secretaría y la administración pueden dar de baja inscripciones.',
+      };
+    default:
+      return {
+        kind: 'form',
+        message: 'No pudimos guardar la baja. Probá de nuevo en unos minutos.',
+      };
+  }
+}

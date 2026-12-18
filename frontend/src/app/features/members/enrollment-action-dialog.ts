@@ -1,14 +1,10 @@
 import { Component, computed, input, output } from '@angular/core';
-import { LucideBadgeDollarSign, LucideUserMinus, LucideX } from '@lucide/angular';
+import { LucideBadgeDollarSign, LucideX } from '@lucide/angular';
 import { formatDate } from '../../shared/format/date';
 import { formatMemberNumber, formatPerson } from '../../shared/format/person';
 import { Modal } from '../../shared/modal/modal';
 import { UnderConstruction } from '../../shared/under-construction/under-construction';
 
-/** Lo que se puede hacer con una inscripción vigente desde su fila. */
-export type EnrollmentAction = 'end' | 'change-fee';
-
-/** Lo que hace falta del socio: el modal se abre desde su ficha y desde la del grupo. */
 export interface EnrollmentDialogMember {
   memberNumber: number;
   person: { firstName: string; lastName: string };
@@ -21,23 +17,17 @@ export interface EnrollmentDialogEnrollment {
   group: { name: string; discipline: { name: string } };
 }
 
-const DIALOGS = {
-  end: { title: 'Dar de baja la inscripción', icon: LucideUserMinus },
-  'change-fee': { title: 'Modificar tarifa asociada', icon: LucideBadgeDollarSign },
-};
-
 /**
- * Modal provisorio de una acción sobre una inscripción, con el socio y la
- * inscripción ya cargados. La baja (US-30) y el cambio de tarifa (US-100)
- * lo reemplazan por el suyo.
+ * Modal provisorio del cambio de tarifa de una inscripción, con el socio y la
+ * inscripción ya cargados. La US-100 lo reemplaza por el suyo.
  */
 @Component({
   selector: 'app-enrollment-action-dialog',
   imports: [Modal, UnderConstruction, LucideX],
   template: `
     <app-modal
-      [title]="dialog().title"
-      [icon]="dialog().icon"
+      title="Modificar tarifa asociada"
+      [icon]="icon"
       [iconSize]="16"
       (closed)="closed.emit()"
     >
@@ -65,12 +55,11 @@ const DIALOGS = {
   `,
 })
 export class EnrollmentActionDialog {
-  readonly action = input.required<EnrollmentAction>();
   readonly member = input.required<EnrollmentDialogMember>();
   readonly enrollment = input.required<EnrollmentDialogEnrollment>();
   readonly closed = output<void>();
 
-  protected readonly dialog = computed(() => DIALOGS[this.action()]);
+  protected readonly icon = LucideBadgeDollarSign;
   protected readonly memberLabel = computed(() => {
     const member = this.member();
     return `${formatPerson(member.person)} · ${formatMemberNumber(member.memberNumber)}`;
