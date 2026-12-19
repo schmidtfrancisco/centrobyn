@@ -1,0 +1,706 @@
+@let focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+@let button =
+  'inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold whitespace-nowrap enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ' +
+  focusRing;
+@let secondaryButton =
+  button +
+  ' border border-neutral-300 bg-white enabled:hover:border-neutral-900 enabled:hover:bg-neutral-100';
+@let pageButton =
+  'inline-flex h-8 min-w-8 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3 text-sm font-semibold enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 ' +
+  focusRing;
+@let yearButton =
+  'flex size-7 cursor-pointer items-center justify-center rounded-md hover:bg-neutral-100 ' +
+  focusRing;
+@let badge =
+  'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap';
+@let dropdown = 'absolute top-[calc(100%+4px)] z-50 flex flex-col rounded-lg border bg-white';
+@let menuItem =
+  'flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900';
+@let totalCircle =
+  'flex size-9 flex-none items-center justify-center rounded-full bg-neutral-100 text-neutral-600';
+@let open = openMenu();
+
+<!-- Encabezado -->
+<div class="flex items-center justify-between gap-6 border-b pb-6">
+  <div class="flex items-center gap-3">
+    <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
+      <svg lucideFileText [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
+    </span>
+    <h1 class="text-3xl font-semibold tracking-title">Cargos</h1>
+  </div>
+  @if (status() !== 'forbidden') {
+    <div class="flex items-center gap-10">
+      @if (status() === 'ready') {
+        <div class="flex items-center gap-6">
+          <div data-testid="total-amount" class="flex items-center gap-3">
+            <span [class]="totalCircle">
+              <svg lucideCircleDollarSign [size]="20" aria-hidden="true"></svg>
+            </span>
+            <div class="flex flex-col gap-0.5">
+              <div class="text-xs font-semibold text-neutral-500">
+                Total <span class="font-normal">· sin anulados</span>
+              </div>
+              <div class="text-xl font-semibold tracking-title whitespace-nowrap">
+                {{ formatMoney(totalAmount()) }}
+              </div>
+            </div>
+          </div>
+          <div class="w-px self-stretch bg-neutral-200"></div>
+          <div data-testid="total-count" class="flex items-center gap-3">
+            <span [class]="totalCircle">
+              <svg lucideFileText [size]="20" aria-hidden="true"></svg>
+            </span>
+            <div class="flex flex-col gap-0.5">
+              <div class="text-xs font-semibold text-neutral-500">
+                Cargos <span class="font-normal">· sin anulados</span>
+              </div>
+              <div class="text-xl font-semibold tracking-title whitespace-nowrap">
+                {{ formatCount(countedCharges()) }}
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+      @if (canManage()) {
+        <div class="relative" data-menu="issue">
+          <button
+            type="button"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="open === 'issue'"
+            [class]="button + ' bg-neutral-900 text-white hover:bg-neutral-700'"
+            (click)="toggleMenu('issue')"
+          >
+            <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+            Emitir cargos
+            <svg lucideChevronDown [size]="16" aria-hidden="true"></svg>
+          </button>
+          @if (open === 'issue') {
+            <div role="menu" aria-label="Emitir cargos" [class]="dropdown + ' right-0 w-max p-1'">
+              <a
+                role="menuitem"
+                routerLink="/cargos/emitir"
+                [class]="menuItem + ' hover:bg-neutral-100'"
+              >
+                <svg lucideFilePlus [size]="16" aria-hidden="true" class="flex-none"></svg>
+                Emitir cargos a un socio
+              </a>
+              <a
+                role="menuitem"
+                routerLink="/facturacion"
+                [class]="menuItem + ' hover:bg-neutral-100'"
+              >
+                <svg lucideCalendarPlus [size]="16" aria-hidden="true" class="flex-none"></svg>
+                Generar cargos del período
+              </a>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<!-- Búsqueda y filtros -->
+@if (status() !== 'forbidden') {
+  <div class="flex flex-col gap-3">
+    <div class="flex items-center gap-3">
+      <div class="relative min-w-0 flex-1">
+        <svg
+          lucideSearch
+          [size]="16"
+          aria-hidden="true"
+          class="pointer-events-none absolute top-3 left-3 text-neutral-500"
+        ></svg>
+        <input
+          #searchInput
+          id="charges-search"
+          type="text"
+          autocomplete="off"
+          aria-label="Buscar por nombre o apellido"
+          placeholder="Buscar por nombre o apellido…"
+          class="h-10 w-full rounded-md border border-neutral-300 bg-white pr-4 pl-9 text-sm outline-none placeholder:text-neutral-400 focus:border-neutral-900"
+          [value]="searchText()"
+          (input)="onSearch(searchInput.value)"
+        />
+      </div>
+
+      <div class="relative flex-none" data-menu="period">
+        <button
+          type="button"
+          [attr.aria-expanded]="open === 'period'"
+          [class]="button + ' border border-neutral-900 bg-white hover:bg-neutral-100'"
+          (click)="toggleMenu('period')"
+        >
+          Período ({{ selectedPeriodIds().length || 1 }})
+          <svg lucideChevronDown [size]="16" aria-hidden="true" class="text-neutral-500"></svg>
+        </button>
+        @if (open === 'period') {
+          <div [class]="dropdown + ' left-0 w-[200px] gap-2 p-2'">
+            <div class="flex items-center justify-between">
+              <button
+                type="button"
+                aria-label="Año anterior"
+                [class]="yearButton"
+                (click)="changeYear(-1)"
+              >
+                <svg lucideChevronLeft [size]="16" aria-hidden="true"></svg>
+              </button>
+              <span aria-live="polite" class="text-sm font-semibold">{{ periodYear() }}</span>
+              <button
+                type="button"
+                aria-label="Año siguiente"
+                [class]="yearButton"
+                (click)="changeYear(1)"
+              >
+                <svg lucideChevronRight [size]="16" aria-hidden="true"></svg>
+              </button>
+            </div>
+            @if (periodsFailed()) {
+              <div role="alert" class="flex flex-col items-start gap-2 px-2 py-1.5 text-sm">
+                <span class="text-danger">No pudimos cargar los períodos.</span>
+                <button
+                  type="button"
+                  [class]="'cursor-pointer font-semibold hover:underline ' + focusRing"
+                  (click)="loadPeriods()"
+                >
+                  Reintentar
+                </button>
+              </div>
+            } @else if (periodOptions(); as options) {
+              <app-check-list
+                label="Períodos"
+                emptyMessage="No hay períodos en este año."
+                [options]="options"
+                [selected]="selectedPeriodIds()"
+                (toggled)="togglePeriod($event)"
+              />
+            } @else {
+              <p role="status" class="px-2 py-1.5 text-sm text-neutral-500">Cargando…</p>
+            }
+          </div>
+        }
+      </div>
+
+      <button
+        type="button"
+        [attr.aria-expanded]="showMore()"
+        [class]="
+          button +
+          ' flex-none border hover:border-neutral-900 ' +
+          (showMore() ? 'border-neutral-900 bg-neutral-100' : 'border-neutral-300 bg-white')
+        "
+        (click)="showMore.set(!showMore())"
+      >
+        <svg lucideSlidersHorizontal [size]="16" aria-hidden="true"></svg>
+        Más filtros
+        @if (moreCount(); as count) {
+          <span
+            class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-900 px-1.5 text-xs font-semibold text-white"
+            >{{ count }}</span
+          >
+        }
+        @if (showMore()) {
+          <svg lucideChevronUp [size]="16" aria-hidden="true" class="text-neutral-500"></svg>
+        } @else {
+          <svg lucideChevronDown [size]="16" aria-hidden="true" class="text-neutral-500"></svg>
+        }
+      </button>
+      <button
+        type="button"
+        [class]="button + ' flex-none enabled:hover:bg-neutral-100'"
+        [disabled]="!hasFilters()"
+        (click)="clearFilters()"
+      >
+        <svg lucideFunnelX [size]="16" aria-hidden="true"></svg>
+        Limpiar filtros
+      </button>
+    </div>
+
+    @if (showMore()) {
+      @let filterLabel = 'text-xs font-semibold text-neutral-500';
+      @let filterSelect =
+        'h-10 w-full cursor-pointer appearance-none truncate rounded-md border bg-white pr-10 pl-4 text-sm outline-none hover:border-neutral-900 focus:border-neutral-900';
+      @let filterButton =
+        'flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md border bg-white px-4 text-sm whitespace-nowrap hover:border-neutral-900 ' +
+        focusRing;
+      @let filterOn = ' border-neutral-900 font-semibold';
+      @let filterOff = ' border-neutral-300';
+      <div class="grid grid-cols-4 gap-3">
+        <div class="relative flex min-w-0 flex-col gap-1.5" data-menu="status">
+          <span id="charges-status-label" [class]="filterLabel">Estado</span>
+          <button
+            type="button"
+            id="charges-status"
+            aria-labelledby="charges-status-label charges-status"
+            [attr.aria-expanded]="open === 'status'"
+            [class]="filterButton + (query().statuses.length ? filterOn : filterOff)"
+            (click)="toggleMenu('status')"
+          >
+            {{ selectionLabel(query().statuses.length) }}
+            <svg
+              lucideChevronDown
+              [size]="16"
+              aria-hidden="true"
+              class="flex-none text-neutral-500"
+            ></svg>
+          </button>
+          @if (open === 'status') {
+            <div [class]="dropdown + ' left-0 w-full p-2'">
+              <app-check-list
+                label="Estados"
+                [options]="statusOptions"
+                [selected]="query().statuses"
+                (toggled)="toggleStatus($event)"
+              />
+            </div>
+          }
+        </div>
+
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <label for="charges-discipline" [class]="filterLabel">Disciplina</label>
+          <div class="relative">
+            <select
+              #disciplineSelect
+              id="charges-discipline"
+              [class]="filterSelect + (query().disciplineId !== null ? filterOn : filterOff)"
+              (change)="onDiscipline(disciplineSelect.value)"
+            >
+              <option value="" [selected]="query().disciplineId === null">Todas</option>
+              @for (option of disciplineOptions(); track option.value) {
+                <option [value]="option.value" [selected]="option.value === query().disciplineId">
+                  {{ option.label }}
+                </option>
+              }
+            </select>
+            <svg
+              lucideChevronDown
+              [size]="16"
+              aria-hidden="true"
+              class="pointer-events-none absolute top-3 right-4 text-neutral-500"
+            ></svg>
+          </div>
+        </div>
+
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <label for="charges-category" [class]="filterLabel">Categoría</label>
+          <div class="relative">
+            <select
+              #categorySelect
+              id="charges-category"
+              [class]="filterSelect + (query().categoryId !== null ? filterOn : filterOff)"
+              (change)="onCategory(categorySelect.value)"
+            >
+              <option value="" [selected]="query().categoryId === null">Todas</option>
+              @for (option of categoryOptions(); track option.value) {
+                <option [value]="option.value" [selected]="option.value === query().categoryId">
+                  {{ option.label }}
+                </option>
+              }
+            </select>
+            <svg
+              lucideChevronDown
+              [size]="16"
+              aria-hidden="true"
+              class="pointer-events-none absolute top-3 right-4 text-neutral-500"
+            ></svg>
+          </div>
+        </div>
+
+        <div class="relative flex min-w-0 flex-col gap-1.5" data-menu="concept">
+          <span id="charges-concept-label" [class]="filterLabel">Concepto</span>
+          <button
+            type="button"
+            id="charges-concept"
+            aria-labelledby="charges-concept-label charges-concept"
+            [attr.aria-expanded]="open === 'concept'"
+            [class]="filterButton + (query().conceptIds.length ? filterOn : filterOff)"
+            (click)="toggleMenu('concept')"
+          >
+            {{ selectionLabel(query().conceptIds.length) }}
+            <svg
+              lucideChevronDown
+              [size]="16"
+              aria-hidden="true"
+              class="flex-none text-neutral-500"
+            ></svg>
+          </button>
+          @if (open === 'concept') {
+            <div [class]="dropdown + ' right-0 w-[320px] p-2'">
+              <app-check-list
+                label="Conceptos"
+                searchLabel="Buscar concepto"
+                [options]="conceptOptions()"
+                [selected]="query().conceptIds"
+                (toggled)="toggleConcept($event)"
+              />
+            </div>
+          }
+        </div>
+      </div>
+      @if (optionsFailed()) {
+        <p role="alert" class="text-sm text-danger">
+          No pudimos cargar todas las opciones de los filtros.
+          <button
+            type="button"
+            [class]="'cursor-pointer font-semibold underline ' + focusRing"
+            (click)="loadOptions()"
+          >
+            Reintentar
+          </button>
+        </p>
+      }
+    }
+  </div>
+}
+
+@if (refreshFailed()) {
+  <div
+    role="alert"
+    class="rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+  >
+    No pudimos actualizar el listado. Probá de nuevo en unos minutos.
+  </div>
+}
+
+@switch (status()) {
+  @case ('loading') {
+    <div
+      role="status"
+      class="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"
+    >
+      <span
+        class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+        aria-hidden="true"
+      ></span>
+      Cargando los cargos…
+    </div>
+  }
+  @case ('error') {
+    <div role="alert" class="flex flex-col items-center gap-3 py-16 text-center">
+      <p class="text-sm text-neutral-500">No pudimos cargar los cargos.</p>
+      <button type="button" [class]="secondaryButton" (click)="retry()">
+        <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+        Reintentar
+      </button>
+    </div>
+  }
+  @case ('forbidden') {
+    <div class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+      <span class="flex size-9 items-center justify-center rounded-full bg-neutral-100">
+        <svg lucideShieldX [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+      </span>
+      <div class="text-base font-semibold">No tenés acceso a los cargos</div>
+      <p class="text-sm text-neutral-500">
+        Los cargos los ven la secretaría, el administrador y el contador.
+      </p>
+    </div>
+  }
+  @default {
+    @let grid =
+      'grid grid-cols-[150px_68px_minmax(0,1fr)_106px_104px_136px_88px_28px] gap-x-2 px-3';
+    <div role="table" aria-label="Cargos" class="flex flex-col rounded-lg border bg-white">
+      <div
+        role="row"
+        [class]="grid + ' table-header h-10 items-center rounded-t-[7px] border-b bg-neutral-100'"
+      >
+        <div role="columnheader">Socio</div>
+        <div role="columnheader">Período</div>
+        <div role="columnheader">Concepto</div>
+        <div role="columnheader" class="pr-6 text-right">Importe</div>
+        <div role="columnheader">Vence el</div>
+        <div role="columnheader">Estado</div>
+        <div role="columnheader" class="whitespace-nowrap">Emitido el</div>
+        <div role="columnheader"><span class="sr-only">Acciones</span></div>
+      </div>
+
+      @for (section of sections(); track section.key; let first = $first; let last = $last) {
+        @let closesTable = last && section.items.length === 0;
+        <div role="rowgroup" [attr.aria-label]="section.title">
+          <div
+            role="row"
+            data-testid="charge-group"
+            class="flex min-h-11 items-center justify-between gap-4 bg-neutral-50 px-6 py-2"
+            [class.border-t]="!first"
+            [class.border-b]="section.items.length > 0"
+            [class.rounded-b-[7px]]="closesTable"
+          >
+            <div
+              role="rowheader"
+              class="flex items-center gap-2 text-xs font-semibold tracking-caps uppercase"
+            >
+              @if (section.chargeType === 'MEMBERSHIP') {
+                <svg
+                  lucideIdCard
+                  [size]="16"
+                  aria-hidden="true"
+                  class="flex-none text-neutral-600"
+                ></svg>
+              } @else if (section.discipline; as discipline) {
+                <app-discipline-icon [icon]="discipline.icon" [color]="discipline.colorHex" />
+              }
+              {{ section.title }}
+            </div>
+            <div role="cell" class="flex flex-none items-baseline gap-2">
+              @if (section.note; as note) {
+                <span class="text-xs text-neutral-500">{{ note }}</span>
+              }
+              <span class="text-sm font-semibold">{{ formatMoney(section.totalAmount) }}</span>
+            </div>
+          </div>
+
+          @for (charge of section.items; track charge.id; let lastRow = $last) {
+            @let cancelled = charge.status === 'CANCELLED';
+            <div
+              role="row"
+              data-testid="charge"
+              [class]="
+                grid +
+                ' min-h-11 items-start py-3 text-sm hover:bg-neutral-100 ' +
+                (cancelled ? 'text-neutral-400' : 'text-neutral-700')
+              "
+              [class.border-b]="!lastRow"
+              [class.border-neutral-100]="!lastRow"
+              [class.rounded-b-[7px]]="last && lastRow"
+            >
+              <div role="cell" class="flex min-w-0 flex-col items-start gap-0.5">
+                @if (canManage()) {
+                  <a
+                    [routerLink]="['/socios', charge.member.id]"
+                    [class]="'font-semibold wrap-anywhere hover:underline ' + focusRing"
+                    [class.text-neutral-900]="!cancelled"
+                    >{{ formatPerson(charge.member) }}</a
+                  >
+                } @else {
+                  <span class="font-semibold wrap-anywhere" [class.text-neutral-900]="!cancelled">{{
+                    formatPerson(charge.member)
+                  }}</span>
+                }
+                @if (billedTo(charge); as name) {
+                  <div class="flex gap-1 text-xs text-neutral-500">
+                    <svg
+                      lucideUsersRound
+                      [size]="14"
+                      aria-hidden="true"
+                      class="mt-px flex-none"
+                    ></svg>
+                    <span class="min-w-0 wrap-anywhere">Reclama a: {{ name }}</span>
+                  </div>
+                }
+              </div>
+              <div role="cell" class="whitespace-nowrap">{{ shortPeriod(charge.period) }}</div>
+              <div role="cell" class="truncate" [title]="charge.description">
+                {{ concept(charge) }}
+              </div>
+              <div
+                role="cell"
+                class="pr-6 text-right"
+                [class.text-neutral-900]="!cancelled"
+                [class.line-through]="cancelled"
+              >
+                {{ formatMoney(charge.amount) }}
+              </div>
+              <div role="cell" class="flex flex-col gap-0.5">
+                {{ formatDate(charge.dueDate) }}
+                @if (charge.hasOwnDueDate) {
+                  <div class="flex gap-1 text-xs" [class.text-neutral-500]="!cancelled">
+                    <svg
+                      lucideCalendarClock
+                      [size]="14"
+                      aria-hidden="true"
+                      class="mt-px flex-none"
+                    ></svg>
+                    (vencimiento propio)
+                  </div>
+                }
+              </div>
+              <div role="cell" class="flex min-w-0 flex-col items-start gap-0.5">
+                @switch (charge.status) {
+                  @case ('PENDING') {
+                    <span [class]="badge + ' border-warning-border bg-warning-bg text-warning'">
+                      <svg lucideClock [size]="14" aria-hidden="true"></svg>
+                      Pendiente
+                    </span>
+                  }
+                  @case ('PAID') {
+                    <span [class]="badge + ' border-success-border bg-success-bg text-success'">
+                      <svg lucideCircleCheck [size]="14" aria-hidden="true"></svg>
+                      Pagado
+                    </span>
+                  }
+                  @case ('CANCELLED') {
+                    <span [class]="badge + ' border-neutral-200 bg-neutral-100 text-neutral-600'">
+                      <svg lucideBan [size]="14" aria-hidden="true"></svg>
+                      Anulado
+                    </span>
+                    <div class="text-xs text-pretty wrap-anywhere text-neutral-500">
+                      {{ cancellation(charge) }}
+                    </div>
+                  }
+                }
+                @if (charge.inDebit) {
+                  <span
+                    title="Se cobra por débito automático este mes: no se puede anular"
+                    [class]="badge + ' border-neutral-200 bg-neutral-100 text-neutral-600'"
+                  >
+                    <svg lucideRepeat [size]="14" aria-hidden="true"></svg>
+                    En débito del mes
+                  </span>
+                }
+              </div>
+              <div role="cell">{{ formatDate(charge.issuedOn) }}</div>
+              <div role="cell">
+                @if (canCancel(charge)) {
+                  @let menu = 'row-' + charge.id;
+                  @let actions =
+                    'Acciones de ' + charge.description + ', ' + formatPerson(charge.member);
+                  <div class="relative -my-1 flex justify-end" [attr.data-menu]="menu">
+                    <button
+                      type="button"
+                      aria-haspopup="menu"
+                      [attr.aria-expanded]="open === menu"
+                      [attr.aria-label]="actions"
+                      [class]="
+                        'flex size-7 cursor-pointer items-center justify-center rounded-md border text-sm font-semibold hover:border-neutral-200 hover:bg-neutral-100 hover:text-neutral-900 ' +
+                        focusRing +
+                        (open === menu
+                          ? ' border-neutral-200 bg-neutral-100 text-neutral-900'
+                          : ' border-transparent text-neutral-500')
+                      "
+                      (click)="toggleMenu(menu)"
+                    >
+                      ···
+                    </button>
+                    @if (open === menu) {
+                      <div
+                        role="menu"
+                        [attr.aria-label]="actions"
+                        [class]="dropdown + ' right-0 w-max min-w-40 p-1'"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          [class]="menuItem + ' text-danger hover:bg-danger-bg'"
+                          (click)="cancel(charge)"
+                        >
+                          <svg lucideBan [size]="16" aria-hidden="true" class="flex-none"></svg>
+                          Anular
+                        </button>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      } @empty {
+        <div role="status" class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+          <span class="flex size-9 items-center justify-center rounded-full bg-neutral-100">
+            <svg lucideSearchX [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+          </span>
+          @if (hasFilters()) {
+            <div class="text-base font-semibold">
+              Ningún cargo coincide con los filtros aplicados
+            </div>
+            <p class="text-sm text-neutral-500">Probá quitando un filtro o con otro apellido.</p>
+            <button type="button" [class]="secondaryButton + ' mt-2'" (click)="clearFilters()">
+              <svg lucideFunnelX [size]="16" aria-hidden="true"></svg>
+              Limpiar filtros
+            </button>
+          } @else {
+            <div class="text-base font-semibold">No hay cargos en {{ currentMonth }}</div>
+            <p class="text-sm text-neutral-500">Para ver los de otro mes, elegilo en Período.</p>
+          }
+        </div>
+      }
+    </div>
+
+    @if (total() > 0) {
+      <div class="flex items-center justify-between gap-6 border-t pt-4">
+        <div class="flex items-center gap-6">
+          <div class="text-sm text-neutral-500" aria-live="polite">
+            Mostrando
+            <span class="font-semibold text-neutral-900">{{ range().from }}–{{ range().to }}</span>
+            de
+            <span class="font-semibold text-neutral-900">{{ formatCount(total()) }}</span>
+            {{ total() === 1 ? 'cargo' : 'cargos' }}
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="charges-page-size" class="text-xs text-neutral-500">Por página</label>
+            <div class="relative">
+              <select
+                #sizeSelect
+                id="charges-page-size"
+                class="h-8 cursor-pointer appearance-none rounded-md border border-neutral-300 bg-white pr-8 pl-3 text-sm outline-none focus:border-neutral-900"
+                (change)="onSize(sizeSelect.value)"
+              >
+                @for (option of pageSizes; track option) {
+                  <option [value]="option" [selected]="option === query().size">
+                    {{ option }}
+                  </option>
+                }
+              </select>
+              <svg
+                lucideChevronDown
+                [size]="16"
+                aria-hidden="true"
+                class="pointer-events-none absolute top-2 right-2 text-neutral-500"
+              ></svg>
+            </div>
+          </div>
+        </div>
+        <nav aria-label="Páginas" class="flex items-center gap-1">
+          <button
+            type="button"
+            [class]="pageButton"
+            [disabled]="query().page === 0"
+            (click)="goTo(query().page - 1)"
+          >
+            <svg lucideChevronLeft [size]="16" aria-hidden="true"></svg>
+            Anterior
+          </button>
+          @for (link of pageLinks(); track $index) {
+            @if (link === 'gap') {
+              <span class="px-1 text-sm text-neutral-500" aria-hidden="true">…</span>
+            } @else {
+              <button
+                type="button"
+                [class]="
+                  'h-8 min-w-8 rounded-md border px-3 text-sm font-semibold ' +
+                  focusRing +
+                  (link === query().page
+                    ? ' border-neutral-900 bg-neutral-900 text-white'
+                    : ' cursor-pointer border-neutral-300 bg-white hover:bg-neutral-100')
+                "
+                [attr.aria-current]="link === query().page ? 'page' : null"
+                [attr.aria-label]="'Página ' + (link + 1)"
+                (click)="goTo(link)"
+              >
+                {{ link + 1 }}
+              </button>
+            }
+          }
+          <button
+            type="button"
+            [class]="pageButton"
+            [disabled]="query().page >= pageCount() - 1"
+            (click)="goTo(query().page + 1)"
+          >
+            Siguiente
+            <svg lucideChevronRight [size]="16" aria-hidden="true"></svg>
+          </button>
+        </nav>
+      </div>
+    }
+  }
+}
+
+@if (cancelling(); as cancelling) {
+  <app-charge-cancel-dialog
+    [member]="cancelling.member"
+    [charge]="cancelling.charge"
+    (changed)="load()"
+    (closed)="closeCancelling()"
+  />
+}

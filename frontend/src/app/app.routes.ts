@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/auth/auth.guards';
 import { MENU } from './layout/shell/menu';
-import type { ComingSoonAction } from './features/coming-soon/coming-soon';
 
 const APP_NAME = 'Centro Blanco y Negro';
 
@@ -66,6 +65,11 @@ const featureRoutes: Routes = [
     loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
   },
   {
+    path: 'cargos',
+    title: `Cargos · ${APP_NAME}`,
+    loadComponent: () => import('./features/charges/charges').then((m) => m.Charges),
+  },
+  {
     // Con `?socio=` (desde la ficha) el socio viene elegido.
     path: 'cargos/emitir',
     title: `Emitir cargos a socio · ${APP_NAME}`,
@@ -114,18 +118,13 @@ const featureRoutes: Routes = [
   },
 ];
 
-/** Acciones que ya funcionan desde una opción del menú que todavía no tiene pantalla. */
-const COMING_SOON_ACTIONS: Record<string, ComingSoonAction> = {
-  cargos: { label: 'Emitir cargos a socio', path: '/cargos/emitir' },
-};
-
 /** Opciones del menú que todavía no tienen pantalla propia. */
 const comingSoonRoutes: Routes = MENU.flatMap((section) => section.items)
   .filter((item) => item.path !== '' && !featureRoutes.some((route) => route.path === item.path))
   .map((item) => ({
     path: item.path,
     title: `${item.label} · ${APP_NAME}`,
-    data: { label: item.label, action: COMING_SOON_ACTIONS[item.path] ?? null },
+    data: { label: item.label },
     loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
   }));
 

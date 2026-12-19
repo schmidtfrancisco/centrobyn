@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 public class MemberQueryRepository {
 
     /** Minúsculas y sin tildes, para comparar y ordenar "Pérez" con "perez". */
-    private static final String NORMALIZE = "translate(lower(%s), 'áéíóúüñàèìòù', 'aeiouunaeiou')";
+    public static final String NORMALIZE = "translate(lower(%s), 'áéíóúüñàèìòù', 'aeiouunaeiou')";
 
     /** Sin tildes primero, así "Pérez, Ana" va antes que "Perez, Juan"; con tildes, solo para desempatar. */
     private static final String NAME_ORDER = NORMALIZE.formatted("p.last_name") + " %1$s, "

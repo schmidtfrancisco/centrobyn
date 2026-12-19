@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** Los períodos de facturación (US-48). Solo secretaría y administrador ({@code SecurityConfig}). */
+/** Los períodos de facturación (US-48 y US-45). Secretaría, administrador y contador ({@code SecurityConfig}). */
 @RestController
 @RequestMapping(BillingPeriodController.PATH)
 public class BillingPeriodController {

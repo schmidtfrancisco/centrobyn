@@ -154,9 +154,15 @@ public class SecurityConfig {
                         // Inscripciones (US-29 y US-30): secretaría y administrador.
                         .requestMatchers(enrollments, enrollments + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
-                        // Períodos de facturación (US-48): secretaría y administrador.
+                        // Períodos de facturación (US-48): secretaría y administrador. El contador
+                        // los ve, para filtrar los cargos (US-45).
+                        .requestMatchers(HttpMethod.GET, billingPeriods, billingPeriods + "/**")
+                                .hasAnyRole("ADMIN", "STAFF", "ACCOUNTANT")
                         .requestMatchers(billingPeriods, billingPeriods + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
+                        // Listado de cargos (US-45): también lo ve el contador.
+                        .requestMatchers(HttpMethod.GET, charges)
+                                .hasAnyRole("ADMIN", "STAFF", "ACCOUNTANT")
                         // Anular un cargo (US-46): secretaría y administrador.
                         .requestMatchers(charges, charges + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")

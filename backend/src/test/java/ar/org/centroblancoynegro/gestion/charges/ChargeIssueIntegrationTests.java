@@ -518,7 +518,12 @@ class ChargeIssueIntegrationTests {
     @ValueSource(strings = {"ACCOUNTANT", "GATEKEEPER", "TEACHER", "MEMBER", "COLLECTOR"})
     void otherRoles_areForbidden(String role) throws Exception {
         MockHttpSession session = login(role);
-        problem(getAs(session, "/api/billing-periods?year=" + YEAR), 403, "FORBIDDEN");
+        if (role.equals("ACCOUNTANT")) {
+            // Ve los períodos para filtrar los cargos (US-45).
+            getAs(session, "/api/billing-periods?year=" + YEAR).andExpect(status().isOk());
+        } else {
+            problem(getAs(session, "/api/billing-periods?year=" + YEAR), 403, "FORBIDDEN");
+        }
         problem(getAs(session, url() + "/preview?periods=2092-03"), 403, "FORBIDDEN");
         problem(postAs(session, url(), body("3", true, "", "", null)), 403, "FORBIDDEN");
         assertThat(charges()).isEmpty();

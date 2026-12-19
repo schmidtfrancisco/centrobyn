@@ -129,7 +129,7 @@ public class BillableConceptQueryRepository {
     }
 
     /** «Vóley · Sub-14 — Matrícula», «Cadete — Seguro» o, en un esporádico, su nombre. */
-    private static String fullName(String name, GroupReference group, CategoryReference category) {
+    public static String fullName(String name, GroupReference group, CategoryReference category) {
         String owner;
         if (group != null) {
             owner = group.discipline().name() + " · " + group.name();
