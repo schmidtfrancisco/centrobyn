@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { ageOn, todayIso } from '../../shared/format/date';
+import { TeacherCollections } from '../collections/collections.service';
 import { TeacherProfilePage } from './teacher-profile';
 import { TeacherProfile } from './teachers.service';
 
@@ -35,6 +36,16 @@ function profile(overrides: Partial<TeacherProfile> = {}): TeacherProfile {
   };
 }
 
+const COLLECTIONS: TeacherCollections = {
+  month: '2026-09',
+  totalAmount: 89900,
+  teacherGroups: [
+    { id: 1, name: 'Sub-14 masculino', discipline: { id: 3, name: 'Vóley' }, role: 'HEAD' },
+    { id: 2, name: 'Pre-competitivo', discipline: { id: 4, name: 'Natación' }, role: 'ASSISTANT' },
+  ],
+  groups: [],
+};
+
 describe('TeacherProfilePage', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
@@ -57,6 +68,15 @@ describe('TeacherProfilePage', () => {
   async function render(teacher: TeacherProfile): Promise<void> {
     await open();
     http.expectOne('/api/teachers/5').flush(teacher);
+    await settle();
+    http.expectOne('/api/teachers/5/collections').flush(COLLECTIONS);
+    await settle();
+  }
+
+  /** Lo que pide la solapa Cobros por grupo al abrirse. */
+  async function flushCollections(data = COLLECTIONS): Promise<void> {
+    http.expectOne('/api/disciplines').flush([]);
+    http.expectOne(`/api/teachers/5/collections?month=${todayIso().slice(0, 7)}`).flush(data);
     await settle();
   }
 
@@ -172,7 +192,35 @@ describe('TeacherProfilePage', () => {
     await openTab('Sueldos');
     expect(find(panel(), 'Registrar pago de sueldo')).toBeTruthy();
     await openTab('Cobros por grupo');
+    await flushCollections();
     expect(find(panel(), 'Exportar')).toBeTruthy();
+  });
+
+  // ---- US-103: cobrado este mes ---------------------------------------------
+
+  const collected = () => clean(el().querySelector('[data-testid="collected"]'));
+
+  it('muestra lo cobrado en el mes en todos los grupos que da, y lo actualiza con la solapa', async () => {
+    await render(profile());
+    expect(collected()).toContain('Cobrado este mes');
+    expect(collected()).toContain('$89.900');
+    expect(collected()).toContain('Septiembre 2026 · los 2 grupos que da');
+    await openTab('Cobros por grupo');
+    await flushCollections({ ...COLLECTIONS, totalAmount: 78400 });
+    expect(collected()).toContain('$78.400');
+  });
+
+  it('si no se puede calcular lo cobrado, la ficha se ve igual', async () => {
+    await open();
+    http.expectOne('/api/teachers/5').flush(profile());
+    await settle();
+    expect(collected()).toContain('Calculando…');
+    http
+      .expectOne('/api/teachers/5/collections')
+      .flush(null, { status: 500, statusText: 'INTERNAL' });
+    await settle();
+    expect(collected()).toContain('No pudimos calcularlo');
+    expect(clean(header())).toContain('Villalba, Mariano Andrés');
   });
 
   it('ofrece todas las acciones de un profesor activo, y editar en el encabezado', async () => {
@@ -193,6 +241,9 @@ describe('TeacherProfilePage', () => {
     expect(find(header(), 'Editar')).toBeTruthy();
     for (const tab of tabs().map(clean)) {
       await openTab(tab);
+      if (tab === 'Cobros por grupo') {
+        await flushCollections();
+      }
       expect(clean(el())).not.toContain('Asignar');
       expect(clean(el())).not.toContain('Desactivar');
     }
@@ -474,6 +525,8 @@ describe('TeacherProfilePage', () => {
     find(el(), 'Reintentar')!.click();
     await settle();
     http.expectOne('/api/teachers/5').flush(profile());
+    await settle();
+    http.expectOne('/api/teachers/5/collections').flush(COLLECTIONS);
     await settle();
     expect(clean(header())).toContain('Villalba, Mariano Andrés');
   });

@@ -35,6 +35,7 @@ import { DisciplineIcon } from '../../shared/discipline-icon/discipline-icon';
 import { ACTION_CLASSES } from '../../shared/profile/action-tone';
 import { CollapsingHeader } from '../../shared/profile/collapsing-header';
 import { UnderConstruction } from '../../shared/under-construction/under-construction';
+import { GroupCollectionsTab } from '../collections/group-collections';
 import { EnrollmentFormDialog } from '../enrollments/enrollment-form-dialog';
 import { formatAgeRange } from '../member-categories/age-range';
 import { DisciplineGroupFormDialog } from './discipline-group-form-dialog';
@@ -74,10 +75,11 @@ function occupancyOf({ activeEnrollments: enrolled, capacity }: DisciplineGroup)
 }
 
 /**
- * Ficha del grupo (US-22): sus datos, sus precios, su ocupación y el acceso a
- * todo lo que se puede hacer con él. Es de solo lectura; «Editar» abre el modal
- * de la US-19 e «Inscribir», el de la US-29. El contenido de las otras solapas, el resto del resumen y las
- * demás acciones son de otras historias: acá tienen su lugar.
+ * Ficha del grupo (US-22): sus datos, sus precios, su ocupación, sus cobros
+ * (US-103) y el acceso a todo lo que se puede hacer con él. Es de solo lectura;
+ * «Editar» abre el modal de la US-19 e «Inscribir», el de la US-29. El contenido
+ * de las otras solapas, el resto del resumen y las demás acciones son de otras
+ * historias: acá tienen su lugar.
  */
 @Component({
   selector: 'app-group-profile',
@@ -88,11 +90,11 @@ function occupancyOf({ activeEnrollments: enrolled, capacity }: DisciplineGroup)
     DisciplineIcon,
     EnrollmentFormDialog,
     GroupActionDialog,
+    GroupCollectionsTab,
     GroupEnrollments,
     GroupPrices,
     UnderConstruction,
     LucideArrowLeft,
-    LucideBanknote,
     LucideCalendar,
     LucideCalendarClock,
     LucideChevronRight,

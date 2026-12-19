@@ -1,6 +1,7 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { ExportedFile, fetchFile } from '../../core/api/exported-file';
 import { DocumentType } from '../../shared/format/person';
 
 export type MemberStatus = 'ACTIVE' | 'INACTIVE';
@@ -29,11 +30,6 @@ export interface MemberListQuery {
 
 /** Formatos en los que se exporta el listado (US-11). */
 export type MemberExportFormat = 'pdf' | 'xlsx';
-
-export interface ExportedFile {
-  name: string;
-  content: Blob;
-}
 
 /** Un socio del listado (`GET /api/members`). */
 export interface MemberListItem {
@@ -177,20 +173,9 @@ export class MembersService {
    * El archivo con todos los socios que coinciden, sin importar la página.
    * Falla con `NOTHING_TO_EXPORT` si no hay ninguno.
    */
-  async exportList(query: MemberListQuery, format: MemberExportFormat): Promise<ExportedFile> {
+  exportList(query: MemberListQuery, format: MemberExportFormat): Promise<ExportedFile> {
     const params = this.filterParams(query).set('format', format);
-    try {
-      const response = await firstValueFrom(
-        this.http.get('/api/members/export', { params, responseType: 'blob', observe: 'response' }),
-      );
-      const disposition = response.headers.get('Content-Disposition') ?? '';
-      return {
-        name: /filename="([^"]+)"/.exec(disposition)?.[1] ?? `socios.${format}`,
-        content: response.body!,
-      };
-    } catch (error) {
-      throw await withJsonBody(error);
-    }
+    return fetchFile(this.http, '/api/members/export', params, `socios.${format}`);
   }
 
   private filterParams(query: MemberListQuery): HttpParams {
@@ -251,24 +236,4 @@ export class MembersService {
   register(request: MemberRequest): Promise<CreatedMember> {
     return firstValueFrom(this.http.post<CreatedMember>('/api/members', request));
   }
-}
-
-/** Al pedir un archivo, el cuerpo de un error también llega como `Blob`: lo pasa a JSON. */
-async function withJsonBody(error: unknown): Promise<unknown> {
-  if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) {
-    return error;
-  }
-  let body: unknown = null;
-  try {
-    body = JSON.parse(await error.error.text());
-  } catch {
-    // No es un Problem Details (por ejemplo, el backend no responde).
-  }
-  return new HttpErrorResponse({
-    error: body,
-    headers: error.headers,
-    status: error.status,
-    statusText: error.statusText,
-    url: error.url ?? undefined,
-  });
 }

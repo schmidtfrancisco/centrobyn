@@ -1,6 +1,5 @@
 import {
   LucideBanknote,
-  LucideDownload,
   LucideLink,
   LucidePencil,
   LucidePower,
@@ -15,7 +14,6 @@ import { TeacherProfile } from './teachers.service';
 export const ACTION_DIALOGS = {
   'assign-group': { title: 'Asignar a un grupo', icon: LucideLink },
   edit: { title: 'Editar profesor', icon: LucidePencil },
-  'export-collections': { title: 'Exportar cobros por grupo', icon: LucideDownload },
   deactivate: { title: 'Desactivar profesor', icon: LucidePower },
   reactivate: { title: 'Reactivar profesor', icon: LucideRotateCcw },
 } satisfies Record<string, { title: string; icon: LucideIcon }>;

@@ -370,15 +370,7 @@
           />
         }
         @case ('collections') {
-          <div class="flex min-h-10 flex-none items-center">
-            <h2 class="subsection-title flex items-center gap-2">
-              <svg lucideBanknote [size]="16" aria-hidden="true"></svg>
-              Cobros del grupo
-            </h2>
-          </div>
-          <app-under-construction
-            message="Los cobros del grupo todavía no se pueden ver desde la ficha."
-          />
+          <app-group-collections [group]="group" />
         }
         @case ('actions') {
           <div class="grid flex-none auto-rows-fr grid-cols-3 gap-4">

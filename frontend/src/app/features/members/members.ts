@@ -26,6 +26,7 @@ import {
   LucideX,
 } from '@lucide/angular';
 import { asProblem } from '../../core/api/api-problem';
+import { download } from '../../core/api/exported-file';
 import {
   formatDocument,
   formatDocumentNumber,
@@ -37,7 +38,6 @@ import {
   MemberCategory,
 } from '../member-categories/member-categories.service';
 import {
-  ExportedFile,
   MEMBER_PAGE_SIZES,
   MemberExportFormat,
   MemberListItem,
@@ -473,19 +473,6 @@ export class Members implements OnDestroy {
   ngOnDestroy(): void {
     this.cancelSearch();
   }
-}
-
-/** Descarga el archivo con su nombre, como si se hubiera tocado un link. */
-function download(file: ExportedFile): void {
-  const url = URL.createObjectURL(file.content);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = file.name;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  // Se libera después: algunos navegadores empiezan la descarga un instante más tarde.
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /** Lo pedido, leído de la dirección; lo que falta o no se entiende queda como siempre. */

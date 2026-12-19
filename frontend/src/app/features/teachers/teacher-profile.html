@@ -97,9 +97,8 @@
             <ng-container [ngTemplateOutlet]="editButton" />
           </div>
         </div>
-        <!-- Los grupos, el último sueldo y lo cobrado en el mes son de otras historias. -->
         <div class="grid grid-cols-3 gap-4 px-8 pt-8">
-          @for (card of summary; track card.label) {
+          @for (card of pendingSummary; track card.label) {
             <div class="flex items-center gap-4 rounded-lg border bg-white p-4">
               <span [class]="iconCircle">
                 <svg [lucideIcon]="card.icon" [size]="20" aria-hidden="true"></svg>
@@ -110,6 +109,21 @@
               </div>
             </div>
           }
+          <div
+            data-testid="collected"
+            class="flex items-center gap-4 rounded-lg border bg-white p-4"
+          >
+            <span [class]="iconCircle">
+              <svg lucideHandCoins [size]="20" aria-hidden="true"></svg>
+            </span>
+            <div class="flex min-w-0 flex-col gap-1">
+              <div class="data-label">Cobrado este mes</div>
+              @if (collected().amount; as amount) {
+                <div class="text-base font-semibold tabular-nums">{{ amount }}</div>
+              }
+              <div class="text-xs text-neutral-500">{{ collected().note }}</div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -267,23 +281,7 @@
           />
         }
         @case ('collections') {
-          <div class="flex min-h-10 flex-none items-center justify-between gap-4">
-            <h2 class="subsection-title flex items-center gap-2">
-              <svg lucideHandCoins [size]="16" aria-hidden="true"></svg>
-              Cobros por grupo
-            </h2>
-            <button
-              type="button"
-              [class]="secondaryButton"
-              (click)="dialog.set('export-collections')"
-            >
-              <svg lucideDownload [size]="16" aria-hidden="true"></svg>
-              Exportar
-            </button>
-          </div>
-          <app-under-construction
-            message="Los pagos de cada mes en los grupos del profesor todavía no se pueden ver desde la ficha."
-          />
+          <app-teacher-collections [teacherId]="teacher.id" (current)="updateCollected($event)" />
         }
         @case ('actions') {
           <div class="grid flex-none auto-rows-fr grid-cols-3 gap-4">

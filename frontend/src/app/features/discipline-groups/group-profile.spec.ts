@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { BillableConcept } from '../billable-concepts/billable-concepts.service';
+import { todayIso } from '../../shared/format/date';
 import { DisciplineGroup } from './discipline-groups.service';
 import { EnrollmentFormDialog } from '../enrollments/enrollment-form-dialog';
 import { GroupProfilePage } from './group-profile';
@@ -145,6 +146,18 @@ describe('GroupProfilePage', () => {
     await settle();
   }
 
+  async function flushCollections(): Promise<void> {
+    http.expectOne(`/api/discipline-groups/7/collections?month=${todayIso().slice(0, 7)}`).flush({
+      month: '2026-09',
+      group: { id: 7, name: 'Pre-competitivo', discipline: { id: 4, name: 'Natación' } },
+      teachers: [],
+      count: 0,
+      totalAmount: 0,
+      items: [],
+    });
+    await settle();
+  }
+
   async function openTab(label: string): Promise<void> {
     tabs()
       .find((tab) => clean(tab) === label)!
@@ -268,7 +281,10 @@ describe('GroupProfilePage', () => {
     await flushEnrollments();
     expect(find(panel(), 'Inscribir socio')).toBeTruthy();
     await openTab('Cobros');
+    await flushCollections();
     expect(clean(panel())).toContain('Cobros del grupo');
+    expect(clean(panel())).toContain('Sin cobros en este mes.');
+    expect(find(panel(), 'Exportar')).toBeTruthy();
   });
 
   it('el total de Inscripciones coincide siempre con la ocupación', async () => {
@@ -334,6 +350,9 @@ describe('GroupProfilePage', () => {
       await openTab(label);
       if (label === 'Inscripciones') {
         await flushEnrollments();
+      }
+      if (label === 'Cobros') {
+        await flushCollections();
       }
       expect(find(el(), 'Inscribir')).toBeUndefined();
     }
