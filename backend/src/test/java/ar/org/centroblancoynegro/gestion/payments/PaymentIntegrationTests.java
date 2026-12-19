@@ -47,7 +47,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * US-51: registrar el cobro de cargos pendientes de un socio. Corre contra la
+ * US-51: registrar el cobro de cargos pendientes de un socio, y US-59: cobrarlo
+ * con un cheque. Corre contra la
  * base de tests con el reloj fijo en el 09/10/2026 a las 23:30 de Argentina,
  * cuando en UTC ya es 10/10. Los períodos se crean en años lejanos para no
  * chocar con los que ya existan. Cada test se deshace al terminar.
@@ -91,6 +92,8 @@ class PaymentIntegrationTests {
     private int cashMethod;
     private int cashAccount;
     private int bankAccount;
+    private int checkMethod;
+    private int checkAccount;
     private int memberId;
     private int memberPersonId;
     private int march;
@@ -111,6 +114,8 @@ class PaymentIntegrationTests {
         cashMethod = method("US51-E", "CASH");
         cashAccount = account("Caja US-51", "CASH");
         bankAccount = account("Banco US-51", "BANK");
+        checkMethod = method("US59-C", "CHECKS");
+        checkAccount = account("Cartera US-59", "CHECKS");
         march = period(2091, 3);
         april = period(2091, 4);
         memberPersonId = person("Tomás", "Domínguez", LocalDate.of(1992, 1, 1), "tomas@us51.test");
@@ -350,19 +355,167 @@ class PaymentIntegrationTests {
         Map<String, Object> request = request(charge(march, "Cuota", "100"));
         request.put("paymentMethodId", method("US51-L", null));
         request.put("financialAccountId", account("Cheques US-51", "CHECKS"));
+        request.put("check", check("100"));
         rejected(request, 409, "ACCOUNT_TYPE_MISMATCH");
 
         request.put("financialAccountId", bankAccount);
+        request.remove("check");
         send(request).andExpect(status().isCreated());
     }
 
-    @Test
-    void aCheckCanBeChosenLikeAnyOtherMethod() throws Exception {
-        Map<String, Object> request = request(charge(march, "Cuota", "100"));
-        request.put("paymentMethodId", method("US51-C", "CHECKS"));
-        request.put("financialAccountId", account("Cheques US-51", "CHECKS"));
+    // ---- Cheque (US-59) ----------------------------------------------------
 
-        send(request).andExpect(status().isCreated());
+    @Test
+    void aCheck_staysInThePortfolio_linkedOnlyToItsPayment_andNothingIsTransferred() throws Exception {
+        int transfers = count("account_transfers");
+        int transactions = count("cash_transactions");
+        Map<String, Object> check = check("8500.50");
+        check.put("number", " 4417823 ");
+        check.put("bank", " Banco   Nación ");
+        check.put("isElectronic", true);
+        check.put("issuerName", " Domínguez, Tomás ");
+        check.put("issuerTaxId", "20-38214660-4");
+
+        send(checkRequest(charge(march, "Cuota", "8500.50"), check))
+                .andExpect(status().isCreated())
+                .andExpect(content().json("""
+                        {"totalAmount": 8500.50,
+                         "check": {"number": "4417823", "bank": "Banco Nación", "amount": 8500.50,
+                                   "issueDate": "2026-10-01", "dueDate": "2026-10-09", "isElectronic": true,
+                                   "issuerName": "Domínguez, Tomás", "issuerTaxId": "20382146604",
+                                   "status": "IN_PORTFOLIO"}}
+                        """, JsonCompareMode.LENIENT))
+                .andExpect(jsonPath("$.check.id").isNumber());
+
+        Object paymentId = payment().get("id");
+        assertThat(jdbc.queryForMap("""
+                SELECT direction::text, status::text, check_number, bank_name, amount, issue_date, due_date, is_electronic,
+                       issuer_name, issuer_tax_id, received_cash_transaction_id, spent_cash_transaction_id,
+                       deposit_transfer_id, created_by_user_id
+                FROM checks WHERE payment_id = ?
+                """, paymentId))
+                .containsEntry("direction", "RECEIVED").containsEntry("status", "IN_PORTFOLIO")
+                .containsEntry("check_number", "4417823").containsEntry("bank_name", "Banco Nación")
+                .containsEntry("amount", new BigDecimal("8500.50"))
+                .containsEntry("issue_date", Date.valueOf("2026-10-01"))
+                .containsEntry("due_date", Date.valueOf("2026-10-09"))
+                .containsEntry("is_electronic", true)
+                .containsEntry("issuer_name", "Domínguez, Tomás").containsEntry("issuer_tax_id", "20382146604")
+                .containsEntry("received_cash_transaction_id", null).containsEntry("spent_cash_transaction_id", null)
+                .containsEntry("deposit_transfer_id", null).containsEntry("created_by_user_id", staffUserId);
+        assertThat(count("account_transfers")).isEqualTo(transfers);
+        assertThat(count("cash_transactions")).isEqualTo(transactions);
+        assertThat(jdbc.queryForObject("SELECT payload FROM email_deliveries WHERE payment_id = ?", String.class,
+                paymentId)).contains("4417823", "Banco Nación");
+    }
+
+    @Test
+    void theIssuerIsOptional_andTheCheckIsNotElectronicUnlessSaid() throws Exception {
+        Map<String, Object> check = check("100");
+        check.put("issuerName", " ");
+        check.put("issuerTaxId", "");
+
+        send(checkRequest(charge(march, "Cuota", "100"), check))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.check.issuerName").value((Object) null))
+                .andExpect(jsonPath("$.check.issuerTaxId").value((Object) null))
+                .andExpect(jsonPath("$.check.isElectronic").value(false));
+    }
+
+    @Test
+    void thePortfolioNeedsACheck_andAnyOtherAccountRejectsIt() throws Exception {
+        long id = charge(march, "Cuota", "100");
+        rejected(checkRequest(id, null), 400, "VALIDATION_ERROR")
+                .andExpect(jsonPath("$.details.fields", contains("check")));
+
+        Map<String, Object> cash = request(id);
+        cash.put("check", check("100"));
+        rejected(cash, 400, "VALIDATION_ERROR").andExpect(jsonPath("$.details.fields", contains("check")));
+
+        cash.remove("check");
+        send(cash).andExpect(status().isCreated()).andExpect(jsonPath("$.check").value((Object) null));
+    }
+
+    @Test
+    void missingCheckData_isReportedTogether() throws Exception {
+        rejected(checkRequest(charge(march, "Cuota", "100"), Map.of("number", " ")), 400, "VALIDATION_ERROR")
+                .andExpect(jsonPath("$.details.fields", contains("check.number", "check.bank", "check.amount",
+                        "check.issueDate", "check.dueDate")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"amount, 0", "amount, -100", "amount, 100.001", "amount, 10000000000", "issuerTaxId, 20-3821466-4",
+            "issuerTaxId, 2038214660A", "issueDate, 2026-02-31", "dueDate, ayer"})
+    void invalidCheckData_isRejected(String field, String value) throws Exception {
+        Map<String, Object> check = check("100");
+        check.put(field, field.equals("amount") ? new BigDecimal(value) : value);
+
+        rejected(checkRequest(charge(march, "Cuota", "100"), check), 400, "VALIDATION_ERROR")
+                .andExpect(jsonPath("$.details.fields", contains("check." + field)));
+    }
+
+    @Test
+    void aDueDateBeforeTheIssueDate_isRejected() throws Exception {
+        Map<String, Object> check = check("100");
+        check.put("issueDate", "2026-10-08");
+        check.put("dueDate", "2026-10-07");
+
+        rejected(checkRequest(charge(march, "Cuota", "100"), check), 400, "CHECK_DUE_BEFORE_ISSUE")
+                .andExpect(jsonPath("$.details").doesNotExist());
+    }
+
+    /** Se cuenta desde hoy (09/10 en el club), aunque el pago se registre con otra fecha. */
+    @Test
+    void aCheckDueMoreThan30DaysAgo_isExpired() throws Exception {
+        Map<String, Object> check = check("100");
+        check.put("issueDate", "2026-08-01");
+        check.put("dueDate", "2026-09-08");
+        Map<String, Object> request = checkRequest(charge(march, "Cuota", "100"), check);
+        request.put("paidOn", "2026-09-10");
+
+        rejected(request, 400, "CHECK_EXPIRED").andExpect(jsonPath("$.details.dueDate").value("2026-09-08"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2026-09-09", "2026-10-09", "2026-11-08", "2027-06-30"})
+    void aCheckDueWithinThe30Days_orFarInTheFuture_isAccepted(String dueDate) throws Exception {
+        Map<String, Object> check = check("100");
+        check.put("issueDate", "2026-09-01");
+        check.put("dueDate", dueDate);
+
+        send(checkRequest(charge(march, "Cuota", "100"), check)).andExpect(status().isCreated());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"18000, 1900.0", "20000.50, -100.5"})
+    void aCheckThatDoesNotMatchTheTotal_isRejected_withTheDifference(String amount, double difference)
+            throws Exception {
+        rejected(checkRequest(charge(march, "Cuota", "19900"), check(amount)), 400, "CHECK_AMOUNT_MISMATCH")
+                .andExpect(jsonPath("$.details.totalAmount").value(19900.0))
+                .andExpect(jsonPath("$.details.difference").value(difference));
+    }
+
+    @Test
+    void aRepeatedCheck_isRejected_evenWithAnotherIssuer_unlessTheOtherWasCancelled() throws Exception {
+        send(checkRequest(charge(march, "Marzo", "100"), check("100"))).andExpect(status().isCreated());
+        long id = charge(april, "Abril", "100");
+        Map<String, Object> repeated = check("100");
+        repeated.put("issuerTaxId", "20382146604");
+
+        rejected(checkRequest(id, repeated), 409, "DUPLICATE_CHECK");
+
+        jdbc.update("UPDATE checks SET status = 'CANCELLED', cancelled_reason = 'Error de carga' WHERE payment_id = ?",
+                payment().get("id"));
+        send(checkRequest(id, repeated)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void theSameNumberOfAnotherBank_isAnotherCheck() throws Exception {
+        send(checkRequest(charge(march, "Marzo", "100"), check("100"))).andExpect(status().isCreated());
+        Map<String, Object> other = check("100");
+        other.put("bank", "Banco Galicia US-59");
+
+        send(checkRequest(charge(april, "Abril", "100"), other)).andExpect(status().isCreated());
     }
 
     // ---- Cargos ------------------------------------------------------------
@@ -559,6 +712,26 @@ class PaymentIntegrationTests {
         return request;
     }
 
+    /** Un cobro válido de ese cargo a la cartera de cheques. */
+    private Map<String, Object> checkRequest(long chargeId, Map<String, Object> check) {
+        Map<String, Object> request = request(chargeId);
+        request.put("paymentMethodId", checkMethod);
+        request.put("financialAccountId", checkAccount);
+        request.put("check", check);
+        return request;
+    }
+
+    /** Un cheque al día, sin los datos opcionales. */
+    private static Map<String, Object> check(String amount) {
+        Map<String, Object> check = new HashMap<>();
+        check.put("number", "4417823");
+        check.put("bank", "Banco US-59");
+        check.put("amount", new BigDecimal(amount));
+        check.put("issueDate", "2026-10-01");
+        check.put("dueDate", "2026-10-09");
+        return check;
+    }
+
     private MockHttpServletRequestBuilder body(Map<String, Object> request) throws Exception {
         Cookie xsrf = mvc.perform(get("/api/auth/me")).andReturn().getResponse().getCookie("XSRF-TOKEN");
         return post(URL).cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue()).contentType(MediaType.APPLICATION_JSON)
@@ -569,7 +742,7 @@ class PaymentIntegrationTests {
         return mvc.perform(body(request).session(staff));
     }
 
-    /** Se rechaza con ese código y no queda nada: ni pago, ni cargo pagado, ni número, ni correo. */
+    /** Se rechaza con ese código y no queda nada: ni pago, ni cheque, ni cargo pagado, ni número, ni correo. */
     private ResultActions rejected(Map<String, Object> request, int status, String code) throws Exception {
         List<Object> before = footprint();
         ResultActions result = send(request)
@@ -583,7 +756,7 @@ class PaymentIntegrationTests {
     }
 
     private List<Object> footprint() {
-        return List.of(count("payments"), count("email_deliveries"),
+        return List.of(count("payments"), count("checks"), count("email_deliveries"),
                 jdbc.queryForObject("SELECT last_desk_receipt_number FROM club_settings", Long.class),
                 jdbc.queryForObject("SELECT count(*) FROM charges WHERE status = 'PAID'", Long.class));
     }

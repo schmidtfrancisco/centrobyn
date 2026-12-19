@@ -9,6 +9,7 @@ import {
   LucideCreditCard,
   LucideFileCheck,
   LucideFileText,
+  LucideInfo,
   LucideLoaderCircle,
   LucideMinus,
   LucidePower,
@@ -37,9 +38,11 @@ import { MemberChargesService, PendingCharge } from '../members/member-charges.s
 import { MemberProfile, MembersService } from '../members/members.service';
 import { chargeConcept, chargeLabel, shortPeriod } from './charge-label';
 import { PayerSearch } from './payer-search';
+import { PaymentCheck } from './payment-check';
 import { PaymentMemberSearch, pendingLabel } from './payment-member-search';
 import { PaymentReceipt, ReceiptLine } from './payment-receipt';
 import {
+  CheckRequest,
   Payment,
   PaymentMethod,
   PaymentsService,
@@ -62,12 +65,22 @@ const ACCOUNT_HELP: Record<FinancialAccountType, string> = {
   CASH: 'Solo cajas, según el medio elegido.',
   BANK: 'Solo cuentas bancarias, según el medio elegido.',
   WALLET: 'Solo billeteras virtuales, según el medio elegido.',
-  CHECKS: 'Solo carteras de cheques, según el medio elegido.',
+  CHECKS: 'Solo cuentas de cheques, según el medio elegido.',
   TO_SETTLE: 'Solo cuentas a liquidar, según el medio elegido.',
 };
 
 /** Por qué el servidor rechazó un cargo agregado. */
 type ChargeRejection = 'not-pending' | 'in-debit';
+
+/** Por qué el servidor rechazó el cheque. */
+interface CheckRejection {
+  /** En el cheque, dos palabras. */
+  badge: string;
+  /** Arriba del botón. */
+  message: string;
+  /** Si también se arregla cambiando los cargos. */
+  dependsOnCharges: boolean;
+}
 
 /** «A», «A y B», «A, B y C». */
 function join(parts: string[]): string {
@@ -78,8 +91,8 @@ function join(parts: string[]): string {
 
 /**
  * Registrar un pago (US-51): se busca al socio, se eligen sus cargos pendientes
- * y los datos del pago, y al confirmar se ve el recibo. Con `?socio=` (desde la
- * ficha) el socio viene elegido. Lo que se ve es una previa: el servidor vuelve
+ * y los datos del pago, con el cheque si va a la cartera (US-59), y al confirmar
+ * se ve el recibo. Con `?socio=` (desde la ficha) el socio viene elegido. Lo que se ve es una previa: el servidor vuelve
  * a verificar todo y calcula el total al confirmar.
  */
 @Component({
@@ -89,6 +102,7 @@ function join(parts: string[]): string {
     FieldError,
     OptionSelect,
     PayerSearch,
+    PaymentCheck,
     PaymentMemberSearch,
     PaymentReceipt,
     LucideBanknote,
@@ -96,6 +110,7 @@ function join(parts: string[]): string {
     LucideCircleCheck,
     LucideCircleX,
     LucideFileText,
+    LucideInfo,
     LucideLoaderCircle,
     LucideMinus,
     LucidePower,
@@ -308,13 +323,30 @@ export class PaymentRegister {
     return type ? ACCOUNT_HELP[type] : null;
   });
 
+  // ---- Cheque ----------------------------------------------------------------------------
+
+  /** Lo decide el tipo de la cuenta, no el nombre del medio. */
+  protected readonly needsCheck = computed(() => this.account()?.accountType === 'CHECKS');
+  protected readonly check = signal<CheckRequest | null>(null);
+  protected readonly replacingCheck = signal(false);
+  protected readonly checkRejection = signal<CheckRejection | null>(null);
+  /** El número del que se quitó al cambiar de medio, hasta que se elige la cuenta. */
+  protected readonly removedCheck = signal<string | null>(null);
+  private readonly checkReady = computed(
+    () =>
+      !this.needsCheck() ||
+      (this.check() !== null && !this.replacingCheck() && this.checkRejection() === null),
+  );
+
   // ---- Confirmar -------------------------------------------------------------------------
 
   protected readonly saving = signal(false);
   protected readonly failure = signal<string | null>(null);
   protected readonly receipt = signal<{ payment: Payment; lines: ReceiptLine[] } | null>(null);
   /** Lo que se muestra arriba del botón cuando no se registró. */
-  protected readonly alert = computed(() => this.rejectionMessage() ?? this.failure());
+  protected readonly alert = computed(
+    () => this.rejectionMessage() ?? this.checkRejection()?.message ?? this.failure(),
+  );
 
   protected readonly canConfirm = computed(
     () =>
@@ -327,6 +359,7 @@ export class PaymentRegister {
       this.account() !== null &&
       this.methodError() === null &&
       this.accountError() === null &&
+      this.checkReady() &&
       !this.saving(),
   );
   /** Si se eligió a mano, la sugerencia ya no importa. */
@@ -397,7 +430,7 @@ export class PaymentRegister {
     this.payerStatus.set('ready');
     this.chosenPayer.set(undefined);
     this.changingPayer.set(false);
-    this.failure.set(null);
+    this.chargesChanged();
   }
 
   // ---- Cargos agregados ----------------------------------------------------------
@@ -430,7 +463,15 @@ export class PaymentRegister {
         (a, b) => a.period.year - b.period.year || a.period.month - b.period.month || a.id - b.id,
       ),
     );
+    this.chargesChanged();
+  }
+
+  /** Con otros cargos cambia el total: el cheque que no cerraba puede cerrar. */
+  private chargesChanged(): void {
     this.failure.set(null);
+    if (this.checkRejection()?.dependsOnCharges) {
+      this.checkRejection.set(null);
+    }
   }
 
   // ---- Fecha y pagador -----------------------------------------------------------
@@ -518,14 +559,22 @@ export class PaymentRegister {
     this.accounts.set(accounts);
   }
 
-  /** La cuenta elegida queda solo si el medio nuevo la admite. */
+  /**
+   * La cuenta elegida queda solo si el medio nuevo la admite. Con un cheque
+   * cargado, el cheque se quita y la cuenta se elige siempre de nuevo.
+   */
   protected chooseMethod(id: number): void {
     const method = this.methods().find((m) => m.id === id) ?? null;
     this.method.set(method);
     this.methodError.set(null);
     this.failure.set(null);
+    const check = this.check();
+    if (check) {
+      this.setCheck(null);
+      this.removedCheck.set(check.number);
+    }
     const account = this.account();
-    if (account && method && !acceptsAccount(method, account.accountType)) {
+    if (account && method && (check || !acceptsAccount(method, account.accountType))) {
       this.account.set(null);
       this.accountError.set(null);
     }
@@ -534,6 +583,16 @@ export class PaymentRegister {
   protected chooseAccount(id: number): void {
     this.account.set(this.accounts().find((a) => a.id === id) ?? null);
     this.accountError.set(null);
+    this.removedCheck.set(null);
+    this.failure.set(null);
+  }
+
+  // ---- Cheque --------------------------------------------------------------------------
+
+  protected setCheck(check: CheckRequest | null): void {
+    this.check.set(check);
+    this.replacingCheck.set(false);
+    this.checkRejection.set(null);
     this.failure.set(null);
   }
 
@@ -558,6 +617,7 @@ export class PaymentRegister {
         paymentMethodId: method.id,
         financialAccountId: account.id,
         paidOn,
+        check: this.check(),
       });
       this.receipt.set({ payment, lines: this.receiptLines(payment, added) });
     } catch (error) {
@@ -608,6 +668,21 @@ export class PaymentRegister {
       case 'CHARGE_NOT_PENDING':
         this.markRejected(details['chargeIds'], 'not-pending');
         return this.refreshCharges();
+      case 'CHECK_AMOUNT_MISMATCH':
+        this.rejectCheck('No cierra', this.mismatch(Number(details['totalAmount'])), true);
+        return this.refreshCharges();
+      case 'DUPLICATE_CHECK':
+        this.rejectCheck(
+          'Ya registrado',
+          `El cheque N° ${this.check()?.number} del ${this.check()?.bank} ya está registrado. Reemplazalo por otro.`,
+        );
+        return;
+      case 'CHECK_EXPIRED':
+        this.rejectCheck(
+          'Vencido',
+          'El cheque está vencido: la fecha de pago es de hace más de 30 días. Reemplazalo por otro.',
+        );
+        return;
       case 'FORBIDDEN':
         this.forbidden.set(true);
         return;
@@ -626,6 +701,21 @@ export class PaymentRegister {
         );
         return this.refreshCharges();
     }
+  }
+
+  private rejectCheck(badge: string, reason: string, dependsOnCharges = false): void {
+    const message = `No se registró nada. ${reason}`;
+    this.checkRejection.set({ badge, message, dependsOnCharges });
+  }
+
+  /** El total es el del servidor: puede no ser el de la pantalla si un cargo se revaluó. */
+  private mismatch(total: number): string {
+    const amount = this.check()?.amount ?? 0;
+    const difference = formatMoney(Math.abs(total - amount));
+    return (
+      `El cheque es de ${formatMoney(amount)} y el total del cobro es ${formatMoney(total)}: ` +
+      `${amount < total ? 'faltan' : 'sobran'} ${difference}. Reemplazá el cheque o ajustá los cargos.`
+    );
   }
 
   private futureDate(): string {
@@ -688,6 +778,8 @@ export class PaymentRegister {
     this.account.set(null);
     this.methodError.set(null);
     this.accountError.set(null);
+    this.setCheck(null);
+    this.removedCheck.set(null);
     void this.loadOptions();
   }
 }

@@ -89,7 +89,8 @@ export interface SelectOption {
       <div
         role="listbox"
         [attr.aria-labelledby]="labelId()"
-        class="absolute top-11 right-0 left-0 z-50 flex max-h-72 flex-col overflow-y-auto rounded-lg border bg-white p-1"
+        class="absolute top-11 right-0 z-50 flex max-h-72 flex-col overflow-y-auto rounded-lg border bg-white p-1"
+        [class]="wideList() ? 'w-80' : 'left-0'"
       >
         @for (option of options(); track option.id; let i = $index) {
           <div
@@ -141,6 +142,8 @@ export class OptionSelect {
   readonly describedBy = input<string | null>(null);
   readonly disabled = input(false);
   readonly invalid = input(false);
+  /** La lista más ancha que el campo, para nombres que no entran en uno angosto. */
+  readonly wideList = input(false);
   readonly changed = output<number>();
 
   protected readonly open = signal(false);
@@ -183,6 +186,7 @@ export class OptionSelect {
       } else if (count > 0) {
         const step = event.key === 'ArrowDown' ? 1 : -1;
         this.active.set((this.active() + step + count) % count);
+        setTimeout(() => this.showActive());
       }
     } else if ((event.key === 'Enter' || event.key === ' ') && this.open()) {
       event.preventDefault();
@@ -193,6 +197,13 @@ export class OptionSelect {
         this.open.set(false);
       }
     }
+  }
+
+  /** Con muchas opciones, la activa puede quedar fuera de lo que se ve. */
+  private showActive(): void {
+    this.host.nativeElement
+      .querySelectorAll('[role="option"]')
+      [this.active()]?.scrollIntoView?.({ block: 'nearest' });
   }
 
   protected onDocumentMouseDown(event: MouseEvent): void {

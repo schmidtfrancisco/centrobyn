@@ -402,6 +402,28 @@
           </div>
         </section>
 
+        @if (needsCheck()) {
+          <app-payment-check
+            [check]="check()"
+            [rejection]="checkRejection()?.badge ?? null"
+            [(replacing)]="replacingCheck"
+            (checkChange)="setCheck($event)"
+          />
+        }
+
+        @if (removedCheck(); as number) {
+          <div
+            role="status"
+            class="flex items-start gap-2 rounded-md border border-info-border bg-info-bg p-3 text-sm text-info"
+          >
+            <svg lucideInfo [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+            <span class="text-pretty">
+              Se quitó el cheque N° {{ number }} porque cambiaste el medio de pago. Elegí la cuenta
+              de nuevo.
+            </span>
+          </div>
+        }
+
         @if (alert(); as message) {
           <div role="alert" [class]="alertBox">
             <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>

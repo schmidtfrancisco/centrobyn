@@ -5,6 +5,9 @@ import ar.org.centroblancoynegro.gestion.charges.ChargeCancelDtos.CancelChargeRe
 import ar.org.centroblancoynegro.gestion.charges.ChargeCancelDtos.CancelledChargeResponse;
 import ar.org.centroblancoynegro.gestion.charges.ChargeCancelService;
 import ar.org.centroblancoynegro.gestion.charges.ChargeStatus;
+import ar.org.centroblancoynegro.gestion.checks.CheckDtos.CheckRequest;
+import ar.org.centroblancoynegro.gestion.checks.CheckRepository;
+import ar.org.centroblancoynegro.gestion.config.ClockConfig;
 import ar.org.centroblancoynegro.gestion.emails.EmailOutbox;
 import ar.org.centroblancoynegro.gestion.payments.PaymentDtos.PaymentRequest;
 import ar.org.centroblancoynegro.gestion.payments.PaymentDtos.PaymentResponse;
@@ -19,6 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -29,13 +33,15 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
 
 /**
  * US-51: si el cobro falla en el medio no queda nada ni se consume el número, y
  * los cobros simultáneos no repiten número ni cobran dos veces. Tampoco se cobra
- * un cargo que se está anulando, ni al revés (US-46). Sin la transacción del
+ * un cargo que se está anulando, ni al revés (US-46), ni se
+ * registra dos veces el mismo cheque (US-59). Sin la transacción del
  * test; por eso borra lo que crea y repone el talonario.
  */
 @SpringBootTest
@@ -61,6 +67,9 @@ class PaymentTransactionTests {
     @MockitoSpyBean
     EmailOutbox outbox;
 
+    @MockitoSpyBean
+    CheckRepository checks;
+
     private long previousReceipt;
     private AuthenticatedUser user;
     private int personId;
@@ -70,6 +79,8 @@ class PaymentTransactionTests {
     private int memberId;
     private int methodId;
     private int accountId;
+    private int checkMethodId;
+    private int checkAccountId;
     private long first;
     private long second;
 
@@ -103,6 +114,13 @@ class PaymentTransactionTests {
                 INSERT INTO financial_accounts (name, account_type, account_id)
                 VALUES (?, 'CASH', (SELECT id FROM accounts WHERE is_postable ORDER BY id LIMIT 1)) RETURNING id
                 """, Integer.class, NAME);
+        checkMethodId = jdbc.queryForObject("""
+                INSERT INTO payment_methods (name, financial_account_type) VALUES (?, 'CHECKS') RETURNING id
+                """, Integer.class, NAME + " cheque");
+        checkAccountId = jdbc.queryForObject("""
+                INSERT INTO financial_accounts (name, account_type, account_id)
+                VALUES (?, 'CHECKS', (SELECT id FROM accounts WHERE is_postable ORDER BY id LIMIT 1)) RETURNING id
+                """, Integer.class, NAME + " cheques");
         first = charge();
         second = charge();
     }
@@ -111,9 +129,10 @@ class PaymentTransactionTests {
     void cleanUp() {
         jdbc.update("DELETE FROM email_deliveries WHERE to_address = 'ana@us51.test'");
         jdbc.update("DELETE FROM charges WHERE member_id = ?", memberId);
-        jdbc.update("DELETE FROM payments WHERE financial_account_id = ?", accountId);
-        jdbc.update("DELETE FROM financial_accounts WHERE id = ?", accountId);
-        jdbc.update("DELETE FROM payment_methods WHERE id = ?", methodId);
+        jdbc.update("DELETE FROM checks WHERE bank_name = ?", NAME);
+        jdbc.update("DELETE FROM payments WHERE financial_account_id IN (?, ?)", accountId, checkAccountId);
+        jdbc.update("DELETE FROM financial_accounts WHERE id IN (?, ?)", accountId, checkAccountId);
+        jdbc.update("DELETE FROM payment_methods WHERE id IN (?, ?)", methodId, checkMethodId);
         jdbc.update("DELETE FROM billing_periods WHERE id = ?", periodId);
         jdbc.update("DELETE FROM members WHERE id = ?", memberId);
         jdbc.update("DELETE FROM billable_concepts WHERE id = ?", conceptId);
@@ -197,6 +216,53 @@ class PaymentTransactionTests {
         assertThat(payments()).isZero();
     }
 
+    @Test
+    void ifTheCheckFails_nothingIsLeft_andTheNumberIsNotConsumed() {
+        doThrow(new IllegalStateException("Falla simulada")).when(checks)
+                .insertFromPayment(any(), anyLong(), anyInt());
+
+        assertThatThrownBy(() -> payWithCheck(first)).hasMessage("Falla simulada");
+
+        assertNothingLeft();
+    }
+
+    @Test
+    void ifItFailsAfterTheCheck_theCheckIsNotLeftEither() {
+        doThrow(new IllegalStateException("Falla simulada")).when(outbox)
+                .enqueueReceipt(anyLong(), any(), any(), any());
+
+        assertThatThrownBy(() -> payWithCheck(first)).hasMessage("Falla simulada");
+
+        assertNothingLeft();
+    }
+
+    @Test
+    void theSameCheckAtTheSameTime_isRegisteredOnlyOnce() {
+        CompletableFuture<PaymentResponse> other = transaction.execute(status -> {
+            payWithCheck(first);
+            return meanwhile(() -> payWithCheck(second));
+        });
+
+        assertThatThrownBy(() -> other.get(10, TimeUnit.SECONDS)).cause()
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getProblem().code()).isEqualTo("DUPLICATE_CHECK"));
+        assertThat(payments()).isEqualTo(1);
+        assertThat(checkCount()).isEqualTo(1);
+        assertThat(pending()).isEqualTo(1);
+        assertThat(lastReceipt()).isEqualTo(LAST_RECEIPT + 1);
+    }
+
+    private void assertNothingLeft() {
+        assertThat(payments()).isZero();
+        assertThat(checkCount()).isZero();
+        assertThat(pending()).isEqualTo(2);
+        assertThat(lastReceipt()).isEqualTo(LAST_RECEIPT);
+    }
+
+    private int checkCount() {
+        return jdbc.queryForObject("SELECT count(*) FROM checks WHERE bank_name = ?", Integer.class, NAME);
+    }
+
     private static void assertNotPending(CompletableFuture<?> operation, String detail, Object value) {
         assertThatThrownBy(() -> operation.get(10, TimeUnit.SECONDS)).cause()
                 .isInstanceOfSatisfying(ApiException.class, exception -> {
@@ -211,7 +277,15 @@ class PaymentTransactionTests {
 
     private PaymentResponse pay(Long... chargeIds) {
         return service.create(new PaymentRequest(memberId, List.of(chargeIds), personId, methodId, accountId,
-                LocalDate.of(2026, 1, 15)), user);
+                LocalDate.of(2026, 1, 15), null), user);
+    }
+
+    /** El mismo cheque cada vez, a la cartera. */
+    private PaymentResponse payWithCheck(Long chargeId) {
+        LocalDate today = LocalDate.now(ClockConfig.CLUB_ZONE);
+        return service.create(new PaymentRequest(memberId, List.of(chargeId), personId, checkMethodId, checkAccountId,
+                LocalDate.of(2026, 1, 15), new CheckRequest("US59-1", NAME, new BigDecimal("100"), today, today,
+                false, null, null)), user);
     }
 
     private long charge() {
@@ -228,8 +302,8 @@ class PaymentTransactionTests {
     }
 
     private int payments() {
-        return jdbc.queryForObject("SELECT count(*) FROM payments WHERE financial_account_id = ?", Integer.class,
-                accountId);
+        return jdbc.queryForObject("SELECT count(*) FROM payments WHERE financial_account_id IN (?, ?)",
+                Integer.class, accountId, checkAccountId);
     }
 
     private int pending() {

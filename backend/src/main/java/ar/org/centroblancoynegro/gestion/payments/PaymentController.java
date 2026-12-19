@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
 
-/** Cobro de los cargos de un socio (US-51). Solo secretaría y administrador ({@code SecurityConfig}). */
+/** Cobro de los cargos de un socio (US-51), también con cheque (US-59). Solo secretaría y administrador ({@code SecurityConfig}). */
 @RestController
 @RequestMapping(PaymentController.PATH)
 public class PaymentController {

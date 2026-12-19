@@ -13,6 +13,27 @@ export interface PaymentMethod {
   financialAccountType: FinancialAccountType | null;
 }
 
+/** El cheque con que se paga (US-59). Las fechas, `AAAA-MM-DD`. */
+export interface CheckRequest {
+  number: string;
+  bank: string;
+  amount: number;
+  issueDate: string;
+  /** La fecha de pago. */
+  dueDate: string;
+  isElectronic: boolean;
+  /** Quién lo libra. */
+  issuerName: string | null;
+  /** Solo los dígitos. */
+  issuerTaxId: string | null;
+}
+
+/** El cheque ya registrado. */
+export interface RegisteredCheck extends CheckRequest {
+  id: number;
+  status: 'IN_PORTFOLIO';
+}
+
 /** Cuerpo de `POST /api/payments`. El total lo calcula el servidor. */
 export interface PaymentRequest {
   memberId: number;
@@ -23,6 +44,8 @@ export interface PaymentRequest {
   financialAccountId: number;
   /** `AAAA-MM-DD`. */
   paidOn: string;
+  /** Obligatorio si la cuenta es de cheques en cartera; si no, `null`. */
+  check: CheckRequest | null;
 }
 
 export interface PersonReference {
@@ -45,6 +68,8 @@ export interface Payment {
   charges: { id: number; description: string; amount: number }[];
   /** El correo al que se encoló el recibo; `null` si no había ninguno. */
   emailedTo: string | null;
+  /** `null` si no se pagó con cheque. */
+  check: RegisteredCheck | null;
 }
 
 /**

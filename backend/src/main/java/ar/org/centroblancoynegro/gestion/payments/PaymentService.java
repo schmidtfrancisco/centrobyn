@@ -3,10 +3,14 @@ package ar.org.centroblancoynegro.gestion.payments;
 import ar.org.centroblancoynegro.gestion.accountingperiods.AccountingPeriods;
 import ar.org.centroblancoynegro.gestion.auth.AuthenticatedUser;
 import ar.org.centroblancoynegro.gestion.charges.ChargeStatus;
+import ar.org.centroblancoynegro.gestion.checks.CheckDtos.CheckResponse;
+import ar.org.centroblancoynegro.gestion.checks.ReceivedChecks;
+import ar.org.centroblancoynegro.gestion.checks.ReceivedChecks.NewCheck;
 import ar.org.centroblancoynegro.gestion.clubsettings.ClubSettingsRepository;
 import ar.org.centroblancoynegro.gestion.emails.EmailOutbox;
 import ar.org.centroblancoynegro.gestion.financialaccounts.FinancialAccount;
 import ar.org.centroblancoynegro.gestion.financialaccounts.FinancialAccountRepository;
+import ar.org.centroblancoynegro.gestion.financialaccounts.FinancialAccountType;
 import ar.org.centroblancoynegro.gestion.paymentmethods.PaymentMethodRepository;
 import ar.org.centroblancoynegro.gestion.paymentmethods.PaymentMethodResponse;
 import ar.org.centroblancoynegro.gestion.payments.PaymentDtos.NamedReference;
@@ -37,8 +41,9 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 /**
- * El cobro de cargos pendientes de un socio en el club (US-51). Todo va en una
- * transacción: el pago, sus cargos, el número de recibo y el correo en la cola.
+ * El cobro de cargos pendientes de un socio en el club (US-51), también con un
+ * cheque (US-59). Todo va en una transacción: el pago, sus cargos, el cheque, el
+ * número de recibo y el correo en la cola.
  * Si algo falla no queda nada, ni siquiera el número consumido.
  */
 @Service
@@ -48,6 +53,7 @@ public class PaymentService {
     private final PaymentMethodRepository methods;
     private final FinancialAccountRepository accounts;
     private final AccountingPeriods accountingPeriods;
+    private final ReceivedChecks checks;
     private final ClubSettingsRepository settings;
     private final EmailOutbox outbox;
     private final Clock clock;
@@ -56,6 +62,7 @@ public class PaymentService {
                           PaymentMethodRepository methods,
                           FinancialAccountRepository accounts,
                           AccountingPeriods accountingPeriods,
+                          ReceivedChecks checks,
                           ClubSettingsRepository settings,
                           EmailOutbox outbox,
                           Clock clock) {
@@ -63,15 +70,17 @@ public class PaymentService {
         this.methods = methods;
         this.accounts = accounts;
         this.accountingPeriods = accountingPeriods;
+        this.checks = checks;
         this.settings = settings;
         this.outbox = outbox;
         this.clock = clock;
     }
 
     /**
-     * Se responde el primer error en este orden: datos, fecha futura, socio
-     * inexistente, medio y cuenta desactivados, medio y cuenta incompatibles, mes
-     * contable cerrado, cargos en débito y cargos que ya no están pendientes.
+     * Se responde el primer error en este orden: datos, fecha futura, fechas del
+     * cheque, socio inexistente, medio y cuenta desactivados, medio y cuenta
+     * incompatibles, mes contable cerrado, cargos en débito, cargos que ya no están
+     * pendientes, importe del cheque distinto del total y cheque ya registrado.
      *
      * <p>El pagador se guarda como viene: la pantalla lo propone, y no tiene por
      * qué ser a quien se le reclama cada cargo.
@@ -83,9 +92,13 @@ public class PaymentService {
         Payer payer = resolved.payer();
         PaymentMethodResponse method = resolved.method();
         FinancialAccount account = resolved.account();
+        NewCheck check = resolved.check();
 
         if (request.paidOn().isAfter(LocalDate.now(clock))) {
             throw problem(400, "La fecha del pago es posterior a hoy", "FUTURE_PAYMENT_DATE");
+        }
+        if (check != null) {
+            checks.requireAcceptableDates(check);
         }
         if (member == null) {
             throw problem(404, "El socio no existe", "MEMBER_NOT_FOUND");
@@ -99,11 +112,16 @@ public class PaymentService {
                 "Hay cargos que ya no están pendientes", "CHARGE_NOT_PENDING");
 
         BigDecimal total = charges.stream().map(LockedCharge::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (check != null) {
+            requireSameAmount(check, total);
+            checks.requireNotRegistered(check);
+        }
         // La serie se bloquea al final: los demás cobros la esperan lo menos posible.
         String receiptNumber = ReceiptSeries.DESK.format(settings.nextDeskReceipt());
         long id = payments.insert(new NewPayment(receiptNumber, request.payerPersonId(), method.id(),
                 account.getId(), request.paidOn(), total, user.getId()));
         payments.markPaid(id, request.chargeIds());
+        CheckResponse registeredCheck = check == null ? null : checks.registerFromPayment(check, id, user.getId());
 
         String email = receiptAddress(payer, member);
         PaymentResponse response = new PaymentResponse(id, receiptNumber, request.paidOn(), total,
@@ -112,7 +130,7 @@ public class PaymentService {
                 new NamedReference(account.getId(), account.getName()),
                 new PersonReference(user.getId(), user.getFirstName(), user.getLastName()),
                 charges.stream().map(c -> new PaidCharge(c.id(), c.description(), c.amount())).toList(),
-                email);
+                email, registeredCheck);
         if (email != null) {
             outbox.enqueueReceipt(id, email, "Recibo N° " + receiptNumber, receiptPayload(response, member));
         }
@@ -154,10 +172,17 @@ public class PaymentService {
         if (request.paidOn() == null) {
             fields.add("paidOn");
         }
+        NewCheck check = request.check() == null ? null : ReceivedChecks.clean(request.check());
+        if (account != null && (account.getAccountType() == FinancialAccountType.CHECKS) != (check != null)) {
+            // Falta el cheque, o sobra porque la cuenta no es de cartera.
+            fields.add("check");
+        } else if (check != null) {
+            ReceivedChecks.invalidFields(check).forEach(field -> fields.add("check." + field));
+        }
         if (!fields.isEmpty()) {
             throw new ApiException(ApiExceptionHandler.validationError(fields));
         }
-        return new Resolved(member, payer, method, account);
+        return new Resolved(member, payer, method, account, check);
     }
 
     /** Al menos uno y sin repetidos. */
@@ -178,6 +203,16 @@ public class PaymentService {
             throw new ApiException(new ApiProblem(409, "El medio de pago no admite una cuenta de ese tipo",
                     "ACCOUNT_TYPE_MISMATCH",
                     Collections.singletonMap("expectedType", method.financialAccountType())));
+        }
+    }
+
+    /** Un cobro lleva un solo cheque, así que tiene que cubrirlo exacto. */
+    private static void requireSameAmount(NewCheck check, BigDecimal total) {
+        BigDecimal difference = total.subtract(check.amount());
+        if (difference.signum() != 0) {
+            // Positiva si al cheque le falta, negativa si le sobra.
+            throw new ApiException(new ApiProblem(400, "El importe del cheque no coincide con el total del pago",
+                    "CHECK_AMOUNT_MISMATCH", Map.of("totalAmount", total, "difference", difference)));
         }
     }
 
@@ -211,6 +246,9 @@ public class PaymentService {
                 .toList());
         payload.put("totalAmount", payment.totalAmount());
         payload.put("paymentMethod", payment.paymentMethod().name());
+        payload.put("check", payment.check() == null ? null
+                : Map.of("number", payment.check().number(), "bank", payment.check().bank(),
+                        "amount", payment.check().amount()));
         payload.put("receivedBy", fullName(payment.receivedBy()));
         return payload;
     }
@@ -228,8 +266,9 @@ public class PaymentService {
      *
      * @param member {@code null} si no existe
      * @param payer  {@code null} si no se indicó
+     * @param check  {@code null} si la cuenta no es de cartera
      */
     private record Resolved(PayingMember member, Payer payer, PaymentMethodResponse method,
-                            FinancialAccount account) {
+                            FinancialAccount account, NewCheck check) {
     }
 }

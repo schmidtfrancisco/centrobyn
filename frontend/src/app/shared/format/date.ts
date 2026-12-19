@@ -78,6 +78,11 @@ export function maskDate(raw: string): string {
   return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
 }
 
+/** Días de una fecha a otra (las dos como `AAAA-MM-DD`); negativos si la segunda es anterior. */
+export function daysBetween(fromIso: string, untilIso: string): number {
+  return (Date.parse(untilIso) - Date.parse(fromIso)) / 86_400_000;
+}
+
 /** Años cumplidos a una fecha (las dos como `AAAA-MM-DD`). */
 export function ageOn(birthIso: string, onIso: string): number {
   const [by, bm, bd] = birthIso.split('-').map(Number);

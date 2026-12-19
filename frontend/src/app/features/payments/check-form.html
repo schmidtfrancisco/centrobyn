@@ -1,0 +1,199 @@
+@let inputBase =
+  'h-10 w-full rounded-md border bg-white px-3 text-sm outline-none placeholder:text-neutral-400';
+@let inputOk = ' border-neutral-200 hover:border-neutral-300 focus:border-neutral-900';
+@let actionButton =
+  'flex h-10 items-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold whitespace-nowrap enabled:cursor-pointer enabled:hover:border-neutral-900 enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+
+<div class="grid grid-cols-2 gap-4">
+  <div class="flex min-w-0 flex-col gap-1.5">
+    <label for="check-number" class="field-label">Número</label>
+    <input
+      #numberInput
+      id="check-number"
+      type="text"
+      inputmode="numeric"
+      autocomplete="off"
+      maxlength="30"
+      placeholder="Ej.: 4417823"
+      aria-describedby="check-number-error"
+      [class]="inputBase + ' tabular-nums' + (numberError() ? ' border-danger' : inputOk)"
+      [attr.aria-invalid]="numberError() ? true : null"
+      [value]="number()"
+      (input)="number.set(numberInput.value)"
+      (focusout)="touch('number')"
+    />
+    <app-field-error aria-live="polite" errorId="check-number-error" [message]="numberError()" />
+  </div>
+  <div class="flex min-w-0 flex-col gap-1.5">
+    <span id="check-bank-label" class="field-label">Banco</span>
+    <app-option-select
+      labelId="check-bank-label"
+      describedBy="check-bank-error"
+      placeholder="Elegí el banco"
+      [wideList]="true"
+      [options]="bankOptions"
+      [value]="bankId()"
+      [invalid]="bankError() !== null"
+      (changed)="bankId.set($event)"
+      (focusout)="touch('bank')"
+    />
+    <app-field-error aria-live="polite" errorId="check-bank-error" [message]="bankError()" />
+  </div>
+</div>
+
+<div class="flex min-w-0 flex-col gap-1.5">
+  <label for="check-amount" class="field-label">Importe</label>
+  <div class="relative">
+    <span
+      aria-hidden="true"
+      class="pointer-events-none absolute top-2.5 left-3 text-sm text-neutral-500"
+      >$</span
+    >
+    <input
+      #amountInput
+      id="check-amount"
+      type="text"
+      inputmode="decimal"
+      autocomplete="off"
+      placeholder="0"
+      aria-describedby="check-amount-error"
+      [class]="inputBase + ' pl-7 tabular-nums' + (amountError() ? ' border-danger' : inputOk)"
+      [attr.aria-invalid]="amountError() ? true : null"
+      [value]="amount()"
+      (input)="amount.set(amountInput.value)"
+      (focusout)="leaveAmount()"
+    />
+  </div>
+  <app-field-error aria-live="polite" errorId="check-amount-error" [message]="amountError()" />
+</div>
+
+<div class="grid grid-cols-2 gap-4">
+  <div class="flex min-w-0 flex-col gap-1.5">
+    <label for="check-issue-date" class="field-label">Fecha de emisión</label>
+    <app-date-field
+      inputId="check-issue-date"
+      label="la fecha de emisión"
+      describedBy="check-issue-date-error"
+      [value]="issueDate()"
+      [invalid]="issueDateError() !== null"
+      (valueChange)="issueDate.set($event)"
+      (focusout)="leaveDate('issueDate', $event)"
+    />
+    <app-field-error
+      aria-live="polite"
+      errorId="check-issue-date-error"
+      [message]="issueDateError()"
+    />
+  </div>
+  <div class="flex min-w-0 flex-col gap-1.5">
+    <label for="check-due-date" class="field-label">Fecha de pago</label>
+    <app-date-field
+      inputId="check-due-date"
+      label="la fecha de pago del cheque"
+      describedBy="check-due-date-error"
+      [value]="dueDate()"
+      [invalid]="dueDateError() !== null"
+      (valueChange)="dueDate.set($event)"
+      (focusout)="leaveDate('dueDate', $event)"
+    />
+    @if (deferredDays(); as days) {
+      <div
+        id="check-due-date-error"
+        role="status"
+        class="flex items-start gap-1.5 text-xs text-warning"
+      >
+        <svg lucideTriangleAlert [size]="14" aria-hidden="true" class="flex-none"></svg>
+        <span>Se cobra dentro de {{ days }} días, a más de 30.</span>
+      </div>
+    } @else {
+      <app-field-error
+        aria-live="polite"
+        errorId="check-due-date-error"
+        [message]="dueDateError()"
+      />
+    }
+  </div>
+</div>
+
+<div class="flex min-w-0 flex-col gap-1.5">
+  <label for="check-issuer" class="field-label">
+    Librador<span class="font-normal text-neutral-500"> · opcional</span>
+  </label>
+  <input
+    #issuerInput
+    id="check-issuer"
+    type="text"
+    autocomplete="off"
+    maxlength="120"
+    placeholder="Nombre de quien firma el cheque"
+    [class]="inputBase + inputOk"
+    [value]="issuerName()"
+    (input)="issuerName.set(issuerInput.value)"
+  />
+</div>
+
+<div class="flex min-w-0 flex-col gap-1.5">
+  <label for="check-tax-id" class="field-label">
+    CUIT del librador<span class="font-normal text-neutral-500"> · opcional</span>
+  </label>
+  <input
+    #taxIdInput
+    id="check-tax-id"
+    type="text"
+    inputmode="numeric"
+    autocomplete="off"
+    placeholder="XX-XXXXXXXX-X"
+    aria-describedby="check-tax-id-error"
+    [class]="inputBase + ' tabular-nums' + (taxIdError() ? ' border-danger' : inputOk)"
+    [attr.aria-invalid]="taxIdError() ? true : null"
+    [value]="issuerTaxId()"
+    (input)="issuerTaxId.set(taxIdInput.value)"
+    (focusout)="leaveTaxId()"
+  />
+  <app-field-error aria-live="polite" errorId="check-tax-id-error" [message]="taxIdError()" />
+</div>
+
+<label class="flex cursor-pointer items-center gap-2 self-start text-sm">
+  <button
+    type="button"
+    role="checkbox"
+    [attr.aria-checked]="isElectronic()"
+    class="flex size-4 cursor-pointer items-center justify-center rounded-xs border text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+    [class]="
+      isElectronic()
+        ? 'border-neutral-900 bg-neutral-900'
+        : 'border-neutral-300 bg-white hover:border-neutral-900'
+    "
+    (click)="isElectronic.set(!isElectronic())"
+  >
+    @if (isElectronic()) {
+      <svg lucideCheck [size]="12" aria-hidden="true"></svg>
+    }
+  </button>
+  Cheque electrónico
+</label>
+
+@if (deferredDays()) {
+  <div
+    role="status"
+    class="flex items-start gap-2 rounded-md border border-warning-border bg-warning-bg p-3 text-sm text-warning"
+  >
+    <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+    <span class="text-pretty">
+      Es un cheque muy diferido: la fecha de pago es a más de 30 días. Podés agregarlo igual.
+    </span>
+  </div>
+}
+
+<div class="flex justify-end gap-3">
+  @if (initial()) {
+    <button type="button" [class]="actionButton" (click)="cancelled.emit()">
+      <svg lucideX [size]="16" aria-hidden="true"></svg>
+      Cancelar
+    </button>
+  }
+  <button type="button" [class]="actionButton" [disabled]="!check()" (click)="add()">
+    <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+    {{ deferredDays() ? 'Agregar igual' : 'Agregar cheque' }}
+  </button>
+</div>

@@ -11,7 +11,7 @@ import { FinancialAccount } from '../financial-accounts/financial-accounts.servi
 import { PendingCharge, PendingCharges } from '../members/member-charges.service';
 import { MemberListItem, MemberProfile } from '../members/members.service';
 import { PaymentRegister } from './payment-register';
-import { Payment, PaymentMethod } from './payments.service';
+import { CheckRequest, Payment, PaymentMethod } from './payments.service';
 
 const TODAY = todayIso();
 const YEAR = Number(TODAY.slice(0, 4));
@@ -92,6 +92,23 @@ const PAYMENT: Payment = {
     { id: 2, description: AUGUST.description, amount: 8500.5 },
   ],
   emailedTo: 'tomas@correo.test',
+  check: null,
+};
+
+/** Hoy más esos días, como `AAAA-MM-DD`. */
+function inDays(days: number): string {
+  return new Date(Date.parse(TODAY) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+const CHECK: CheckRequest = {
+  number: '4417823',
+  bank: 'Banco Nación',
+  amount: 17000.5,
+  issueDate: inDays(-5),
+  dueDate: TODAY,
+  isElectronic: false,
+  issuerName: null,
+  issuerTaxId: null,
 };
 
 /** El texto visible, con un espacio entre elementos contiguos. */
@@ -429,6 +446,266 @@ describe('PaymentRegister', () => {
     });
   });
 
+  describe('cheque', () => {
+    const FIELDS = {
+      number: 'check-number',
+      amount: 'check-amount',
+      issueDate: 'check-issue-date',
+      dueDate: 'check-due-date',
+      issuerName: 'check-issuer',
+      issuerTaxId: 'check-tax-id',
+    };
+    const section = () => el.querySelector('app-payment-check');
+    const loaded = () => clean(el.querySelector('[data-testid="loaded-check"]'));
+    const addButton = () => button('Agregar cheque');
+    const alertText = () => clean(el.querySelector('[role="alert"]'));
+
+    async function type(field: keyof typeof FIELDS, text: string): Promise<void> {
+      const target = el.querySelector<HTMLInputElement>(`#${FIELDS[field]}`)!;
+      target.value = text;
+      target.dispatchEvent(new Event('input'));
+      target.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await settle();
+    }
+
+    async function chooseBank(name: string): Promise<void> {
+      await click(el.querySelector<HTMLElement>('button[aria-labelledby="check-bank-label"]')!);
+      const option = [...el.querySelectorAll<HTMLElement>('[role="option"]')];
+      await click(option.find((o) => clean(o) === name)!);
+    }
+
+    /** Con los cargos por $17.000,50 agregados y la cuenta de cartera elegida. */
+    async function portfolio(): Promise<void> {
+      await openWithMember();
+      await click(selectAll());
+      await choose('method', 'Cheque');
+      await choose('account', 'Cheques en cartera');
+    }
+
+    async function fill(): Promise<void> {
+      await type('number', ' 4417823 ');
+      await chooseBank('Banco Nación');
+      await type('amount', '17000,50');
+      await type('issueDate', formatDate(CHECK.issueDate));
+      await type('dueDate', formatDate(CHECK.dueDate));
+    }
+
+    async function withCheck(): Promise<void> {
+      await portfolio();
+      await fill();
+      await click(addButton());
+    }
+
+    it('se pide solo con la cuenta de cartera, y sin él no se puede confirmar', async () => {
+      await openWithMember();
+      await click(selectAll());
+      await choose('method', 'Cheque');
+      expect(section()).toBeNull();
+      await choose('account', 'Cheques en cartera');
+      expect(section()).not.toBeNull();
+      expect(addButton().disabled).toBe(true);
+      expect(confirmButton().disabled).toBe(true);
+
+      await choose('method', 'Efectivo');
+      await choose('account', 'Caja Secretaría');
+      expect(section()).toBeNull();
+      expect(confirmButton().disabled).toBe(false);
+    });
+
+    it('se agrega, se manda con el cobro y sale en el recibo', async () => {
+      await portfolio();
+      await fill();
+      await type('issuerName', ' Domínguez, Tomás ');
+      await type('issuerTaxId', '20382146604');
+      expect(el.querySelector<HTMLInputElement>('#check-tax-id')!.value).toBe('20-38214660-4');
+      await click(section()!.querySelector<HTMLElement>('[role="checkbox"]')!);
+      await click(addButton());
+
+      expect(loaded()).toContain('N° 4417823 · Banco Nación');
+      expect(loaded()).toContain(`$17.000,50 · Pago ${formatDate(TODAY)}`);
+      expect(clean(section())).toContain('Un cobro con dos cheques son dos cobros.');
+      expect(addButton()).toBeUndefined();
+
+      const request = await confirm();
+      const check = {
+        ...CHECK,
+        isElectronic: true,
+        issuerName: 'Domínguez, Tomás',
+        issuerTaxId: '20382146604',
+      };
+      expect(request.request.body.check).toEqual(check);
+      expect(request.request.body.financialAccountId).toBe(13);
+      request.flush({ ...PAYMENT, check: { ...check, id: 70, status: 'IN_PORTFOLIO' } });
+      await settle();
+
+      const expected = 'N° de cheque y banco Importe N° 4417823 · Banco Nación $17.000,50';
+      expect(clean(el.querySelector('article'))).toContain(expected);
+      expect(clean(el.querySelector('[data-testid="printed-receipt"]'))).toContain(expected);
+    });
+
+    it('no se agrega si falta un dato obligatorio, y dice cuál', async () => {
+      await portfolio();
+      await fill();
+      expect(addButton().disabled).toBe(false);
+
+      await type('number', ' ');
+      expect(clean(el.querySelector('#check-number-error'))).toBe('Ingresá el número del cheque.');
+      expect(addButton().disabled).toBe(true);
+      await type('number', '1');
+      await type('amount', '');
+      expect(clean(el.querySelector('#check-amount-error'))).toBe('Ingresá el importe.');
+      expect(addButton().disabled).toBe(true);
+      await type('amount', '1');
+      await type('issueDate', '');
+      expect(clean(el.querySelector('#check-issue-date-error'))).toContain('Ingresá la fecha');
+      expect(addButton().disabled).toBe(true);
+    });
+
+    it('marca el banco que falta al salir del campo', async () => {
+      await portfolio();
+      expect(el.querySelector('#check-bank-error')).toBeNull();
+      el.querySelector('button[aria-labelledby="check-bank-label"]')!.dispatchEvent(
+        new FocusEvent('focusout', { bubbles: true }),
+      );
+      await settle();
+
+      expect(clean(el.querySelector('#check-bank-error'))).toBe('Elegí el banco.');
+    });
+
+    it('rechaza importes no positivos y un CUIT que no tiene 11 dígitos', async () => {
+      await portfolio();
+      await fill();
+      for (const amount of ['0', '-100']) {
+        await type('amount', amount);
+        expect(clean(el.querySelector('#check-amount-error'))).toBe(
+          'El importe tiene que ser mayor a cero.',
+        );
+        expect(addButton().disabled).toBe(true);
+      }
+      await type('amount', '100');
+      await type('issuerTaxId', '20-3821466-4');
+      expect(clean(el.querySelector('#check-tax-id-error'))).toBe(
+        'El CUIT tiene que tener 11 dígitos.',
+      );
+      expect(addButton().disabled).toBe(true);
+    });
+
+    it('rechaza una fecha de pago anterior a la de emisión', async () => {
+      await portfolio();
+      await fill();
+      await type('dueDate', formatDate(inDays(-6)));
+
+      expect(clean(el.querySelector('#check-due-date-error'))).toBe(
+        `La fecha de pago no puede ser anterior a la de emisión (${formatDate(CHECK.issueDate)}).`,
+      );
+      expect(addButton().disabled).toBe(true);
+    });
+
+    it('a 30 días de la fecha de pago todavía sirve; a 31 está vencido', async () => {
+      await portfolio();
+      await fill();
+      await type('issueDate', formatDate(inDays(-60)));
+      await type('dueDate', formatDate(inDays(-30)));
+      expect(addButton().disabled).toBe(false);
+
+      await type('dueDate', formatDate(inDays(-31)));
+      expect(clean(el.querySelector('#check-due-date-error'))).toContain('El cheque está vencido');
+      expect(addButton().disabled).toBe(true);
+    });
+
+    it('uno muy diferido se advierte y se puede agregar igual', async () => {
+      await portfolio();
+      await fill();
+      await type('dueDate', formatDate(inDays(30)));
+      expect(clean(section())).not.toContain('muy diferido');
+
+      await type('dueDate', formatDate(inDays(31)));
+      expect(clean(section())).toContain('Se cobra dentro de 31 días, a más de 30.');
+      expect(clean(section())).toContain('Es un cheque muy diferido');
+      expect(loaded()).toBe('');
+
+      await click(button('Agregar igual'));
+      expect(loaded()).toContain('N° 4417823');
+      expect(confirmButton().disabled).toBe(false);
+    });
+
+    it('se puede reemplazar, cancelar el reemplazo y quitar', async () => {
+      await withCheck();
+      await click(button('Reemplazar el cheque'));
+      expect(confirmButton().disabled).toBe(true);
+      await type('number', '999');
+      await click(button('Cancelar'));
+      expect(loaded()).toContain('N° 4417823');
+
+      await click(button('Reemplazar el cheque'));
+      await type('number', '555');
+      await click(addButton());
+      expect(loaded()).toContain('N° 555 · Banco Nación');
+      expect((await confirm()).request.body.check).toEqual({ ...CHECK, number: '555' });
+    });
+
+    it('al quitarlo hay que cargar otro', async () => {
+      await withCheck();
+      await click(button('Quitar el cheque'));
+
+      expect(addButton().disabled).toBe(true);
+      expect(confirmButton().disabled).toBe(true);
+    });
+
+    it('al cambiar de medio se quita, se avisa y hay que volver a elegir la cuenta', async () => {
+      await withCheck();
+      await choose('method', 'Efectivo');
+
+      const notice =
+        'Se quitó el cheque N° 4417823 porque cambiaste el medio de pago. Elegí la cuenta de nuevo.';
+      expect(clean(el)).toContain(notice);
+      expect(section()).toBeNull();
+      expect(clean(el)).toContain('Elegí una cuenta');
+      expect(confirmButton().disabled).toBe(true);
+
+      await choose('account', 'Caja Secretaría');
+      expect(clean(el)).not.toContain(notice);
+      expect((await confirm()).request.body.check).toBeNull();
+    });
+
+    it('si el importe no cierra dice la diferencia, y se destraba al cambiar los cargos', async () => {
+      await withCheck();
+      await reject('CHECK_AMOUNT_MISMATCH', 400, { totalAmount: 18000.5, difference: 1000 });
+      pendingRequest().flush(pending());
+      await settle();
+
+      expect(alertText()).toBe(
+        'No se registró nada. El cheque es de $17.000,50 y el total del cobro es $18.000,50: ' +
+          'faltan $1.000. Reemplazá el cheque o ajustá los cargos.',
+      );
+      expect(loaded()).toContain('No cierra');
+      expect(confirmButton().disabled).toBe(true);
+
+      await click(button('Quitar Cuota societaria - Activo — Jul 2026'));
+      expect(el.querySelector('[role="alert"]')).toBeNull();
+      expect(confirmButton().disabled).toBe(false);
+    });
+
+    it('si ya está registrado hay que reemplazarlo', async () => {
+      await withCheck();
+      await reject('DUPLICATE_CHECK');
+
+      expect(alertText()).toBe(
+        'No se registró nada. El cheque N° 4417823 del Banco Nación ya está registrado. ' +
+          'Reemplazalo por otro.',
+      );
+      expect(loaded()).toContain('Ya registrado');
+      await click(button('Quitar Cuota societaria - Activo — Jul 2026'));
+      expect(confirmButton().disabled).toBe(true);
+
+      await click(button('Reemplazar el cheque'));
+      await type('number', '555');
+      await click(addButton());
+      expect(el.querySelector('[role="alert"]')).toBeNull();
+      expect(confirmButton().disabled).toBe(false);
+    });
+  });
+
   it('no deja confirmar con una fecha futura, vacía o inválida', async () => {
     await ready();
     await typeDate(`31/12/${YEAR + 1}`);
@@ -453,6 +730,7 @@ describe('PaymentRegister', () => {
       paymentMethodId: 1,
       financialAccountId: 10,
       paidOn: TODAY,
+      check: null,
     });
     expect(button('Registrando cobro…').disabled).toBe(true);
     expect(el.querySelector('[inert]')).not.toBeNull();
@@ -467,6 +745,7 @@ describe('PaymentRegister', () => {
     expect(paper).toContain('Cuota societaria - Activo Jul 2026 $8.500');
     expect(paper).toContain('Total: $17.000,50 Son pesos diecisiete mil con 50/100.');
     expect(paper).toContain('Medio de pago: Efectivo');
+    expect(paper).not.toContain('N° de cheque');
     expect(paper).toContain('Cobrado por: Gauna, María');
     expect(clean(el)).toContain('Recibo enviado por correo a tomas@correo.test');
     const printed = clean(el.querySelector('[data-testid="printed-receipt"]'));

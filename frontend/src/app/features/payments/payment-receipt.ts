@@ -23,8 +23,9 @@ export interface ReceiptLine {
 }
 
 /**
- * El recibo de un pago recién registrado (US-51): se ve en pantalla y se imprime
- * en A4, original y duplicado en la misma hoja. No lleva íconos. Buscarlo y
+ * El recibo de un pago recién registrado (US-51), con su cheque si lo hubo
+ * (US-59): se ve en pantalla y se imprime en A4, original y duplicado en la misma
+ * hoja. No lleva íconos. Buscarlo y
  * reimprimirlo es de la US-53.
  */
 @Component({
@@ -137,6 +138,24 @@ export interface ReceiptLine {
           Medio de pago: {{ payment().paymentMethod.name }}
         </div>
       </div>
+      @if (payment().check; as check) {
+        <div data-testid="receipt-check" class="overflow-hidden rounded-md border">
+          <div
+            class="subsection-title grid grid-cols-[minmax(0,1fr)_110px] gap-3 border-b bg-neutral-50 px-3 py-2 print:py-1"
+          >
+            <div>N° de cheque y banco</div>
+            <div class="text-right">Importe</div>
+          </div>
+          <div
+            class="grid grid-cols-[minmax(0,1fr)_110px] gap-3 px-3 py-3 text-sm tabular-nums print:py-1"
+          >
+            <div class="min-w-0 wrap-anywhere text-neutral-700">
+              N° {{ check.number }} · {{ check.bank }}
+            </div>
+            <div class="text-right">{{ formatMoney(check.amount) }}</div>
+          </div>
+        </div>
+      }
       <div class="text-xs text-neutral-500">
         Cobrado por: {{ formatPerson(payment().receivedBy) }}
       </div>
