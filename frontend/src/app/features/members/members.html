@@ -12,38 +12,49 @@
           type="button"
           aria-haspopup="menu"
           [attr.aria-expanded]="exportOpen()"
-          class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold whitespace-nowrap hover:border-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+          [attr.aria-busy]="exporting() !== null"
+          class="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 enabled:cursor-pointer enabled:hover:border-neutral-900 enabled:hover:bg-neutral-100 disabled:cursor-not-allowed"
+          [class.opacity-50]="status() !== 'ready' && !exporting()"
+          [disabled]="exporting() !== null || status() !== 'ready'"
           (click)="exportOpen.set(!exportOpen())"
         >
-          <svg lucideDownload [size]="16" aria-hidden="true"></svg>
-          Exportar
-          @if (exportOpen()) {
-            <svg lucideChevronUp [size]="16" aria-hidden="true" class="text-neutral-500"></svg>
+          @if (exporting(); as format) {
+            <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+            Generando {{ exportLabels[format] }}…
           } @else {
-            <svg lucideChevronDown [size]="16" aria-hidden="true" class="text-neutral-500"></svg>
+            <svg lucideDownload [size]="16" aria-hidden="true"></svg>
+            Exportar
+            @if (exportOpen()) {
+              <svg lucideChevronUp [size]="16" aria-hidden="true" class="text-neutral-500"></svg>
+            } @else {
+              <svg lucideChevronDown [size]="16" aria-hidden="true" class="text-neutral-500"></svg>
+            }
           }
         </button>
         @if (exportOpen()) {
-          <!-- La exportación es de otra historia (US-11): las opciones se ven pero todavía no funcionan. -->
           <div
             role="menu"
             aria-label="Exportar"
             class="absolute top-[calc(100%+4px)] right-0 z-20 flex w-[260px] flex-col rounded-lg border bg-white p-1 shadow-[0_4px_12px_rgba(23,23,23,0.08)]"
           >
             <div class="px-3 py-2 text-xs leading-4 text-neutral-500">
-              Exporta los
-              <span class="font-semibold text-neutral-900 tabular-nums">{{
-                formatCount(total())
-              }}</span>
-              {{ total() === 1 ? 'socio que coincide' : 'socios que coinciden' }} con los filtros
-              aplicados.
+              @if (total() === 0) {
+                No hay socios para exportar: ningún socio coincide con los filtros aplicados.
+              } @else {
+                {{ total() === 1 ? 'Exporta el' : 'Exporta los' }}
+                <span class="font-semibold text-neutral-900 tabular-nums">{{
+                  formatCount(total())
+                }}</span>
+                {{ total() === 1 ? 'socio que coincide' : 'socios que coinciden' }} con los filtros
+                aplicados.
+              }
             </div>
             <button
               type="button"
               role="menuitem"
-              aria-disabled="true"
-              title="Disponible próximamente"
-              class="flex w-full cursor-not-allowed items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm opacity-60"
+              class="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900 enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+              [disabled]="total() === 0"
+              (click)="onExport('pdf')"
             >
               <svg lucideFileText [size]="16" aria-hidden="true" class="flex-none"></svg>
               <span class="flex flex-col gap-0.5">
@@ -54,9 +65,9 @@
             <button
               type="button"
               role="menuitem"
-              aria-disabled="true"
-              title="Disponible próximamente"
-              class="flex w-full cursor-not-allowed items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm opacity-60"
+              class="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900 enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+              [disabled]="total() === 0"
+              (click)="onExport('xlsx')"
             >
               <svg lucideFileSpreadsheet [size]="16" aria-hidden="true" class="flex-none"></svg>
               <span class="flex flex-col gap-0.5">
@@ -79,6 +90,33 @@
 </div>
 
 @if (status() !== 'forbidden') {
+  @if (exportFailure(); as failure) {
+    <div
+      role="alert"
+      class="flex items-center gap-3 rounded-lg border border-danger-border bg-danger-bg px-4 py-3 text-sm text-danger"
+    >
+      <svg lucideCircleX [size]="16" aria-hidden="true" class="flex-none"></svg>
+      <span class="flex-1 text-pretty">{{ failure.message }}</span>
+      @if (failure.retry; as retry) {
+        <button
+          type="button"
+          class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-danger bg-white px-4 text-sm font-semibold whitespace-nowrap text-danger hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 active:bg-danger-border"
+          (click)="export(retry.query, retry.format)"
+        >
+          <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+          Volver a intentar
+        </button>
+      }
+      <button
+        type="button"
+        aria-label="Cerrar aviso"
+        class="flex size-8 flex-none cursor-pointer items-center justify-center rounded-md hover:bg-danger-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+        (click)="exportFailure.set(null)"
+      >
+        <svg lucideX [size]="16" aria-hidden="true"></svg>
+      </button>
+    </div>
+  }
   <div class="flex flex-col gap-3">
     <div class="flex items-end gap-3">
       <div class="flex min-w-0 flex-1 flex-col gap-1.5">

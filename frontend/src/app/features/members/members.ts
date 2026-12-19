@@ -9,11 +9,13 @@ import {
   LucideChevronRight,
   LucideChevronUp,
   LucideCircleCheck,
+  LucideCircleX,
   LucideDownload,
   LucideFileSpreadsheet,
   LucideFileText,
   LucideFunnelX,
   LucideList,
+  LucideLoaderCircle,
   LucidePower,
   LucideRotateCcw,
   LucideSearch,
@@ -21,6 +23,7 @@ import {
   LucideShieldX,
   LucideSlidersHorizontal,
   LucideUserPlus,
+  LucideX,
 } from '@lucide/angular';
 import { asProblem } from '../../core/api/api-problem';
 import {
@@ -34,7 +37,9 @@ import {
   MemberCategory,
 } from '../member-categories/member-categories.service';
 import {
+  ExportedFile,
   MEMBER_PAGE_SIZES,
+  MemberExportFormat,
   MemberListItem,
   MemberListQuery,
   MemberPageSize,
@@ -78,13 +83,22 @@ const COLUMNS: { sort: MemberSort; label: string; align?: 'end'; indent?: boolea
 /** Un botón de página o un salto (`…`) entre páginas lejanas. */
 type PageLink = number | 'gap';
 
+const EXPORT_LABELS: Record<MemberExportFormat, string> = { pdf: 'PDF', xlsx: 'Excel' };
+
+/** Una exportación que no salió; `retry` repite la misma, si tiene sentido. */
+interface ExportFailure {
+  message: string;
+  retry: { query: MemberListQuery; format: MemberExportFormat } | null;
+}
+
 const COUNT = new Intl.NumberFormat('es-AR');
 
 /**
  * Listado de socios (US-2): buscar por nombre, documento o número de socio,
  * filtrar por estado y categoría, ordenar por cualquier columna y paginar.
  * Lo pedido queda en la dirección, así al volver de la ficha se ve lo mismo.
- * Cada fila abre la ficha del socio.
+ * Cada fila abre la ficha del socio. «Exportar» (US-11) descarga todos los socios
+ * que coinciden, no solo los de la página.
  */
 @Component({
   selector: 'app-members',
@@ -98,11 +112,13 @@ const COUNT = new Intl.NumberFormat('es-AR');
     LucideChevronRight,
     LucideChevronUp,
     LucideCircleCheck,
+    LucideCircleX,
     LucideDownload,
     LucideFileSpreadsheet,
     LucideFileText,
     LucideFunnelX,
     LucideList,
+    LucideLoaderCircle,
     LucidePower,
     LucideRotateCcw,
     LucideSearch,
@@ -110,6 +126,7 @@ const COUNT = new Intl.NumberFormat('es-AR');
     LucideShieldX,
     LucideSlidersHorizontal,
     LucideUserPlus,
+    LucideX,
   ],
   templateUrl: './members.html',
   host: {
@@ -148,6 +165,10 @@ export class Members implements OnDestroy {
 
   protected readonly showMore = signal(false);
   protected readonly exportOpen = signal(false);
+  protected readonly exportLabels = EXPORT_LABELS;
+  /** El formato que se está generando; mientras tanto no se puede pedir otro. */
+  protected readonly exporting = signal<MemberExportFormat | null>(null);
+  protected readonly exportFailure = signal<ExportFailure | null>(null);
 
   protected readonly hasFilters = computed(() => {
     const q = this.query();
@@ -402,6 +423,46 @@ export class Members implements OnDestroy {
     }
   }
 
+  protected onExport(format: MemberExportFormat): void {
+    this.exportOpen.set(false);
+    // Lo escrito en el buscador se aplica ya, sin esperar, para exportar lo que se ve pedido.
+    if (this.searchText().trim() !== this.query().search.trim()) {
+      this.change({ search: this.searchText() });
+    }
+    void this.export(this.query(), format);
+  }
+
+  protected async export(query: MemberListQuery, format: MemberExportFormat): Promise<void> {
+    if (this.exporting()) {
+      return;
+    }
+    this.exporting.set(format);
+    this.exportFailure.set(null);
+    try {
+      const file = await this.api.exportList(query, format);
+      download(file);
+    } catch (error) {
+      const code = asProblem(error)?.code;
+      if (code === 'FORBIDDEN') {
+        this.status.set('forbidden');
+      } else if (code === 'NOTHING_TO_EXPORT') {
+        // Los socios cambiaron desde que se cargó el listado.
+        this.exportFailure.set({
+          message: 'No hay socios para exportar: ningún socio coincide con los filtros aplicados.',
+          retry: null,
+        });
+        void this.load();
+      } else {
+        this.exportFailure.set({
+          message: `No se pudo generar el archivo ${EXPORT_LABELS[format]}. No se descargó nada; podés volver a intentar.`,
+          retry: { query, format },
+        });
+      }
+    } finally {
+      this.exporting.set(null);
+    }
+  }
+
   private cancelSearch(): void {
     if (this.timer) {
       clearTimeout(this.timer);
@@ -412,6 +473,19 @@ export class Members implements OnDestroy {
   ngOnDestroy(): void {
     this.cancelSearch();
   }
+}
+
+/** Descarga el archivo con su nombre, como si se hubiera tocado un link. */
+function download(file: ExportedFile): void {
+  const url = URL.createObjectURL(file.content);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // Se libera después: algunos navegadores empiezan la descarga un instante más tarde.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /** Lo pedido, leído de la dirección; lo que falta o no se entiende queda como siempre. */

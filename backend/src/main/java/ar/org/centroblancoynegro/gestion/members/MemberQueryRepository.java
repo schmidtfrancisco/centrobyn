@@ -8,14 +8,15 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * Listado paginado de socios (US-2): la búsqueda va sobre la persona; los
- * filtros de estado y categoría, sobre el socio.
+ * Listado de socios, paginado (US-2) o completo para exportar (US-11): la
+ * búsqueda va sobre la persona; los filtros de estado y categoría, sobre el socio.
  */
 @Repository
 public class MemberQueryRepository {
@@ -29,6 +30,13 @@ public class MemberQueryRepository {
 
     /** El orden por apellido y nombre de los listados de socios; {@code p} es {@code people}. */
     public static final String BY_NAME = NAME_ORDER.formatted("ASC");
+
+    private static final String SELECT = """
+            SELECT m.id, m.member_number, m.status::text AS status, m.joined_on,
+                   p.first_name, p.last_name, p.document_type::text AS document_type, p.document_number,
+                   p.email, p.phone,
+                   c.id AS category_id, c.name AS category_name, c.is_active AS category_active
+            """;
 
     private static final String FROM = """
              FROM members m
@@ -51,14 +59,19 @@ public class MemberQueryRepository {
         List<Object> params = new ArrayList<>(filter.params());
         params.add(size);
         params.add((long) page * size);
-        String sql = """
-                SELECT m.id, m.member_number, m.status::text AS status,
-                       p.first_name, p.last_name, p.document_type::text AS document_type, p.document_number,
-                       c.id AS category_id, c.name AS category_name, c.is_active AS category_active
-                """ + FROM + filter.where()
-                + " ORDER BY " + orderBy(search.sort(), search.descending())
-                + " LIMIT ? OFFSET ?";
-        return jdbc.query(sql, (rs, row) -> map(rs), params.toArray());
+        return jdbc.query(select(search, filter) + " LIMIT ? OFFSET ?", (rs, row) -> map(rs), params.toArray());
+    }
+
+    /** Todos los socios que cumplen la búsqueda y los filtros, en el orden del listado y sin paginar. */
+    public List<MemberExportRow> findAll(MemberSearch search) {
+        Filter filter = filter(search);
+        return jdbc.query(select(search, filter), (rs, row) -> new MemberExportRow(map(rs),
+                rs.getObject("joined_on", LocalDate.class), rs.getString("email"), rs.getString("phone")),
+                filter.params().toArray());
+    }
+
+    private static String select(MemberSearch search, Filter filter) {
+        return SELECT + FROM + filter.where() + " ORDER BY " + orderBy(search.sort(), search.descending());
     }
 
     /** Cuántos socios cumplen la búsqueda y los filtros, no solo los de la página. */

@@ -147,7 +147,7 @@ public class SecurityConfig {
                         .requestMatchers(teachers, teachers + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
                         // Socios, sus responsables, sus actividades, sus cargos y grupos familiares
-                        // (US-1, US-2, US-3, US-9, US-31, US-47 y US-48): secretaría y administrador.
+                        // (US-1, US-2, US-3, US-9, US-11, US-31, US-47 y US-48): secretaría y administrador.
                         // El buscador de personas lo puede usar cualquiera con sesión.
                         .requestMatchers(members, members + "/**", familyGroups, familyGroups + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")

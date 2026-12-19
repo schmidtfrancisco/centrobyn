@@ -1,12 +1,16 @@
 package ar.org.centroblancoynegro.gestion.members;
 
+import ar.org.centroblancoynegro.gestion.auth.AuthenticatedUser;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.EnrollmentFeeResponse;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.MemberPage;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.MemberProfileResponse;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.MemberRequest;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.MemberResponse;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.NextNumberResponse;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,7 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.net.URI;
 
 /**
- * Socios (US-1: alta; US-2: listado; US-3: ficha). Solo secretaría y administrador; ver {@code SecurityConfig}.
+ * Socios (US-1: alta; US-2: listado; US-3: ficha; US-11: exportar). Solo secretaría y
+ * administrador; ver {@code SecurityConfig}.
  */
 @RestController
 @RequestMapping(MemberController.PATH)
@@ -29,12 +34,14 @@ public class MemberController {
     private final MemberRegistrationService service;
     private final MemberProfileService profiles;
     private final MemberListService list;
+    private final MemberExportService exports;
 
     public MemberController(MemberRegistrationService service, MemberProfileService profiles,
-                            MemberListService list) {
+                            MemberListService list, MemberExportService exports) {
         this.service = service;
         this.profiles = profiles;
         this.list = list;
+        this.exports = exports;
     }
 
     /**
@@ -51,6 +58,27 @@ public class MemberController {
                            @RequestParam(defaultValue = "0") int page,
                            @RequestParam(defaultValue = "" + MemberListService.DEFAULT_PAGE_SIZE) int size) {
         return list.find(search, status, categoryId, sort, direction, page, size);
+    }
+
+    /**
+     * El listado completo, sin paginar, como archivo. {@code format}: pdf o xlsx;
+     * los demás parámetros son los de {@link #find}.
+     */
+    @GetMapping("/export")
+    public ResponseEntity<byte[]> export(@RequestParam(required = false) String format,
+                                         @RequestParam(required = false) String search,
+                                         @RequestParam(required = false) String status,
+                                         @RequestParam(required = false) Integer categoryId,
+                                         @RequestParam(required = false) String sort,
+                                         @RequestParam(required = false) String direction,
+                                         @AuthenticationPrincipal AuthenticatedUser currentUser) {
+        MemberExportService.ExportedFile file =
+                exports.export(format, search, status, categoryId, sort, direction, currentUser);
+        return ResponseEntity.ok()
+                .contentType(file.contentType())
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(file.name()).build().toString())
+                .body(file.content());
     }
 
     /** La ficha del socio, activo o dado de baja. */

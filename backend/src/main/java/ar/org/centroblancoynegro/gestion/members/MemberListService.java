@@ -35,6 +35,27 @@ public class MemberListService {
     public MemberPage find(String search, String status, Integer categoryId, String sort, String direction,
                            int page, int size) {
         List<String> fields = new ArrayList<>();
+        MemberSearch criteria = criteria(search, status, categoryId, sort, direction, fields);
+        if (page < 0) {
+            fields.add("page");
+        }
+        if (!PAGE_SIZES.contains(size)) {
+            fields.add("size");
+        }
+        if (!fields.isEmpty()) {
+            throw new ApiException(ApiExceptionHandler.validationError(fields));
+        }
+        return new MemberPage(queries.find(criteria, page, size), page, size, queries.count(criteria));
+    }
+
+    /**
+     * Valida la búsqueda, los filtros y el orden, que son los mismos para el
+     * listado y para la exportación (US-11). Los parámetros inválidos se agregan
+     * a {@code fields}; si hay alguno, devuelve {@code null}.
+     */
+    MemberSearch criteria(String search, String status, Integer categoryId, String sort, String direction,
+                          List<String> fields) {
+        int errors = fields.size();
         Optional<MemberStatus> statusFilter = Optional.empty();
         boolean allStatuses = false;
         if (status == null || status.isBlank()) {
@@ -59,19 +80,11 @@ public class MemberListService {
         if (direction != null && !direction.isBlank() && !descending && !"asc".equals(direction)) {
             fields.add("direction");
         }
-        if (page < 0) {
-            fields.add("page");
+        if (fields.size() > errors) {
+            return null;
         }
-        if (!PAGE_SIZES.contains(size)) {
-            fields.add("size");
-        }
-        if (!fields.isEmpty()) {
-            throw new ApiException(ApiExceptionHandler.validationError(fields));
-        }
-
-        MemberSearch criteria = new MemberSearch(search, allStatuses ? null : statusFilter.orElseThrow(),
+        return new MemberSearch(search, allStatuses ? null : statusFilter.orElseThrow(),
                 categoryId, sortColumn.orElseThrow(), descending);
-        return new MemberPage(queries.find(criteria, page, size), page, size, queries.count(criteria));
     }
 
     private static Optional<MemberStatus> parseStatus(String value) {

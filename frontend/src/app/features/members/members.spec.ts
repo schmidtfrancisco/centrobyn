@@ -88,7 +88,10 @@ describe('Members', () => {
     await settle();
   }
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.restoreAllMocks();
+  });
 
   const el = () => harness.fixture.nativeElement as HTMLElement;
   const text = (node: Element) => node.textContent!.replace(/\s+/g, ' ').trim();
@@ -312,6 +315,109 @@ describe('Members', () => {
       'PDF',
       'Excel',
     ]);
+  });
+
+  async function chooseExport(label: 'PDF' | 'Excel'): Promise<void> {
+    button('Exportar').click();
+    await settle();
+    const item = Array.from(el().querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find(
+      (i) => text(i).startsWith(label),
+    )!;
+    item.click();
+    await settle();
+  }
+
+  /** Captura lo que se descarga en vez de descargarlo. */
+  function captureDownloads(): string[] {
+    const names: string[] = [];
+    URL.createObjectURL = vi.fn(() => 'blob:prueba');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
+    return names;
+  }
+
+  it('exporta con los filtros y el orden aplicados, sin la página, y descarga el archivo', async () => {
+    const downloads = captureDownloads();
+    await render(
+      page([member()], 30, 1, 25),
+      'search=ez&status=ALL&categoryId=3&sort=status&direction=desc&page=1&size=25',
+      '/socios?buscar=ez&estado=ALL&categoria=3&orden=status&sentido=desc&pagina=2',
+    );
+
+    await chooseExport('PDF');
+    expect(button('Generando PDF…').disabled).toBe(true);
+    expect(el().querySelector('[role="menu"]')).toBeNull();
+
+    http
+      .expectOne(
+        '/api/members/export?search=ez&status=ALL&categoryId=3&sort=status&direction=desc&format=pdf',
+      )
+      .flush(new Blob(['%PDF']), {
+        headers: { 'Content-Disposition': 'attachment; filename="socios-2026-09-17.pdf"' },
+      });
+    await settle();
+
+    expect(downloads).toEqual(['socios-2026-09-17.pdf']);
+    expect(button('Exportar').disabled).toBe(false);
+  });
+
+  it('sin resultados el menú lo explica y no deja exportar', async () => {
+    await render(page([]));
+
+    button('Exportar').click();
+    await settle();
+    const menu = el().querySelector('[role="menu"]')!;
+    expect(text(menu)).toContain(
+      'No hay socios para exportar: ningún socio coincide con los filtros aplicados.',
+    );
+    const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    expect(items.map((i) => i.disabled)).toEqual([true, true]);
+  });
+
+  it('si no se pudo generar lo avisa y permite repetir la misma exportación', async () => {
+    const downloads = captureDownloads();
+    await render(page([member()]));
+
+    await chooseExport('Excel');
+    http
+      .expectOne('/api/members/export?format=xlsx')
+      .flush(new Blob(['']), { status: 500, statusText: 'Server Error' });
+    await settle();
+    expect(text(el().querySelector('[role="alert"]')!)).toContain(
+      'No se pudo generar el archivo Excel. No se descargó nada; podés volver a intentar.',
+    );
+    expect(downloads).toEqual([]);
+
+    button('Volver a intentar').click();
+    await settle();
+    expect(el().querySelector('[role="alert"]')).toBeNull();
+    http.expectOne('/api/members/export?format=xlsx').flush(new Blob(['PK']));
+    await settle();
+    expect(downloads).toEqual(['socios.xlsx']);
+  });
+
+  it('si al exportar ya no queda ningún socio lo avisa y actualiza el listado', async () => {
+    const downloads = captureDownloads();
+    await render(page([member()]));
+
+    await chooseExport('PDF');
+    http
+      .expectOne('/api/members/export?format=pdf')
+      .flush(new Blob([JSON.stringify({ status: 409, title: '', code: 'NOTHING_TO_EXPORT' })]), {
+        status: 409,
+        statusText: 'Conflict',
+      });
+    // El cuerpo del error se lee del Blob: tarda un poco más que una respuesta común.
+    await vi.waitFor(() => expectList('page=0&size=25', page([])));
+    await settle();
+
+    expect(text(el().querySelector('[role="alert"]')!)).toContain('No hay socios para exportar');
+    expect(button('Volver a intentar')).toBeUndefined();
+    expect(downloads).toEqual([]);
   });
 
   it('sin permiso lo dice y no muestra el listado', async () => {
