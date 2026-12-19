@@ -7,6 +7,7 @@ import ar.org.centroblancoynegro.gestion.auth.LoginHandlers;
 import ar.org.centroblancoynegro.gestion.auth.LoginUserDetailsService;
 import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptController;
 import ar.org.centroblancoynegro.gestion.billingperiods.BillingPeriodController;
+import ar.org.centroblancoynegro.gestion.charges.ChargeController;
 import ar.org.centroblancoynegro.gestion.clubsettings.ClubSettingsController;
 import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupController;
 import ar.org.centroblancoynegro.gestion.disciplines.DisciplineController;
@@ -113,6 +114,7 @@ public class SecurityConfig {
         String billableConcepts = BillableConceptController.PATH;
         String enrollments = EnrollmentController.PATH;
         String billingPeriods = BillingPeriodController.PATH;
+        String charges = ChargeController.PATH;
         String payments = PaymentController.PATH;
         String paymentMethods = PaymentMethodController.PATH;
         http
@@ -154,6 +156,9 @@ public class SecurityConfig {
                                 .hasAnyRole("ADMIN", "STAFF")
                         // Períodos de facturación (US-48): secretaría y administrador.
                         .requestMatchers(billingPeriods, billingPeriods + "/**")
+                                .hasAnyRole("ADMIN", "STAFF")
+                        // Anular un cargo (US-46): secretaría y administrador.
+                        .requestMatchers(charges, charges + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
                         // Cobros y los medios con que se cobra (US-51): secretaría y administrador.
                         .requestMatchers(payments, payments + "/**", paymentMethods, paymentMethods + "/**")

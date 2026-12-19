@@ -11,13 +11,16 @@ import {
   LucideHourglass,
   LucideLoaderCircle,
   LucideReceipt,
+  LucideRepeat,
   LucideRotateCcw,
   LucideUserRound,
 } from '@lucide/angular';
 import { formatDate } from '../../shared/format/date';
 import { formatMoney } from '../../shared/format/money';
 import { formatPerson } from '../../shared/format/person';
-import { ChargeAction, ChargeActionDialog, ChargeSummary } from './charge-action-dialog';
+import { CancellingCharge, ChargeCancelDialog } from '../charges/charge-cancel-dialog';
+import { chargeConcept } from '../payments/charge-label';
+import { ChargeActionDialog, ChargeSummary } from './charge-action-dialog';
 import {
   ChargeHistoryPage,
   ChargePeriod,
@@ -41,14 +44,15 @@ export function formatPeriod(period: ChargePeriod): string {
  * Solapa Cuotas y pagos de la ficha del socio (US-47): todos sus cargos
  * pendientes, sin paginar y con el total adeudado, y a pedido el histórico de
  * pagados y anulados, de a 5. Los pendientes no dependen de la página del
- * histórico: siempre quedan a la vista. Solo consulta; anular un cargo
- * (US-46), emitirle cargos (US-48) y ver el recibo de un pago (US-53) se
- * abren desde acá.
+ * histórico: siempre quedan a la vista. Un pendiente se anula desde su menú
+ * (US-46), salvo que esté en el débito del mes. Emitirle cargos (US-48) y ver
+ * el recibo de un pago (US-53) se abren desde acá.
  */
 @Component({
   selector: 'app-member-charges',
   imports: [
     ChargeActionDialog,
+    ChargeCancelDialog,
     LucideArrowDown,
     LucideBan,
     LucideBanknote,
@@ -60,6 +64,7 @@ export function formatPeriod(period: ChargePeriod): string {
     LucideHourglass,
     LucideLoaderCircle,
     LucideReceipt,
+    LucideRepeat,
     LucideRotateCcw,
     LucideUserRound,
   ],
@@ -181,7 +186,7 @@ export function formatPeriod(period: ChargePeriod): string {
                       Período
                     </th>
                     <th scope="col" class="table-header px-3 text-left">Concepto</th>
-                    <th scope="col" class="table-header w-36 px-3 text-right">Vencimiento</th>
+                    <th scope="col" class="table-header w-44 px-3 text-right">Vencimiento</th>
                     <th scope="col" class="table-header w-40 px-3 text-right">Importe</th>
                     <th scope="col" class="w-14 rounded-tr-lg px-3">
                       <span class="sr-only">Acciones</span>
@@ -196,51 +201,64 @@ export function formatPeriod(period: ChargePeriod): string {
                       <td class="px-3 py-2 text-sm font-semibold wrap-anywhere">
                         {{ charge.description }}
                       </td>
-                      <td class="px-3 text-right text-sm">{{ formatDate(charge.dueDate) }}</td>
+                      <td class="px-3 py-2 text-right text-sm">
+                        {{ formatDate(charge.dueDate) }}
+                        @if (charge.inDebit) {
+                          <span
+                            title="Se cobra por débito automático este mes: no se puede anular"
+                            class="mt-0.5 inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-neutral-600"
+                          >
+                            <svg lucideRepeat [size]="14" aria-hidden="true"></svg>
+                            En débito del mes
+                          </span>
+                        }
+                      </td>
                       <td class="px-3 text-right text-sm font-semibold">
                         {{ formatMoney(charge.amount) }}
                       </td>
                       <td class="px-3">
-                        <div class="relative flex justify-end" data-row-menu>
-                          <button
-                            type="button"
-                            aria-haspopup="menu"
-                            [attr.aria-expanded]="menuOpen"
-                            [attr.aria-label]="'Acciones de ' + charge.description"
-                            [class]="
-                              'flex size-7 cursor-pointer items-center justify-center rounded-md border text-sm font-semibold hover:border-neutral-200 hover:bg-neutral-100 hover:text-neutral-900 ' +
-                              focusRing +
-                              (menuOpen
-                                ? ' border-neutral-200 bg-neutral-100 text-neutral-900'
-                                : ' border-transparent text-neutral-500')
-                            "
-                            (click)="toggleMenu(charge.id, $event)"
-                          >
-                            ···
-                          </button>
-                          @if (menuOpen) {
-                            <div
-                              role="menu"
+                        @if (!charge.inDebit) {
+                          <div class="relative flex justify-end" data-row-menu>
+                            <button
+                              type="button"
+                              aria-haspopup="menu"
+                              [attr.aria-expanded]="menuOpen"
                               [attr.aria-label]="'Acciones de ' + charge.description"
-                              class="absolute top-[calc(100%+4px)] right-0 z-50 flex w-max min-w-[200px] flex-col rounded-lg border bg-white p-1 text-left"
+                              [class]="
+                                'flex size-7 cursor-pointer items-center justify-center rounded-md border text-sm font-semibold hover:border-neutral-200 hover:bg-neutral-100 hover:text-neutral-900 ' +
+                                focusRing +
+                                (menuOpen
+                                  ? ' border-neutral-200 bg-neutral-100 text-neutral-900'
+                                  : ' border-transparent text-neutral-500')
+                              "
+                              (click)="toggleMenu(charge.id, $event)"
                             >
-                              <button
-                                type="button"
-                                role="menuitem"
-                                class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap text-danger hover:bg-danger-bg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900"
-                                (click)="cancelCharge(charge)"
+                              ···
+                            </button>
+                            @if (menuOpen) {
+                              <div
+                                role="menu"
+                                [attr.aria-label]="'Acciones de ' + charge.description"
+                                class="absolute top-[calc(100%+4px)] right-0 z-50 flex w-max min-w-[200px] flex-col rounded-lg border bg-white p-1 text-left"
                               >
-                                <svg
-                                  lucideBan
-                                  [size]="16"
-                                  aria-hidden="true"
-                                  class="flex-none"
-                                ></svg>
-                                Anular cargo
-                              </button>
-                            </div>
-                          }
-                        </div>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap text-danger hover:bg-danger-bg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900"
+                                  (click)="cancelCharge(charge)"
+                                >
+                                  <svg
+                                    lucideBan
+                                    [size]="16"
+                                    aria-hidden="true"
+                                    class="flex-none"
+                                  ></svg>
+                                  Anular cargo
+                                </button>
+                              </div>
+                            }
+                          </div>
+                        }
                       </td>
                     </tr>
                   }
@@ -478,12 +496,19 @@ export function formatPeriod(period: ChargePeriod): string {
       </section>
     }
 
-    @if (dialog(); as current) {
-      <app-charge-action-dialog
-        [action]="current.action"
+    @if (cancelling(); as charge) {
+      <app-charge-cancel-dialog
         [member]="member()"
-        [charge]="current.charge"
-        (closed)="dialog.set(null)"
+        [charge]="charge"
+        (changed)="reload()"
+        (closed)="cancelling.set(null)"
+      />
+    }
+    @if (receipt(); as charge) {
+      <app-charge-action-dialog
+        [member]="member()"
+        [charge]="charge"
+        (closed)="receipt.set(null)"
       />
     }
   `,
@@ -546,7 +571,8 @@ export class MemberCharges implements OnInit {
   });
 
   protected readonly openMenuId = signal<number | null>(null);
-  protected readonly dialog = signal<{ action: ChargeAction; charge: ChargeSummary } | null>(null);
+  protected readonly cancelling = signal<CancellingCharge | null>(null);
+  protected readonly receipt = signal<ChargeSummary | null>(null);
 
   /** Solo vale la última carga de cada parte. */
   private lastPendingLoad = 0;
@@ -558,7 +584,10 @@ export class MemberCharges implements OnInit {
 
   protected async loadPending(): Promise<void> {
     const load = ++this.lastPendingLoad;
-    this.pendingStatus.set('loading');
+    // Después de anular, lo que ya se ve queda hasta que llega lo nuevo.
+    if (this.pendingStatus() !== 'ready') {
+      this.pendingStatus.set('loading');
+    }
     try {
       const pending = await this.api.pending(this.member().id);
       if (load === this.lastPendingLoad) {
@@ -590,6 +619,14 @@ export class MemberCharges implements OnInit {
         this.history.set(null);
         this.historyStatus.set('error');
       }
+    }
+  }
+
+  /** Un cargo dejó de estar pendiente: se actualizan las dos listas. */
+  protected reload(): void {
+    void this.loadPending();
+    if (this.showHistory()) {
+      void this.loadHistory();
     }
   }
 
@@ -634,23 +671,22 @@ export class MemberCharges implements OnInit {
 
   protected cancelCharge(charge: PendingCharge): void {
     this.closeMenu();
-    this.dialog.set({ action: 'cancel', charge: this.summary(charge) });
-  }
-
-  protected viewReceipt(charge: HistoryCharge): void {
-    this.dialog.set({
-      action: 'receipt',
-      charge: { ...this.summary(charge), paymentId: charge.paymentId },
+    this.cancelling.set({
+      id: charge.id,
+      concept: chargeConcept(charge),
+      period: formatPeriod(charge.period),
+      amount: charge.amount,
     });
   }
 
-  private summary(charge: PendingCharge | HistoryCharge): ChargeSummary {
-    return {
+  protected viewReceipt(charge: HistoryCharge): void {
+    this.receipt.set({
       id: charge.id,
       period: formatPeriod(charge.period),
       description: charge.description,
       amount: charge.amount,
-    };
+      paymentId: charge.paymentId,
+    });
   }
 
   // ---- Menú de cada cargo pendiente ---------------------------------------

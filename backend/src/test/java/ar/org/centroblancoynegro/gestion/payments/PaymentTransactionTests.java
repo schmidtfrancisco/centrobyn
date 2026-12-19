@@ -1,6 +1,10 @@
 package ar.org.centroblancoynegro.gestion.payments;
 
 import ar.org.centroblancoynegro.gestion.auth.AuthenticatedUser;
+import ar.org.centroblancoynegro.gestion.charges.ChargeCancelDtos.CancelChargeRequest;
+import ar.org.centroblancoynegro.gestion.charges.ChargeCancelDtos.CancelledChargeResponse;
+import ar.org.centroblancoynegro.gestion.charges.ChargeCancelService;
+import ar.org.centroblancoynegro.gestion.charges.ChargeStatus;
 import ar.org.centroblancoynegro.gestion.emails.EmailOutbox;
 import ar.org.centroblancoynegro.gestion.payments.PaymentDtos.PaymentRequest;
 import ar.org.centroblancoynegro.gestion.payments.PaymentDtos.PaymentResponse;
@@ -30,8 +34,9 @@ import static org.mockito.Mockito.doThrow;
 
 /**
  * US-51: si el cobro falla en el medio no queda nada ni se consume el número, y
- * los cobros simultáneos no repiten número ni cobran dos veces. Sin la
- * transacción del test; por eso borra lo que crea y repone el talonario.
+ * los cobros simultáneos no repiten número ni cobran dos veces. Tampoco se cobra
+ * un cargo que se está anulando, ni al revés (US-46). Sin la transacción del
+ * test; por eso borra lo que crea y repone el talonario.
  */
 @SpringBootTest
 class PaymentTransactionTests {
@@ -43,6 +48,9 @@ class PaymentTransactionTests {
 
     @Autowired
     PaymentService service;
+
+    @Autowired
+    ChargeCancelService cancellations;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -165,6 +173,40 @@ class PaymentTransactionTests {
         assertThat(payments()).isEqualTo(1);
         assertThat(pending()).isEqualTo(1);
         assertThat(lastReceipt()).isEqualTo(LAST_RECEIPT + 1);
+    }
+
+    @Test
+    void cancellingWhileItIsBeingPaid_isRejected() {
+        CompletableFuture<CancelledChargeResponse> other = transaction.execute(status -> {
+            pay(first);
+            return meanwhile(() -> cancel(first));
+        });
+
+        assertNotPending(other, "status", ChargeStatus.PAID);
+        assertThat(payments()).isEqualTo(1);
+    }
+
+    @Test
+    void payingWhileItIsBeingCancelled_isRejected() {
+        CompletableFuture<PaymentResponse> other = transaction.execute(status -> {
+            cancel(first);
+            return meanwhile(() -> pay(first));
+        });
+
+        assertNotPending(other, "chargeIds", List.of(first));
+        assertThat(payments()).isZero();
+    }
+
+    private static void assertNotPending(CompletableFuture<?> operation, String detail, Object value) {
+        assertThatThrownBy(() -> operation.get(10, TimeUnit.SECONDS)).cause()
+                .isInstanceOfSatisfying(ApiException.class, exception -> {
+                    assertThat(exception.getProblem().code()).isEqualTo("CHARGE_NOT_PENDING");
+                    assertThat(exception.getProblem().details()).containsEntry(detail, value);
+                });
+    }
+
+    private CancelledChargeResponse cancel(long chargeId) {
+        return cancellations.cancel(chargeId, new CancelChargeRequest("Cargado dos veces"));
     }
 
     private PaymentResponse pay(Long... chargeIds) {

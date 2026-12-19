@@ -235,8 +235,59 @@ describe('MemberCharges', () => {
     await settle();
     expect(el.querySelector('[role="menu"]')).toBeNull();
     expect(dialog()!.getAttribute('aria-label')).toBe('Anular cargo');
-    expect(clean(dialog())).toContain('Sosa Bianchi, Rodrigo Emanuel · N° 1078');
-    expect(clean(dialog())).toContain('09/2026 · Rifa aniversario · $11.600');
+    expect(clean(dialog())).toContain('Sosa Bianchi, Rodrigo Emanuel Socio N° 1078');
+    expect(clean(dialog())).toContain('Rifa aniversario Período 09/2026$11.600');
+  });
+
+  /** Abre la anulación del primer pendiente y la confirma, sin responderla. */
+  async function confirmCancel() {
+    el.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!.click();
+    await settle();
+    button('Anular cargo', el.querySelector('[role="menu"]')!)!.click();
+    await settle();
+    const reason = el.querySelector<HTMLTextAreaElement>('#anular-motivo')!;
+    reason.value = 'Duplicado';
+    reason.dispatchEvent(new Event('input'));
+    await settle();
+    button('Anular cargo', dialog()!)!.click();
+    await settle();
+    return http.expectOne('/api/charges/1/cancel');
+  }
+
+  it('al anular, el cargo sale de los pendientes y pasa al histórico', async () => {
+    await render(DEBT);
+    await showHistory(historyPage([], 0, 0));
+    (await confirmCancel()).flush({});
+    await settle();
+    expect(dialog()).toBeNull();
+    http.expectOne(PENDING_URL).flush({ ...DEBT, items: [AUGUST, RAFFLE], totalDue: 23100 });
+    await answerHistory('desc', 0, historyPage([CANCELLED], 0, 1));
+    expect(rows('Cargos pendientes').map((row) => row[0])).toEqual(['08/2026', '09/2026']);
+    expect(clean(el.querySelector('tfoot'))).toBe('Total adeudado $23.100');
+    expect(rows('Histórico de cargos')).toHaveLength(1);
+  });
+
+  it('si ya no estaba pendiente, lo informa y actualiza la lista de atrás', async () => {
+    await render(DEBT);
+    (await confirmCancel()).flush(
+      { status: 409, title: '', code: 'CHARGE_NOT_PENDING', details: { status: 'PAID' } },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle();
+    http.expectOne(PENDING_URL).flush({ ...DEBT, items: [AUGUST, RAFFLE], totalDue: 23100 });
+    await settle();
+    expect(rows('Cargos pendientes')).toHaveLength(2);
+    expect(clean(dialog())).toContain('Este cargo ya no está pendiente');
+    expect(clean(dialog())).toContain('Cuota social Período 11/2025$11.500');
+  });
+
+  it('un cargo en el débito del mes no se puede anular y dice por qué', async () => {
+    await render({ ...DEBT, items: [NOVEMBER, { ...AUGUST, inDebit: true }] });
+    expect(rows('Cargos pendientes')).toEqual([
+      ['11/2025', 'Cuota social', '10/11/2025', '$11.500', '···'],
+      ['08/2026', 'Cuota social', '10/08/2026 En débito del mes', '$11.500', ''],
+    ]);
+    expect(el.querySelectorAll('[aria-haspopup="menu"]')).toHaveLength(1);
   });
 
   it('el histórico muestra pagados con su fecha de pago y anulados con fecha y motivo', async () => {

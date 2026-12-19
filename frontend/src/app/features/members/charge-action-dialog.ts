@@ -1,13 +1,10 @@
 import { Component, computed, input, output } from '@angular/core';
-import { LucideBan, LucideReceipt, LucideX } from '@lucide/angular';
+import { LucideReceipt, LucideX } from '@lucide/angular';
 import { formatMoney } from '../../shared/format/money';
 import { formatMemberNumber, formatPerson } from '../../shared/format/person';
 import { Modal } from '../../shared/modal/modal';
 import { UnderConstruction } from '../../shared/under-construction/under-construction';
 import { MemberProfile } from './members.service';
-
-/** Lo que se puede hacer con un cargo desde la ficha del socio. */
-export type ChargeAction = 'cancel' | 'receipt';
 
 /** Lo que el modal muestra del cargo. */
 export interface ChargeSummary {
@@ -15,26 +12,21 @@ export interface ChargeSummary {
   period: string;
   description: string;
   amount: number;
-  /** Solo para ver el recibo: el pago que cubrió el cargo. */
-  paymentId?: number | null;
+  /** El pago que cubrió el cargo. */
+  paymentId: number | null;
 }
 
-const DIALOGS = {
-  cancel: { title: 'Anular cargo', icon: LucideBan },
-  receipt: { title: 'Recibo del pago', icon: LucideReceipt },
-};
-
 /**
- * Modal provisorio de una acción sobre un cargo, con el socio y el cargo ya
- * cargados. La anulación (US-46) y el recibo (US-53) lo reemplazan por el suyo.
+ * Modal provisorio del recibo del pago que cubrió un cargo, con el socio y el
+ * cargo ya cargados. El recibo (US-53) lo reemplaza por el suyo.
  */
 @Component({
   selector: 'app-charge-action-dialog',
   imports: [Modal, UnderConstruction, LucideX],
   template: `
     <app-modal
-      [title]="dialog().title"
-      [icon]="dialog().icon"
+      title="Recibo del pago"
+      [icon]="receiptIcon"
       [iconSize]="16"
       (closed)="closed.emit()"
     >
@@ -62,12 +54,11 @@ const DIALOGS = {
   `,
 })
 export class ChargeActionDialog {
-  readonly action = input.required<ChargeAction>();
   readonly member = input.required<MemberProfile>();
   readonly charge = input.required<ChargeSummary>();
   readonly closed = output<void>();
 
-  protected readonly dialog = computed(() => DIALOGS[this.action()]);
+  protected readonly receiptIcon = LucideReceipt;
   protected readonly memberLabel = computed(() => {
     const member = this.member();
     return `${formatPerson(member.person)} · ${formatMemberNumber(member.memberNumber)}`;
