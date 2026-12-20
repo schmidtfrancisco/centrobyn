@@ -116,6 +116,12 @@ const featureRoutes: Routes = [
     loadComponent: () => import('./features/reports/income-detail').then((m) => m.IncomeDetail),
   },
   {
+    path: 'resumen-de-cuentas',
+    title: `Resumen de cuenta financiera · ${APP_NAME}`,
+    loadComponent: () =>
+      import('./features/reports/account-statement').then((m) => m.AccountStatementPage),
+  },
+  {
     path: 'usuarios',
     title: `Usuarios · ${APP_NAME}`,
     loadComponent: () => import('./features/users/users').then((m) => m.Users),

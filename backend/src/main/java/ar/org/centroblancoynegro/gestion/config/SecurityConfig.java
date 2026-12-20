@@ -18,6 +18,7 @@ import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryControll
 import ar.org.centroblancoynegro.gestion.members.MemberController;
 import ar.org.centroblancoynegro.gestion.paymentmethods.PaymentMethodController;
 import ar.org.centroblancoynegro.gestion.payments.PaymentController;
+import ar.org.centroblancoynegro.gestion.reports.AccountStatementController;
 import ar.org.centroblancoynegro.gestion.reports.IncomeDetailController;
 import ar.org.centroblancoynegro.gestion.reports.IncomeExpenseController;
 import ar.org.centroblancoynegro.gestion.teachers.TeacherController;
@@ -121,6 +122,7 @@ public class SecurityConfig {
         String paymentMethods = PaymentMethodController.PATH;
         String incomeExpense = IncomeExpenseController.PATH;
         String incomeDetail = IncomeDetailController.PATH;
+        String accountStatement = AccountStatementController.PATH;
         http
                 .authenticationManager(new ProviderManager(
                         authenticationProvider(userDetailsService, passwordEncoder)))
@@ -174,9 +176,10 @@ public class SecurityConfig {
                         // Cobros y los medios con que se cobra (US-51): secretaría y administrador.
                         .requestMatchers(payments, payments + "/**", paymentMethods, paymentMethods + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
-                        // Ingresos y egresos por cuenta (US-107) e ingresos detallados (US-108):
-                        // contador, secretaría y administrador.
-                        .requestMatchers(incomeExpense, incomeExpense + "/**", incomeDetail, incomeDetail + "/**")
+                        // Ingresos y egresos por cuenta (US-107), ingresos detallados (US-108) y
+                        // resumen de una cuenta financiera (US-109): contador, secretaría y administrador.
+                        .requestMatchers(incomeExpense, incomeExpense + "/**", incomeDetail, incomeDetail + "/**",
+                                accountStatement, accountStatement + "/**")
                                 .hasAnyRole("ADMIN", "STAFF", "ACCOUNTANT")
                         // Terceros (US-64): los administra la secretaría; el contador los ve.
                         .requestMatchers(HttpMethod.GET, thirdParties, thirdParties + "/**")
