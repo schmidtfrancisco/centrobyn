@@ -1,0 +1,325 @@
+@let focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+@let button =
+  'inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold whitespace-nowrap enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 ' +
+  focusRing;
+@let pageButton =
+  'inline-flex h-8 min-w-8 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3 text-sm font-semibold enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 ' +
+  focusRing;
+@let filterLabel = 'text-xs font-semibold text-neutral-500';
+
+<!-- Encabezado -->
+<div class="flex items-end justify-between gap-8 border-b pb-6">
+  <div class="flex flex-col gap-1.5">
+    <div class="flex items-center gap-3">
+      <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
+        <svg lucideFileChartColumn [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
+      </span>
+      <h1 class="text-3xl font-semibold tracking-title">Ingresos detallados</h1>
+    </div>
+    @if (status() === 'ready') {
+      <div
+        data-testid="shown"
+        aria-live="polite"
+        class="flex items-center gap-2 text-sm text-neutral-500"
+      >
+        <span class="inline-flex items-center gap-1.5">
+          <svg lucideCalendar [size]="16" aria-hidden="true"></svg>
+          {{ shownPeriod() }}
+        </span>
+        <span aria-hidden="true">·</span>
+        <span class="inline-flex items-center gap-1.5">
+          <svg lucideListTree [size]="16" aria-hidden="true"></svg>
+          {{ shownAccounts() }}
+        </span>
+        <span aria-hidden="true">·</span>
+        <span class="inline-flex items-center gap-1.5">
+          <svg lucideLandmark [size]="16" aria-hidden="true"></svg>
+          {{ shownFinancialAccounts() }}
+        </span>
+      </div>
+    }
+  </div>
+
+  @if (status() === 'ready' && (report()?.total ?? 0) > 0) {
+    <div data-testid="total" class="flex items-center gap-3">
+      <span
+        class="flex size-9 flex-none items-center justify-center rounded-full bg-success-bg text-success"
+      >
+        <svg lucideArrowUp [size]="20" aria-hidden="true"></svg>
+      </span>
+      <div class="flex flex-col gap-0.5">
+        <div [class]="filterLabel">Total ingresos</div>
+        <div class="text-xl font-semibold tracking-title whitespace-nowrap">
+          {{ formatMoney(report()!.totalAmount) }}
+        </div>
+      </div>
+    </div>
+  }
+</div>
+
+<!-- Filtros: se aplican al cambiar -->
+@if (status() !== 'forbidden') {
+  <div class="flex items-start gap-3">
+    <div class="flex w-[170px] flex-col gap-1.5" (focusout)="fromLeft.set(true)">
+      <label for="report-from" [class]="filterLabel">Desde</label>
+      <app-date-field
+        inputId="report-from"
+        label="la fecha desde"
+        describedBy="report-from-error"
+        [value]="fromText()"
+        [max]="to()"
+        [invalid]="fromError() !== null"
+        (valueChange)="onFrom($event)"
+      />
+      @if (fromError(); as error) {
+        <app-field-error errorId="report-from-error" [message]="error" />
+      }
+    </div>
+    <div class="flex w-[170px] flex-col gap-1.5" (focusout)="toLeft.set(true)">
+      <label for="report-to" [class]="filterLabel">Hasta</label>
+      <app-date-field
+        inputId="report-to"
+        label="la fecha hasta"
+        describedBy="report-to-error"
+        [value]="toText()"
+        [min]="from()"
+        [invalid]="toError() !== null"
+        (valueChange)="onTo($event)"
+      />
+      @if (toError(); as error) {
+        <app-field-error errorId="report-to-error" [message]="error" />
+      }
+    </div>
+    <div class="flex w-[220px] flex-col gap-1.5">
+      <span id="report-accounts-label" [class]="filterLabel">Cuentas</span>
+      <app-account-filter
+        labelId="report-accounts-label"
+        [accounts]="accounts()"
+        [accountTypes]="incomeTypes"
+        [status]="accountsStatus()"
+        [selected]="accountIds()"
+        [summary]="accountsSummary()"
+        (toggled)="toggleAccount($event)"
+        (cleared)="clearAccounts()"
+        (retry)="loadAccounts()"
+      />
+    </div>
+    <div class="flex w-[220px] flex-col gap-1.5">
+      <span id="report-financial-accounts-label" [class]="filterLabel">Cuentas financieras</span>
+      <app-financial-account-filter
+        labelId="report-financial-accounts-label"
+        [accounts]="financialAccounts()"
+        [status]="financialAccountsStatus()"
+        [selected]="financialAccountIds()"
+        [summary]="financialAccountsSummary()"
+        (toggled)="toggleFinancialAccount($event)"
+        (cleared)="clearFinancialAccounts()"
+        (retry)="loadFinancialAccounts()"
+      />
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <!-- Ocupa el lugar de una etiqueta, para quedar a la altura de los campos. -->
+      <span aria-hidden="true" class="h-4"></span>
+      <button type="button" [class]="button" [disabled]="!hasFilters()" (click)="clearFilters()">
+        <svg lucideFunnelX [size]="16" aria-hidden="true"></svg>
+        Limpiar filtros
+      </button>
+    </div>
+  </div>
+}
+
+@if (refreshFailed()) {
+  <div
+    role="alert"
+    class="rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+  >
+    No pudimos actualizar el reporte. Probá de nuevo en unos minutos.
+  </div>
+}
+
+@switch (status()) {
+  @case ('loading') {
+    <div
+      role="status"
+      class="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"
+    >
+      <span
+        class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+        aria-hidden="true"
+      ></span>
+      Cargando el reporte…
+    </div>
+  }
+  @case ('error') {
+    <div role="alert" class="flex flex-col items-center gap-3 py-16 text-center">
+      <p class="text-sm text-neutral-500">No pudimos cargar el reporte.</p>
+      <button
+        type="button"
+        [class]="button + ' border border-neutral-300 bg-white enabled:hover:border-neutral-900'"
+        (click)="load()"
+      >
+        <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+        Reintentar
+      </button>
+    </div>
+  }
+  @case ('forbidden') {
+    <div class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+      <span class="flex size-9 items-center justify-center rounded-full bg-neutral-100">
+        <svg lucideShieldX [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+      </span>
+      <div class="text-base font-semibold">No tenés acceso a este reporte</div>
+      <p class="text-sm text-neutral-500">
+        Los ingresos detallados los ven el contador, la secretaría y el administrador.
+      </p>
+    </div>
+  }
+  @default {
+    @if (report(); as report) {
+      @if (report.total === 0) {
+        <div role="status" class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+          <span class="mb-2 flex size-9 items-center justify-center rounded-full bg-neutral-100">
+            <svg lucideSearchX [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+          </span>
+          <div class="text-base font-semibold">No hay ingresos en este período</div>
+          <p class="text-sm text-neutral-500">Probá con otras fechas o con otros filtros.</p>
+        </div>
+      } @else {
+        @let grid =
+          'grid grid-cols-[116px_minmax(0,1fr)_minmax(0,1.3fr)_184px_92px_100px] items-center ';
+        @let cell = 'min-w-0 truncate px-3';
+        <div
+          role="table"
+          aria-label="Ingresos detallados"
+          class="flex-none overflow-hidden rounded-lg border bg-white"
+        >
+          <div role="row" [class]="grid + 'table-header h-10 border-b bg-neutral-100'">
+            <div role="columnheader" [class]="cell + ' pr-5 text-right'">Fecha</div>
+            <div role="columnheader" [class]="cell">Concepto</div>
+            <div role="columnheader" [class]="cell">Cuenta</div>
+            <div role="columnheader" [class]="cell">Cuenta financiera</div>
+            <div role="columnheader" [class]="cell + ' pr-5 text-right'">Recibo</div>
+            <div role="columnheader" [class]="cell + ' text-right'">Importe</div>
+          </div>
+          @for (line of report.items; track $index; let last = $last) {
+            <div
+              role="row"
+              data-testid="line"
+              [class]="grid + 'h-11 text-sm ' + (last ? '' : 'border-b border-neutral-100')"
+            >
+              <div role="cell" [class]="cell + ' pr-5 text-right tabular-nums'">
+                {{ formatDate(line.date) }}
+              </div>
+              <div role="cell" [class]="cell" [title]="line.concept">{{ line.concept }}</div>
+              <div
+                role="cell"
+                [class]="cell"
+                [title]="line.account.numberCode + ' ' + line.account.name"
+              >
+                <span class="text-neutral-500 tabular-nums">{{ line.account.numberCode }}</span>
+                <span class="ml-2">{{ line.account.name }}</span>
+              </div>
+              <div role="cell" [class]="cell" [title]="line.financialAccount.name">
+                {{ line.financialAccount.name }}
+              </div>
+              @if (line.receiptNumber; as receipt) {
+                <div role="cell" [class]="cell + ' pr-5 text-right tabular-nums'">
+                  {{ receipt }}
+                </div>
+              } @else {
+                <div role="cell" [class]="cell + ' pr-5 text-right text-neutral-400'">
+                  <span aria-hidden="true">—</span>
+                  <span class="sr-only">Sin recibo</span>
+                </div>
+              }
+              <div role="cell" [class]="cell + ' text-right tabular-nums'">
+                {{ formatMoney(line.amount) }}
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="flex items-center justify-between gap-6 border-t pt-4">
+          <div class="flex items-center gap-6">
+            <div data-testid="range" class="text-sm text-neutral-500" aria-live="polite">
+              Mostrando
+              <span class="font-semibold text-neutral-900 tabular-nums"
+                >{{ formatCount(range().from) }}–{{ formatCount(range().to) }}</span
+              >
+              de
+              <span class="font-semibold text-neutral-900 tabular-nums">{{
+                formatCount(report.total)
+              }}</span>
+              {{ report.total === 1 ? 'línea' : 'líneas' }}
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="income-detail-page-size" class="text-xs text-neutral-500"
+                >Por página</label
+              >
+              <div class="relative">
+                <select
+                  #sizeSelect
+                  id="income-detail-page-size"
+                  class="h-8 cursor-pointer appearance-none rounded-md border border-neutral-300 bg-white pr-8 pl-3 text-sm outline-none focus:border-neutral-900"
+                  (change)="onSize(sizeSelect.value)"
+                >
+                  @for (option of pageSizes; track option) {
+                    <option [value]="option" [selected]="option === size()">{{ option }}</option>
+                  }
+                </select>
+                <svg
+                  lucideChevronDown
+                  [size]="16"
+                  aria-hidden="true"
+                  class="pointer-events-none absolute top-2 right-2 text-neutral-500"
+                ></svg>
+              </div>
+            </div>
+          </div>
+          <nav aria-label="Páginas" class="flex items-center gap-1">
+            <button
+              type="button"
+              [class]="pageButton"
+              [disabled]="report.page === 0"
+              (click)="goTo(report.page - 1)"
+            >
+              <svg lucideChevronLeft [size]="16" aria-hidden="true"></svg>
+              Anterior
+            </button>
+            @for (link of pageLinks(); track $index) {
+              @if (link === 'gap') {
+                <span class="px-1 text-sm text-neutral-500" aria-hidden="true">…</span>
+              } @else {
+                <button
+                  type="button"
+                  [class]="
+                    'h-8 min-w-8 rounded-md border px-3 text-sm font-semibold tabular-nums ' +
+                    focusRing +
+                    (link === report.page
+                      ? ' border-neutral-900 bg-neutral-900 text-white'
+                      : ' cursor-pointer border-neutral-300 bg-white hover:bg-neutral-100')
+                  "
+                  [attr.aria-current]="link === report.page ? 'page' : null"
+                  [attr.aria-label]="'Página ' + (link + 1)"
+                  (click)="goTo(link)"
+                >
+                  {{ link + 1 }}
+                </button>
+              }
+            }
+            <button
+              type="button"
+              [class]="pageButton"
+              [disabled]="report.page >= pageCount() - 1"
+              (click)="goTo(report.page + 1)"
+            >
+              Siguiente
+              <svg lucideChevronRight [size]="16" aria-hidden="true"></svg>
+            </button>
+          </nav>
+        </div>
+      }
+    }
+  }
+}

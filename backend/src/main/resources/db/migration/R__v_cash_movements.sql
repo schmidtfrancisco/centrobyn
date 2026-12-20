@@ -23,6 +23,9 @@
 --
 --  OJO: COUNT(*) cuenta movimientos, no recibos. La cantidad de cobros
 --  sale de payments.
+--
+--  charge_id es el cargo de cada fila de cobranza (nulo en las demas):
+--  desempata las lineas de un mismo recibo, que comparten source_id.
 -- =====================================================================
 
 DROP VIEW IF EXISTS v_cash_movements;
@@ -39,7 +42,8 @@ SELECT
     p.financial_account_id   AS financial_account_id,
     c.amount                 AS amount,
     c.description            AS description,
-    p.receipt_number         AS reference
+    p.receipt_number         AS reference,
+    c.id                     AS charge_id
 FROM charges c
 JOIN payments p ON p.id = c.payment_id
 WHERE p.status = 'ACTIVE'
@@ -57,7 +61,8 @@ SELECT
     t.financial_account_id,
     t.total_amount,
     t.description,
-    COALESCE(t.receipt_number, t.document_number)
+    COALESCE(t.receipt_number, t.document_number),
+    NULL
 FROM cash_transactions t
 WHERE t.status = 'ACTIVE'
 
@@ -73,6 +78,7 @@ SELECT
     tr.from_financial_account_id,
     tr.amount,
     tr.description,
+    NULL,
     NULL
 FROM account_transfers tr
 WHERE tr.status = 'ACTIVE'
@@ -89,6 +95,7 @@ SELECT
     tr.to_financial_account_id,
     tr.amount,
     tr.description,
+    NULL,
     NULL
 FROM account_transfers tr
 WHERE tr.status = 'ACTIVE';

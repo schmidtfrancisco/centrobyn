@@ -1,5 +1,5 @@
 import { AccountNode, buildTree } from '../accounts/account-tree';
-import { Account } from '../accounts/accounts.service';
+import { Account, AccountType } from '../accounts/accounts.service';
 
 /** Una fila del selector de cuentas: las que agrupan se ven, pero no se tildan. */
 export interface ResultAccountOption {
@@ -8,11 +8,12 @@ export interface ResultAccountOption {
   selectable: boolean;
 }
 
-/** Las que reciben ingresos o gastos, activas o no: una desactivada pudo tener movimientos. */
-function isResultAccount(account: Account): boolean {
-  return (
-    account.isPostable && (account.accountType === 'INCOME' || account.accountType === 'EXPENSE')
-  );
+/** Los tipos de cuenta de resultado: las que reciben ingresos o gastos. */
+export const RESULT_ACCOUNT_TYPES: readonly AccountType[] = ['INCOME', 'EXPENSE'];
+
+/** Las imputables de esos tipos, activas o no: una desactivada pudo tener movimientos. */
+function isSelectable(account: Account, types: readonly AccountType[]): boolean {
+  return account.isPostable && account.accountType !== null && types.includes(account.accountType);
 }
 
 function normalize(text: string): string {
@@ -23,14 +24,19 @@ function normalize(text: string): string {
 }
 
 /**
- * El árbol del plan con las cuentas de ingreso y de gasto y las que las agrupan.
- * Con búsqueda, solo las que se pueden elegir y coinciden por número o nombre.
+ * El árbol del plan con las cuentas de esos tipos (de ingreso y de gasto, si no se
+ * dice) y las que las agrupan. Con búsqueda, solo las que se pueden elegir y
+ * coinciden por número o nombre.
  */
-export function resultAccountOptions(accounts: Account[], search = ''): ResultAccountOption[] {
+export function resultAccountOptions(
+  accounts: Account[],
+  search = '',
+  types: readonly AccountType[] = RESULT_ACCOUNT_TYPES,
+): ResultAccountOption[] {
   const visit = (nodes: AccountNode[]): ResultAccountOption[] =>
     nodes.flatMap(({ account, depth, children }) => {
       const below = visit(children);
-      const selectable = isResultAccount(account);
+      const selectable = isSelectable(account, types);
       return selectable || below.length ? [{ account, depth, selectable }, ...below] : [];
     });
   const options = visit(buildTree(accounts));

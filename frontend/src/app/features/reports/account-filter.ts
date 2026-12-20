@@ -1,11 +1,12 @@
 import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
 import { LucideCheck, LucideChevronDown, LucidePower, LucideSearch } from '@lucide/angular';
-import { Account } from '../accounts/accounts.service';
-import { resultAccountOptions } from './result-account-options';
+import { Account, AccountType } from '../accounts/accounts.service';
+import { RESULT_ACCOUNT_TYPES, resultAccountOptions } from './result-account-options';
 
 /**
  * Filtro de cuentas del plan de los reportes: el árbol con buscador, donde se
- * tildan una o varias cuentas de ingreso y de gasto. Cada tilde se aplica en el
+ * tildan una o varias cuentas imputables de los tipos que se piden (de ingreso y
+ * de gasto, si no se dice). Cada tilde se aplica en el
  * momento; qué queda elegido lo decide quien lo usa.
  */
 @Component({
@@ -131,7 +132,7 @@ import { resultAccountOptions } from './result-account-options';
                   {{
                     search().trim()
                       ? 'Ninguna cuenta coincide con la búsqueda.'
-                      : 'No hay cuentas de ingreso ni de gasto en el plan.'
+                      : emptyPlanMessage()
                   }}
                 </p>
               }
@@ -162,6 +163,8 @@ export class AccountFilter {
   /** Lo que dice el campo: todas, el nombre de la única elegida o cuántas son. */
   readonly summary = input.required<string>();
   readonly labelId = input.required<string>();
+  /** Qué cuentas se pueden tildar. */
+  readonly accountTypes = input<readonly AccountType[]>(RESULT_ACCOUNT_TYPES);
 
   readonly toggled = output<number>();
   readonly cleared = output<void>();
@@ -169,7 +172,14 @@ export class AccountFilter {
 
   protected readonly open = signal(false);
   protected readonly search = signal('');
-  protected readonly options = computed(() => resultAccountOptions(this.accounts(), this.search()));
+  protected readonly options = computed(() =>
+    resultAccountOptions(this.accounts(), this.search(), this.accountTypes()),
+  );
+  protected readonly emptyPlanMessage = computed(() =>
+    this.accountTypes().includes('EXPENSE')
+      ? 'No hay cuentas de ingreso ni de gasto en el plan.'
+      : 'No hay cuentas de ingreso en el plan.',
+  );
 
   protected toggle(): void {
     this.search.set('');

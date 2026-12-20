@@ -16,10 +16,10 @@ import {
 import { problemCode } from '../../core/api/api-problem';
 import { DateField } from '../../shared/date-field/date-field';
 import { FieldError } from '../../shared/field-error/field-error';
-import { formatDate, monthName, parseDate, toIso, todayIso } from '../../shared/format/date';
 import { formatMoney } from '../../shared/format/money';
 import { Account, AccountType, AccountsService } from '../accounts/accounts.service';
 import { AccountFilter } from './account-filter';
+import { currentMonth, dateError, describePeriod, validDate } from './report-period';
 import { AccountAmount, IncomeExpenseReport, IncomeExpenseService } from './income-expense.service';
 
 /** El reporte que se está viendo, con las cuentas que se habían elegido al pedirlo. */
@@ -246,35 +246,4 @@ export class IncomeExpense {
       this.accounts().some((account) => account.accountType === type && ids.includes(account.id))
     );
   }
-}
-
-function lastDayOf(year: number, month: number): string {
-  return toIso(year, month, new Date(Date.UTC(year, month, 0)).getUTCDate());
-}
-
-/** Del primer al último día del mes en curso, como se escriben en los campos. */
-function currentMonth(): { from: string; to: string } {
-  const [year, month] = todayIso().split('-').map(Number);
-  return { from: formatDate(toIso(year, month, 1)), to: formatDate(lastDayOf(year, month)) };
-}
-
-function validDate(text: string): string | null {
-  const date = parseDate(text);
-  return date === 'invalid' ? null : date;
-}
-
-function dateError(text: string, left: boolean): string | null {
-  const complete = text.length === 'DD/MM/AAAA'.length;
-  if (validDate(text) !== null || (!complete && !left)) {
-    return null;
-  }
-  return text ? 'La fecha no es válida.' : 'Ingresá una fecha.';
-}
-
-/** `Julio 2026` si es un mes completo; si no, `05/07/2026 – 20/07/2026`. */
-function describePeriod(from: string, to: string): string {
-  const [year, month] = from.split('-').map(Number);
-  return from === toIso(year, month, 1) && to === lastDayOf(year, month)
-    ? `${monthName(month)} ${year}`
-    : `${formatDate(from)} – ${formatDate(to)}`;
 }

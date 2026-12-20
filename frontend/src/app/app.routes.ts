@@ -111,6 +111,11 @@ const featureRoutes: Routes = [
     loadComponent: () => import('./features/reports/income-expense').then((m) => m.IncomeExpense),
   },
   {
+    path: 'ingresos-detallados',
+    title: `Ingresos detallados · ${APP_NAME}`,
+    loadComponent: () => import('./features/reports/income-detail').then((m) => m.IncomeDetail),
+  },
+  {
     path: 'usuarios',
     title: `Usuarios · ${APP_NAME}`,
     loadComponent: () => import('./features/users/users').then((m) => m.Users),

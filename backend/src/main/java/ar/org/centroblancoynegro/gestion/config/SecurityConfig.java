@@ -18,6 +18,7 @@ import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryControll
 import ar.org.centroblancoynegro.gestion.members.MemberController;
 import ar.org.centroblancoynegro.gestion.paymentmethods.PaymentMethodController;
 import ar.org.centroblancoynegro.gestion.payments.PaymentController;
+import ar.org.centroblancoynegro.gestion.reports.IncomeDetailController;
 import ar.org.centroblancoynegro.gestion.reports.IncomeExpenseController;
 import ar.org.centroblancoynegro.gestion.teachers.TeacherController;
 import ar.org.centroblancoynegro.gestion.thirdparties.ThirdPartyController;
@@ -119,6 +120,7 @@ public class SecurityConfig {
         String payments = PaymentController.PATH;
         String paymentMethods = PaymentMethodController.PATH;
         String incomeExpense = IncomeExpenseController.PATH;
+        String incomeDetail = IncomeDetailController.PATH;
         http
                 .authenticationManager(new ProviderManager(
                         authenticationProvider(userDetailsService, passwordEncoder)))
@@ -172,8 +174,9 @@ public class SecurityConfig {
                         // Cobros y los medios con que se cobra (US-51): secretaría y administrador.
                         .requestMatchers(payments, payments + "/**", paymentMethods, paymentMethods + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
-                        // Ingresos y egresos por cuenta (US-107): contador, secretaría y administrador.
-                        .requestMatchers(incomeExpense, incomeExpense + "/**")
+                        // Ingresos y egresos por cuenta (US-107) e ingresos detallados (US-108):
+                        // contador, secretaría y administrador.
+                        .requestMatchers(incomeExpense, incomeExpense + "/**", incomeDetail, incomeDetail + "/**")
                                 .hasAnyRole("ADMIN", "STAFF", "ACCOUNTANT")
                         // Terceros (US-64): los administra la secretaría; el contador los ve.
                         .requestMatchers(HttpMethod.GET, thirdParties, thirdParties + "/**")
