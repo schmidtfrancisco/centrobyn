@@ -15,11 +15,15 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
 /**
  * Dónde está la plata del club: una caja, un banco, una billetera, la cartera
  * de cheques o la cobranza a rendir de un cobrador.
  *
- * <p>No guarda saldo: se calcula con sus movimientos. No se borra: se desactiva.
+ * <p>No guarda el saldo actual: se calcula con su saldo de arranque y sus
+ * movimientos. No se borra: se desactiva.
  */
 @Entity
 @Table(name = "financial_accounts")
@@ -47,6 +51,15 @@ public class FinancialAccount {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "account_id", nullable = false)
     private Account account;
+
+    /** Saldo con el que arrancó en el sistema. Se carga por script: la aplicación nunca lo escribe. */
+    @Column(name = "opening_balance", nullable = false, precision = 12, scale = 2,
+            insertable = false, updatable = false)
+    private BigDecimal openingBalance;
+
+    /** Desde qué día cuenta el saldo de arranque. Nula si no tiene. También se carga por script. */
+    @Column(name = "opening_date", insertable = false, updatable = false)
+    private LocalDate openingDate;
 
     protected FinancialAccount() {
     }

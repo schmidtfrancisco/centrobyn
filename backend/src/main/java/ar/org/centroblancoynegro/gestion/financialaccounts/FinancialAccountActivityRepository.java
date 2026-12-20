@@ -6,6 +6,8 @@ import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -14,7 +16,8 @@ import java.util.Set;
 
 /**
  * Lo que pasó en las cuentas financieras: saldo, movimientos y cobrador
- * asignado. Todo se calcula con las tablas de movimientos; nada se guarda.
+ * asignado. Todo se calcula con el saldo de arranque y las tablas de
+ * movimientos; nada se guarda.
  *
  * <p>Cada consulta recibe un conjunto de cuentas, para que el listado haga
  * una sola consulta y la validación de una cuenta use exactamente el mismo
@@ -24,13 +27,14 @@ import java.util.Set;
 public class FinancialAccountActivityRepository {
 
     /**
-     * Saldo = pagos activos + ingresos varios activos + transferencias activas
-     * que entran − gastos activos − transferencias activas que salen. Los
-     * anulados no cuentan.
+     * Saldo = saldo de arranque (si su fecha ya llegó) + pagos activos +
+     * ingresos varios activos + transferencias activas que entran − gastos
+     * activos − transferencias activas que salen. Los anulados no cuentan.
      */
     private static final String BALANCES = """
             SELECT fa.id,
-                   COALESCE((SELECT SUM(p.total_amount) FROM payments p
+                   CASE WHEN fa.opening_date <= ? THEN fa.opening_balance ELSE 0 END
+                 + COALESCE((SELECT SUM(p.total_amount) FROM payments p
                              WHERE p.financial_account_id = fa.id AND p.status = 'ACTIVE'), 0)
                  + COALESCE((SELECT SUM(CASE t.direction WHEN 'INCOME' THEN t.total_amount
                                                          ELSE -t.total_amount END)
@@ -66,9 +70,11 @@ public class FinancialAccountActivityRepository {
             """;
 
     private final JdbcTemplate jdbc;
+    private final Clock clock;
 
-    public FinancialAccountActivityRepository(JdbcTemplate jdbc) {
+    public FinancialAccountActivityRepository(JdbcTemplate jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     /**
@@ -80,7 +86,11 @@ public class FinancialAccountActivityRepository {
         if (financialAccountIds.isEmpty()) {
             return balances;
         }
-        jdbc.query(BALANCES, ids(financialAccountIds), rs -> {
+        LocalDate today = LocalDate.now(clock);
+        jdbc.query(BALANCES, ps -> {
+            ps.setObject(1, today);
+            ps.setArray(2, ps.getConnection().createArrayOf("integer", financialAccountIds.toArray()));
+        }, rs -> {
             balances.put(rs.getInt("id"), rs.getBigDecimal("balance").setScale(2, RoundingMode.UNNECESSARY));
         });
         return balances;

@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.sql.Date;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,6 +60,9 @@ class FinancialAccountIntegrationTests {
     /** El pedido corre dentro de la transacción del test: hay que bajar los cambios antes de leer con SQL. */
     @Autowired
     EntityManager entityManager;
+
+    @Autowired
+    Clock clock;
 
     /** Sesión iniciada con su token CSRF. */
     private record Login(MockHttpSession session, Cookie xsrf) {
@@ -141,6 +146,46 @@ class FinancialAccountIntegrationTests {
         mvc.perform(get(URL).session(accountant.session()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("\"balance\":1500.00")));
+    }
+
+    @Test
+    void balance_addsTheOpeningBalance_fromItsDateOn() throws Exception {
+        LocalDate today = LocalDate.now(clock);
+        int id = insertFinancialAccount("Caja sede", null, "CASH", assetId, true);
+        int bankId = insertFinancialAccount("Banco", null, "BANK", otherAssetId, true);
+        setOpening(id, "5000.50", today.minusDays(30));
+        setOpening(bankId, "800.00", today);
+        insertPayment(id, "1000.00", false);
+        insertCashTransaction(id, "EXPENSE", "300.25", false);
+        insertTransfer(id, bankId, "200.00", false);
+
+        // Caja: 5000,50 + 1000 − 300,25 − 200. Banco, que arranca hoy: 800 + 200.
+        mvc.perform(get(URL).session(accountant.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(at(id, "balance")).value(5500.25))
+                .andExpect(jsonPath(at(bankId, "balance")).value(1000.0));
+    }
+
+    @Test
+    void balance_ignoresAnOpeningBalanceWithAFutureDate() throws Exception {
+        int id = insertFinancialAccount("Caja sede", null, "CASH", assetId, true);
+        setOpening(id, "5000.00", LocalDate.now(clock).plusDays(1));
+        insertPayment(id, "1000.00", false);
+
+        mvc.perform(get(URL).session(accountant.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(at(id, "balance")).value(1000.0));
+    }
+
+    @Test
+    void balance_withoutOpeningBalance_isOnlyItsMovements() throws Exception {
+        int id = insertFinancialAccount("Caja sede", null, "CASH", assetId, true);
+        insertPayment(id, "1000.00", false);
+        insertCashTransaction(id, "EXPENSE", "300.00", false);
+
+        mvc.perform(get(URL).session(accountant.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(at(id, "balance")).value(700.0));
     }
 
     @Test
@@ -566,6 +611,12 @@ class FinancialAccountIntegrationTests {
                 INSERT INTO financial_accounts (name, code, account_type, account_id, is_active)
                 VALUES (?, ?, ?::financial_account_type, ?, ?) RETURNING id
                 """, Integer.class, name, code, type, accountId, active);
+    }
+
+    /** El saldo de arranque se carga por script, no por la API. */
+    private void setOpening(int id, String balance, LocalDate date) {
+        jdbc.update("UPDATE financial_accounts SET opening_balance = ?, opening_date = ? WHERE id = ?",
+                new BigDecimal(balance), date, id);
     }
 
     private long insertPayment(int financialAccountId, String amount, boolean cancelled) {
