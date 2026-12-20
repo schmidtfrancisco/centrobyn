@@ -6,6 +6,7 @@ import {
   LucideCalendarDays,
   LucideCalendarPlus,
   LucideCalendarRange,
+  LucideFileChartColumn,
   LucideFileCheck,
   LucideFileText,
   LucideGraduationCap,
@@ -99,6 +100,14 @@ export const MENU: MenuSection[] = [
     items: [
       { label: 'Plan de cuentas', path: 'plan-de-cuentas', icon: LucideListTree },
       { label: 'Meses contables', path: 'meses-contables', icon: LucideCalendarRange },
+    ],
+  },
+  {
+    title: 'Reportes',
+    items: [
+      { label: 'Ingresos y egresos', path: 'ingresos-y-egresos', icon: LucideFileChartColumn },
+      { label: 'Ingresos detallados', path: 'ingresos-detallados', icon: LucideFileChartColumn },
+      { label: 'Resumen de cuentas', path: 'resumen-de-cuentas', icon: LucideFileChartColumn },
     ],
   },
   {

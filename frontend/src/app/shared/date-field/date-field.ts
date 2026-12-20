@@ -177,6 +177,8 @@ export class DateField {
   readonly invalid = input(false);
   readonly disabled = input(false);
   readonly describedBy = input<string | null>(null);
+  /** Primera fecha que se puede elegir en el calendario (`AAAA-MM-DD`). */
+  readonly min = input<string | null>(null);
   /** Última fecha que se puede elegir en el calendario (`AAAA-MM-DD`). */
   readonly max = input<string | null>(null);
 
@@ -193,13 +195,20 @@ export class DateField {
     return parsed === 'invalid' ? null : parsed;
   });
 
+  private readonly minYear = computed(() => Number(this.min()?.slice(0, 4) ?? MIN_YEAR));
+
   private readonly maxYear = computed(() => {
     const max = this.max();
-    return max ? Number(max.slice(0, 4)) : Number(this.today.slice(0, 4)) + 5;
+    return max
+      ? Number(max.slice(0, 4))
+      : Math.max(Number(this.today.slice(0, 4)) + 5, this.minYear());
   });
 
   protected readonly years = computed(() =>
-    Array.from({ length: this.maxYear() - MIN_YEAR + 1 }, (_, i) => this.maxYear() - i),
+    Array.from(
+      { length: Math.max(this.maxYear() - this.minYear() + 1, 1) },
+      (_, i) => this.maxYear() - i,
+    ),
   );
 
   /** Lunes primero: cuántos casilleros vacíos van antes del día 1. */
@@ -210,14 +219,15 @@ export class DateField {
 
   protected readonly days = computed<Day[]>(() => {
     const count = new Date(Date.UTC(this.year(), this.month(), 0)).getUTCDate();
-    const max = this.max();
+    const [min, max] = [this.min(), this.max()];
     return Array.from({ length: count }, (_, i) => {
       const iso = toIso(this.year(), this.month(), i + 1);
-      return { iso, day: i + 1, disabled: max !== null && iso > max };
+      const disabled = (min !== null && iso < min) || (max !== null && iso > max);
+      return { iso, day: i + 1, disabled };
     });
   });
 
-  protected readonly canGoBack = computed(() => this.year() > MIN_YEAR || this.month() > 1);
+  protected readonly canGoBack = computed(() => this.year() > this.minYear() || this.month() > 1);
   protected readonly canGoForward = computed(
     () => this.year() < this.maxYear() || this.month() < 12,
   );
@@ -232,14 +242,20 @@ export class DateField {
     this.value.set(masked);
   }
 
-  /** Abre en el mes de la fecha escrita o, si no hay, en el de hoy (o el de la fecha máxima). */
+  /** Abre en el mes de la fecha escrita o, si no hay, en el de hoy; siempre dentro de los límites. */
   protected toggle(): void {
     if (this.open()) {
       this.open.set(false);
       return;
     }
-    const base =
-      this.selected() ?? (this.max() && this.max()! < this.today ? this.max()! : this.today);
+    const [min, max] = [this.min(), this.max()];
+    let base = this.selected() ?? this.today;
+    if (min !== null && base < min) {
+      base = min;
+    }
+    if (max !== null && base > max) {
+      base = max;
+    }
     this.year.set(Number(base.slice(0, 4)));
     this.month.set(Number(base.slice(5, 7)));
     this.open.set(true);
