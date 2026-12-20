@@ -1,4 +1,13 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {
   LucideArrowDown,
   LucideArrowUp,
@@ -82,6 +91,8 @@ function dayBefore(iso: string): string {
 export class AccountStatementPage {
   private readonly api = inject(AccountStatementService);
   private readonly financialAccountsApi = inject(FinancialAccountsService);
+  private readonly injector = inject(Injector);
+  private readonly table = viewChild<ElementRef<HTMLElement>>('table');
 
   protected readonly formatMoney = formatMoney;
   protected readonly formatDate = formatDate;
@@ -189,6 +200,8 @@ export class AccountStatementPage {
 
   /** Solo vale la respuesta del último pedido. */
   private lastRequest = 0;
+  /** Se cambió de página o de tamaño: al llegar la página, se muestra desde su comienzo. */
+  private scrollToTable = false;
 
   constructor() {
     void this.loadFinancialAccounts();
@@ -222,6 +235,10 @@ export class AccountStatementPage {
       this.report.set(report);
       this.refreshFailed.set(false);
       this.status.set('ready');
+      if (this.scrollToTable) {
+        this.scrollToTable = false;
+        afterNextRender(() => this.showTableStart(), { injector: this.injector });
+      }
     } catch (error) {
       if (id !== this.lastRequest) {
         return;
@@ -284,13 +301,26 @@ export class AccountStatementPage {
       return;
     }
     this.page.set(page);
+    this.scrollToTable = true;
     void this.load();
   }
 
   protected onSize(value: string): void {
     this.size.set(Number(value) as AccountStatementPageSize);
     this.page.set(0);
+    this.scrollToTable = true;
     void this.load();
+  }
+
+  /**
+   * Los controles de página quedan al pie: si el comienzo de la tabla quedó arriba,
+   * fuera de la vista, se sube hasta él para ver la página desde su primera línea.
+   */
+  private showTableStart(): void {
+    const table = this.table()?.nativeElement;
+    if (table && table.getBoundingClientRect().top < 0) {
+      table.scrollIntoView?.({ block: 'start' });
+    }
   }
 
   /** Lo elegido cambió: se pide de nuevo desde la primera página. */

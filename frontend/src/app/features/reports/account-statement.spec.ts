@@ -274,6 +274,38 @@ describe('AccountStatementPage', () => {
     expect(byTestId('line').length).toBe(50);
   });
 
+  it('al cambiar de tamaño o de página, si la tabla quedó arriba, sube a su comienzo', async () => {
+    await render(many(0));
+    const table = root().querySelector<HTMLElement>('[role="table"]')!;
+    const scrolled = vi.fn();
+    table.scrollIntoView = scrolled;
+    vi.spyOn(table, 'getBoundingClientRect').mockReturnValue({ top: -900 } as DOMRect);
+
+    const select = root().querySelector<HTMLSelectElement>('#account-statement-page-size')!;
+    select.value = '50';
+    select.dispatchEvent(new Event('change'));
+    await settle();
+    expect(scrolled).not.toHaveBeenCalled();
+    await expectReport(`financialAccountId=12&${PERIOD}&page=0&size=50`, many(0, 50));
+    expect(scrolled).toHaveBeenCalledWith({ block: 'start' });
+
+    await click(buttonWith('Siguiente'));
+    await expectReport(`financialAccountId=12&${PERIOD}&page=1&size=50`, many(1, 50));
+    expect(scrolled).toHaveBeenCalledTimes(2);
+  });
+
+  it('si la tabla se ve desde su comienzo, no mueve el scroll', async () => {
+    await render(many(0));
+    const table = root().querySelector<HTMLElement>('[role="table"]')!;
+    const scrolled = vi.fn();
+    table.scrollIntoView = scrolled;
+    vi.spyOn(table, 'getBoundingClientRect').mockReturnValue({ top: 380 } as DOMRect);
+
+    await click(buttonWith('Siguiente'));
+    await expectReport(`financialAccountId=12&${PERIOD}&page=1&size=25`, many(1));
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
   it('al cambiar la cuenta o el período vuelve a la primera página', async () => {
     await render(many(0));
     await click(buttonWith('Siguiente'));

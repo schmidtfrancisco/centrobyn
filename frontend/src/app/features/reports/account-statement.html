@@ -213,9 +213,10 @@
         @let cell = 'min-w-0 truncate px-3';
         @let money = cell + ' text-right tabular-nums';
         <div
+          #table
           role="table"
           aria-label="Resumen de cuenta financiera"
-          class="flex-none overflow-hidden rounded-lg border bg-white"
+          class="relative flex-none overflow-hidden rounded-lg border bg-white"
         >
           <div role="row" [class]="grid + 'table-header h-10 border-b bg-neutral-100'">
             <div role="columnheader" [class]="cell + ' pr-5 text-right'">Fecha</div>
