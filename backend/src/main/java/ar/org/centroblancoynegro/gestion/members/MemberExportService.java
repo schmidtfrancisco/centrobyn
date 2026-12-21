@@ -3,13 +3,14 @@ package ar.org.centroblancoynegro.gestion.members;
 import ar.org.centroblancoynegro.gestion.auth.AuthenticatedUser;
 import ar.org.centroblancoynegro.gestion.clubsettings.ClubSettingsRepository;
 import ar.org.centroblancoynegro.gestion.config.ClockConfig;
+import ar.org.centroblancoynegro.gestion.export.ExportFormat;
+import ar.org.centroblancoynegro.gestion.export.ExportedFile;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategory;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryRepository;
 import ar.org.centroblancoynegro.gestion.members.MemberPdfWriter.AppliedFilter;
 import ar.org.centroblancoynegro.gestion.web.ApiException;
 import ar.org.centroblancoynegro.gestion.web.ApiExceptionHandler;
 import ar.org.centroblancoynegro.gestion.web.ApiProblem;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -39,9 +40,6 @@ public class MemberExportService {
         this.clock = clock;
     }
 
-    public record ExportedFile(String name, MediaType contentType, byte[] content) {
-    }
-
     /**
      * Sin transacción a propósito: los socios salen de una sola consulta, y
      * armar el archivo no tiene que retener una conexión a la base.
@@ -49,7 +47,7 @@ public class MemberExportService {
     public ExportedFile export(String format, String search, String status, Integer categoryId, String sort,
                                String direction, AuthenticatedUser user) {
         List<String> fields = new ArrayList<>();
-        Optional<MemberExportFormat> parsedFormat = MemberExportFormat.fromParam(format);
+        Optional<ExportFormat> parsedFormat = ExportFormat.fromParam(format);
         if (parsedFormat.isEmpty()) {
             fields.add("format");
         }
@@ -63,7 +61,7 @@ public class MemberExportService {
             throw new ApiException(ApiProblem.of(409, "No hay socios para exportar", "NOTHING_TO_EXPORT"));
         }
 
-        MemberExportFormat type = parsedFormat.orElseThrow();
+        ExportFormat type = parsedFormat.orElseThrow();
         ZonedDateTime now = ZonedDateTime.now(clock.withZone(ClockConfig.CLUB_ZONE));
         String name = "socios-" + now.format(DateTimeFormatter.ISO_LOCAL_DATE) + "." + type.extension();
         byte[] content = switch (type) {

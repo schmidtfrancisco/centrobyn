@@ -15,6 +15,10 @@ import {
 } from '@lucide/angular';
 import { problemCode } from '../../core/api/api-problem';
 import { DateField } from '../../shared/date-field/date-field';
+import { ExportAlert } from '../../shared/export/export-alert';
+import { ExportFormat } from '../../shared/export/export-file';
+import { ExportMenu } from '../../shared/export/export-menu';
+import { ExportRunner } from '../../shared/export/export-runner';
 import { FieldError } from '../../shared/field-error/field-error';
 import { formatDate } from '../../shared/format/date';
 import { formatMoney } from '../../shared/format/money';
@@ -52,13 +56,16 @@ const COUNT = new Intl.NumberFormat('es-AR');
  * Ingresos detallados (US-108): todo lo que entró en un período, línea por línea,
  * con la cuenta del plan y la cuenta financiera, por lo percibido. Los filtros se
  * aplican apenas cambian y vuelven a la primera página. El total es el de todas
- * las líneas que cumplen lo elegido, no el de la página. Solo consulta.
+ * las líneas que cumplen lo elegido, no el de la página. Solo consulta. «Exportar»
+ * (US-110) descarga todas las líneas, no solo las de la página, en PDF o Excel.
  */
 @Component({
   selector: 'app-income-detail',
   imports: [
     AccountFilter,
     DateField,
+    ExportAlert,
+    ExportMenu,
     FieldError,
     FinancialAccountFilter,
     LucideArrowUp,
@@ -194,6 +201,35 @@ export class IncomeDetail {
     return links;
   });
 
+  // ---- Exportar ----------------------------------------------------------
+
+  /** Cuántas líneas y de qué período se exportan: todas las de lo que se ve. */
+  protected readonly exportSummary = computed(() => {
+    const report = this.report();
+    if (!report) {
+      return null;
+    }
+    return {
+      count: COUNT.format(report.total),
+      period: `${formatDate(report.from)} – ${formatDate(report.to)}`,
+      before: report.total === 1 ? 'Exporta la' : 'Exporta las',
+      after: report.total === 1 ? 'línea del período' : 'líneas del período',
+    };
+  });
+
+  protected readonly exports = new ExportRunner((code) => {
+    if (code === 'FORBIDDEN') {
+      this.status.set('forbidden');
+      return null;
+    }
+    if (code === 'NOTHING_TO_EXPORT') {
+      // Las líneas cambiaron desde que se cargó el reporte.
+      void this.load();
+      return { message: 'No hay movimientos para exportar en este período.', retryable: false };
+    }
+    return undefined;
+  });
+
   /** Solo vale la respuesta del último pedido. */
   private lastRequest = 0;
 
@@ -248,6 +284,21 @@ export class IncomeDetail {
         this.status.set('error');
       }
     }
+  }
+
+  /** Exporta todas las líneas de lo que se ve, con el período y las cuentas con que se pidió. */
+  protected onExport(format: ExportFormat): void {
+    const shown = this.shown();
+    if (!shown) {
+      return;
+    }
+    const filter = {
+      from: shown.report.from,
+      to: shown.report.to,
+      accountIds: shown.accountIds,
+      financialAccountIds: shown.financialAccountIds,
+    };
+    void this.exports.run(format, () => this.api.export(filter, format));
   }
 
   protected async loadAccounts(): Promise<void> {

@@ -1,4 +1,4 @@
-package ar.org.centroblancoynegro.gestion.members;
+package ar.org.centroblancoynegro.gestion.export;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
@@ -14,19 +14,19 @@ import java.util.List;
 import java.util.Map;
 
 /** Una tipografía incrustada en un PDF, con lo necesario para medir y partir textos. */
-final class PdfFont {
+public final class PdfFont {
 
     private final PDType0Font font;
     /** Ancho de cada carácter para un tamaño de 1; sin valor si la tipografía no lo tiene. */
     private final Map<Integer, Float> widths = new HashMap<>();
 
-    PdfFont(PDDocument document, String resource) throws IOException {
+    public PdfFont(PDDocument document, String resource) throws IOException {
         try (InputStream in = new ClassPathResource(resource).getInputStream()) {
             this.font = PDType0Font.load(document, in, true);
         }
     }
 
-    PDType0Font font() {
+    public PDType0Font font() {
         return font;
     }
 
@@ -35,7 +35,7 @@ final class PdfFont {
      * comunes y {@code ?} en lugar de lo que la tipografía no tiene (un emoji,
      * por ejemplo), que si no haría fallar todo el archivo.
      */
-    String printable(String text) {
+    public String printable(String text) {
         StringBuilder result = new StringBuilder();
         Normalizer.normalize(text, Normalizer.Form.NFC).codePoints().forEach(c -> {
             if (Character.isWhitespace(c) || Character.isSpaceChar(c)) {
@@ -48,7 +48,7 @@ final class PdfFont {
     }
 
     /** El ancho de un texto ya pasado por {@link #printable}. */
-    float width(String text, float size) {
+    public float width(String text, float size) {
         float total = 0;
         for (int c : text.codePoints().toArray()) {
             total += width(c);
@@ -57,7 +57,7 @@ final class PdfFont {
     }
 
     /** Parte el texto en renglones de hasta {@code maxWidth}; corta una palabra solo si no entra sola. */
-    List<String> wrap(String text, float size, float maxWidth) {
+    public List<String> wrap(String text, float size, float maxWidth) {
         List<String> lines = new ArrayList<>();
         String line = "";
         for (String word : printable(text).strip().split(" +")) {

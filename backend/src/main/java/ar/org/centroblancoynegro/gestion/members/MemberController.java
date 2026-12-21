@@ -7,8 +7,6 @@ import ar.org.centroblancoynegro.gestion.members.MemberDtos.MemberProfileRespons
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.MemberRequest;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.MemberResponse;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.NextNumberResponse;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -72,13 +70,7 @@ public class MemberController {
                                          @RequestParam(required = false) String sort,
                                          @RequestParam(required = false) String direction,
                                          @AuthenticationPrincipal AuthenticatedUser currentUser) {
-        MemberExportService.ExportedFile file =
-                exports.export(format, search, status, categoryId, sort, direction, currentUser);
-        return ResponseEntity.ok()
-                .contentType(file.contentType())
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename(file.name()).build().toString())
-                .body(file.content());
+        return exports.export(format, search, status, categoryId, sort, direction, currentUser).toResponse();
     }
 
     /** La ficha del socio, activo o dado de baja. */

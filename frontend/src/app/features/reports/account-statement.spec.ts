@@ -387,4 +387,135 @@ describe('AccountStatementPage', () => {
     expect(text()).toContain('No pudimos actualizar el resumen.');
     expect(byTestId('line').length).toBe(4);
   });
+
+  // ---- Exportar (US-110) -------------------------------------------------
+
+  const dialog = () => root().querySelector('[role="dialog"]');
+  const inDialog = (label: string) =>
+    [...dialog()!.querySelectorAll('button')].find((b) => clean(b).includes(label))!;
+  const accountsInDialog = () =>
+    [...dialog()!.querySelectorAll('[role="checkbox"]')].map(
+      (box) => `${box.getAttribute('aria-checked') === 'true' ? '☑' : '☐'} ${clean(box)}`,
+    );
+  const exportUrl = (query: string) => `/api/reports/financial-account-statement/export?${query}`;
+
+  /** Captura lo que se descarga en vez de descargarlo. */
+  function captureDownloads(): string[] {
+    const names: string[] = [];
+    URL.createObjectURL = vi.fn(() => 'blob:prueba');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
+    return names;
+  }
+
+  it('exportar abre el modal con el período de la pantalla y la cuenta que se ve elegida', async () => {
+    await render();
+
+    const open = buttonWith('Exportar');
+    expect(open.getAttribute('aria-haspopup')).toBe('dialog');
+    await click(open);
+
+    expect(dialog()!.getAttribute('aria-label')).toBe('Exportar resumen de cuentas');
+    expect(byTestId('export-period')).toEqual([
+      `Período: ${formatDate(FIRST)} – ${formatDate(LAST)}`,
+    ]);
+    expect(accountsInDialog()).toEqual([
+      '☑ Banco Provincia',
+      '☐ Caja anexo Inactiva',
+      '☐ Mercado Pago',
+    ]);
+    expect(
+      [...dialog()!.querySelectorAll('[role="radio"]')].map(
+        (radio) => `${radio.getAttribute('aria-checked')} ${clean(radio)}`,
+      ),
+    ).toEqual(['true PDFPara imprimir o compartir', 'false ExcelPara trabajar los datos (.xlsx)']);
+  });
+
+  it('exporta las cuentas elegidas en el orden del selector y el archivo se descarga solo', async () => {
+    const downloads = captureDownloads();
+    await render();
+    await click(buttonWith('Exportar'));
+
+    await click(inDialog('Mercado Pago'));
+    await click(inDialog('Caja anexo'));
+    await click(inDialog('Excel'));
+    await click(inDialog('Exportar'));
+
+    expect(dialog()).toBeNull();
+    expect(buttonWith('Generando Excel…').disabled).toBe(true);
+    const name = `resumen-de-cuentas_${FIRST}_${LAST}.xlsx`;
+    http
+      .expectOne(exportUrl(`format=xlsx&${PERIOD}&financialAccountIds=12,11,10`))
+      .flush(new Blob(['PK']), {
+        headers: { 'Content-Disposition': `attachment; filename="${name}"` },
+      });
+    await settle();
+
+    expect(downloads).toEqual([name]);
+    expect(buttonWith('Exportar').disabled).toBe(false);
+  });
+
+  it('sin ninguna cuenta elegida no se puede exportar', async () => {
+    await render();
+    await click(buttonWith('Exportar'));
+
+    await click(inDialog('Banco Provincia'));
+    expect(accountsInDialog().every((account) => account.startsWith('☐'))).toBe(true);
+    expect(inDialog('Exportar').disabled).toBe(true);
+
+    await click(inDialog('Elegir todas'));
+    expect(accountsInDialog().every((account) => account.startsWith('☑'))).toBe(true);
+    expect(inDialog('Exportar').disabled).toBe(false);
+
+    await click(inDialog('Quitar todas'));
+    expect(inDialog('Exportar').disabled).toBe(true);
+  });
+
+  it('antes de elegir una cuenta, el modal viene sin ninguna y con el período de los filtros', async () => {
+    await create();
+
+    await click(buttonWith('Exportar'));
+    expect(accountsInDialog()).toEqual([
+      '☐ Banco Provincia',
+      '☐ Caja anexo Inactiva',
+      '☐ Mercado Pago',
+    ]);
+    expect(byTestId('export-period')).toEqual([
+      `Período: ${formatDate(FIRST)} – ${formatDate(LAST)}`,
+    ]);
+    expect(inDialog('Exportar').disabled).toBe(true);
+  });
+
+  it('cancelar cierra el modal sin exportar', async () => {
+    await render();
+    await click(buttonWith('Exportar'));
+
+    await click(inDialog('Cancelar'));
+    expect(dialog()).toBeNull();
+  });
+
+  it('si no se pudo generar lo avisa y deja repetir la misma exportación', async () => {
+    const downloads = captureDownloads();
+    await render();
+    await click(buttonWith('Exportar'));
+    await click(inDialog('Exportar'));
+
+    const url = exportUrl(`format=pdf&${PERIOD}&financialAccountIds=12`);
+    http.expectOne(url).flush(new Blob(['']), { status: 500, statusText: 'Server Error' });
+    await vi.waitFor(() => expect(root().querySelector('[role="alert"]')).not.toBeNull());
+    await settle();
+    expect(clean(root().querySelector('[role="alert"]')!)).toContain(
+      'No se pudo generar el archivo PDF. No se descargó nada; podés volver a intentar.',
+    );
+    expect(downloads).toEqual([]);
+
+    await click(buttonWith('Volver a intentar'));
+    http.expectOne(url).flush(new Blob(['%PDF']));
+    await settle();
+    expect(downloads).toEqual([`resumen-de-cuentas_${FIRST}_${LAST}.pdf`]);
+  });
 });

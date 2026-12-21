@@ -41,22 +41,47 @@
     }
   </div>
 
-  @if (status() === 'ready' && (report()?.total ?? 0) > 0) {
-    <div data-testid="total" class="flex items-center gap-3">
-      <span
-        class="flex size-9 flex-none items-center justify-center rounded-full bg-success-bg text-success"
-      >
-        <svg lucideArrowUp [size]="20" aria-hidden="true"></svg>
-      </span>
-      <div class="flex flex-col gap-0.5">
-        <div [class]="filterLabel">Total ingresos</div>
-        <div class="text-xl font-semibold tracking-title whitespace-nowrap">
-          {{ formatMoney(report()!.totalAmount) }}
+  <div class="flex items-end gap-10">
+    @if (status() === 'ready' && (report()?.total ?? 0) > 0) {
+      <div data-testid="total" class="flex items-center gap-3">
+        <span
+          class="flex size-9 flex-none items-center justify-center rounded-full bg-success-bg text-success"
+        >
+          <svg lucideArrowUp [size]="20" aria-hidden="true"></svg>
+        </span>
+        <div class="flex flex-col gap-0.5">
+          <div [class]="filterLabel">Total ingresos</div>
+          <div class="text-xl font-semibold tracking-title whitespace-nowrap">
+            {{ formatMoney(report()!.totalAmount) }}
+          </div>
         </div>
       </div>
-    </div>
-  }
+    }
+    @if (status() !== 'forbidden') {
+      <app-export-menu
+        class="flex-none"
+        [exporting]="exports.exporting()"
+        [disabled]="status() !== 'ready'"
+        [available]="(report()?.total ?? 0) > 0"
+        (chosen)="onExport($event)"
+      >
+        @if ((report()?.total ?? 0) === 0) {
+          No hay movimientos para exportar en este período.
+        } @else if (exportSummary(); as summary) {
+          {{ summary.before }}
+          <span class="font-semibold text-neutral-900 tabular-nums">{{ summary.count }}</span>
+          {{ summary.after }}
+          <span class="font-semibold text-neutral-900 tabular-nums">{{ summary.period }}</span
+          >, no solo las de esta página.
+        }
+      </app-export-menu>
+    }
+  </div>
 </div>
+
+@if (exports.failure(); as failure) {
+  <app-export-alert [failure]="failure" (retry)="exports.retry()" (dismissed)="exports.dismiss()" />
+}
 
 <!-- Filtros: se aplican al cambiar -->
 @if (status() !== 'forbidden') {

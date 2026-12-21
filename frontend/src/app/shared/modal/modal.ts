@@ -4,7 +4,8 @@ import { LucideDynamicIcon, LucideX, type LucideIcon } from '@lucide/angular';
 /**
  * Marco de un modal: encabezado con ícono, título (y una bajada opcional) y
  * cerrar; cuerpo con scroll propio y pie con las acciones (`[modal-footer]`).
- * Mide 520 px; las confirmaciones (`size="confirm"`), 480 px.
+ * Mide 520 px; las confirmaciones (`size="confirm"`), 480 px, y los que eligen de
+ * una lista de cuentas y además el formato (`size="wide"`), 560 px.
  * Se cierra con la X o con Escape; no al hacer clic afuera, para no perder lo cargado.
  */
 @Component({
@@ -20,7 +21,7 @@ import { LucideDynamicIcon, LucideX, type LucideIcon } from '@lucide/angular';
       aria-modal="true"
       [attr.aria-label]="title()"
       class="flex max-h-[min(720px,100%)] flex-col overflow-hidden rounded-lg border bg-white"
-      [class]="size() === 'confirm' ? 'w-[480px]' : 'w-[520px]'"
+      [class]="widths[size()]"
     >
       <div
         class="flex flex-none gap-3 border-b px-6 py-4"
@@ -60,6 +61,8 @@ export class Modal {
   readonly icon = input.required<LucideIcon>();
   readonly iconSize = input(20);
   readonly subtitle = input<string | null>(null);
-  readonly size = input<'form' | 'confirm'>('form');
+  readonly size = input<'form' | 'confirm' | 'wide'>('form');
+
+  protected readonly widths = { form: 'w-[520px]', confirm: 'w-[480px]', wide: 'w-[560px]' };
   readonly closed = output<void>();
 }

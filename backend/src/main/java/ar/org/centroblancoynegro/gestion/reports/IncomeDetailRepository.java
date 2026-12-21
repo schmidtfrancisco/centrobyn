@@ -54,11 +54,20 @@ public class IncomeDetailRepository {
         MapSqlParameterSource params = params(filter)
                 .addValue("limit", size)
                 .addValue("offset", (long) page * size);
+        return query(" LIMIT :limit OFFSET :offset", filter, params);
+    }
+
+    /** Todas las líneas, en el mismo orden que las páginas (US-110). */
+    public List<IncomeLine> findAll(Filter filter) {
+        return query("", filter, params(filter));
+    }
+
+    private List<IncomeLine> query(String limit, Filter filter, MapSqlParameterSource params) {
         return jdbc.query("""
                 SELECT m.movement_date, m.description, m.reference, m.amount,
                        a.id AS account_id, a.number_code, a.name AS account_name,
                        f.id AS financial_account_id, f.name AS financial_account_name
-                """ + FROM + where(filter) + ORDER + " LIMIT :limit OFFSET :offset", params,
+                """ + FROM + where(filter) + ORDER + limit, params,
                 (rs, row) -> new IncomeLine(
                         rs.getObject("movement_date", LocalDate.class),
                         rs.getString("description"),

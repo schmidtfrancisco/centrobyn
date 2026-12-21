@@ -273,4 +273,132 @@ describe('IncomeExpense', () => {
     expect(text()).toContain('No pudimos actualizar el reporte.');
     expect(byTestId('account').length).toBe(3);
   });
+
+  // ---- Exportar (US-110) -------------------------------------------------
+
+  const normalized = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
+  const menuItems = () => [...root().querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+  const alert = () => root().querySelector('[role="alert"]');
+
+  /** Captura lo que se descarga en vez de descargarlo. */
+  function captureDownloads(): string[] {
+    const names: string[] = [];
+    URL.createObjectURL = vi.fn(() => 'blob:prueba');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
+    return names;
+  }
+
+  async function chooseExport(label: 'PDF' | 'Excel'): Promise<void> {
+    await click(buttonWith('Exportar'));
+    await click(menuItems().find((item) => normalized(item).startsWith(label))!);
+  }
+
+  const exportUrl = (query: string) => `/api/reports/income-expense/export?${query}`;
+
+  it('exportar dice cuántas cuentas y de qué período, y ofrece PDF y Excel', async () => {
+    await render();
+
+    await click(buttonWith('Exportar'));
+    const menu = root().querySelector('[role="menu"]')!;
+    expect(normalized(menu)).toContain(
+      `Exporta las 3 cuentas del período ${formatDate(FIRST)} – ${formatDate(LAST)}.`,
+    );
+    expect(menuItems().map((item) => normalized(item.querySelector('.font-semibold')!))).toEqual([
+      'PDF',
+      'Excel',
+    ]);
+    expect(menuItems().every((item) => !item.disabled)).toBe(true);
+  });
+
+  it('exporta lo que se ve, con las cuentas elegidas, y el archivo se descarga solo', async () => {
+    const downloads = captureDownloads();
+    await render();
+    await openAccounts();
+    await click(buttonWith('4.1'));
+    await expectReport(`from=${FIRST}&to=${LAST}&accountIds=2`, report([item(2, 3000)], []));
+
+    await chooseExport('Excel');
+    expect(buttonWith('Generando Excel…').disabled).toBe(true);
+    expect(root().querySelector('[role="menu"]')).toBeNull();
+
+    const name = `ingresos-y-egresos_${FIRST}_${LAST}.xlsx`;
+    http
+      .expectOne(exportUrl(`from=${FIRST}&to=${LAST}&accountIds=2&format=xlsx`))
+      .flush(new Blob(['PK']), {
+        headers: { 'Content-Disposition': `attachment; filename="${name}"` },
+      });
+    await settle();
+
+    expect(downloads).toEqual([name]);
+    expect(buttonWith('Exportar').disabled).toBe(false);
+  });
+
+  it('sin movimientos el menú lo explica y no deja exportar', async () => {
+    await render(report([], []));
+
+    await click(buttonWith('Exportar'));
+    expect(normalized(root().querySelector('[role="menu"]')!)).toContain(
+      'No hay movimientos para exportar en este período.',
+    );
+    expect(menuItems().map((item) => item.disabled)).toEqual([true, true]);
+  });
+
+  it('si no se pudo generar lo avisa, no descarga nada y deja repetir la misma exportación', async () => {
+    const downloads = captureDownloads();
+    await render();
+
+    await chooseExport('PDF');
+    http
+      .expectOne(exportUrl(`from=${FIRST}&to=${LAST}&format=pdf`))
+      .flush(new Blob(['']), { status: 500, statusText: 'Server Error' });
+    await vi.waitFor(() => expect(alert()).not.toBeNull());
+    await settle();
+    expect(normalized(alert()!)).toContain(
+      'No se pudo generar el archivo PDF. No se descargó nada; podés volver a intentar.',
+    );
+    expect(downloads).toEqual([]);
+
+    // Aunque los filtros cambien, se repite la que falló.
+    await write('report-from', '10/01/2020');
+    request(`from=2020-01-10&to=${LAST}`).flush(FULL);
+    await settle();
+    await click(buttonWith('Volver a intentar'));
+    expect(alert()).toBeNull();
+    http.expectOne(exportUrl(`from=${FIRST}&to=${LAST}&format=pdf`)).flush(new Blob(['%PDF']));
+    await settle();
+    expect(downloads).toEqual([`ingresos-y-egresos_${FIRST}_${LAST}.pdf`]);
+  });
+
+  it('si al exportar ya no hay movimientos lo avisa y actualiza el reporte', async () => {
+    await render();
+
+    await chooseExport('PDF');
+    http
+      .expectOne(exportUrl(`from=${FIRST}&to=${LAST}&format=pdf`))
+      .flush(new Blob([JSON.stringify({ status: 409, title: '', code: 'NOTHING_TO_EXPORT' })]), {
+        status: 409,
+        statusText: 'Conflict',
+      });
+    await vi.waitFor(() => request(`from=${FIRST}&to=${LAST}`).flush(report([], [])));
+    await settle();
+
+    expect(normalized(alert()!)).toContain('No hay movimientos para exportar en este período.');
+    expect(buttonWith('Volver a intentar')).toBeUndefined();
+  });
+
+  it('sin permiso no ofrece exportar', async () => {
+    await create();
+    request(`from=${FIRST}&to=${LAST}`).flush(
+      { status: 403, title: 'Sin permiso', code: 'FORBIDDEN' },
+      { status: 403, statusText: 'Forbidden' },
+    );
+    await settle();
+
+    expect(buttonWith('Exportar')).toBeUndefined();
+  });
 });

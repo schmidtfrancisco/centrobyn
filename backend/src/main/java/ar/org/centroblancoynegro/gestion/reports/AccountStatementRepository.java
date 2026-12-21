@@ -102,6 +102,15 @@ public class AccountStatementRepository {
         MapSqlParameterSource params = params(account, from, to)
                 .addValue("limit", size)
                 .addValue("offset", (long) page * size);
+        return lines(params, " LIMIT :limit OFFSET :offset");
+    }
+
+    /** Todas las líneas del período, en el mismo orden que las páginas (US-110). */
+    public List<StatementLine> allLines(Integer account, LocalDate from, LocalDate to) {
+        return lines(params(account, from, to), "");
+    }
+
+    private List<StatementLine> lines(MapSqlParameterSource params, String limit) {
         return jdbc.query(LINES + """
                 , ledger AS (
                     SELECT lines.*,
@@ -123,8 +132,7 @@ public class AccountStatementRepository {
                     WHEN 'TRANSFER_IN' THEN tr.from_financial_account_id END
                 WHERE l.line_date >= :from
                 ORDER BY %1$s
-                LIMIT :limit OFFSET :offset
-                """.formatted(ORDER), params,
+                """.formatted(ORDER) + limit, params,
                 (rs, row) -> {
                     BigDecimal signed = money(rs.getBigDecimal("signed"));
                     Integer counterpart = rs.getObject("counterpart_id", Integer.class);

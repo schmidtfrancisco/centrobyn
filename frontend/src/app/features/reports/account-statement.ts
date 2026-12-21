@@ -15,10 +15,12 @@ import {
   LucideChevronDown,
   LucideChevronLeft,
   LucideChevronRight,
+  LucideDownload,
   LucideFileChartColumn,
   LucideFlagTriangleRight,
   LucideFunnelX,
   LucideLandmark,
+  LucideLoaderCircle,
   LucideRotateCcw,
   LucideSearchX,
   LucideShieldX,
@@ -26,6 +28,9 @@ import {
 } from '@lucide/angular';
 import { problemCode } from '../../core/api/api-problem';
 import { DateField } from '../../shared/date-field/date-field';
+import { ExportAlert } from '../../shared/export/export-alert';
+import { EXPORT_LABELS } from '../../shared/export/export-file';
+import { ExportRunner } from '../../shared/export/export-runner';
 import { FieldError } from '../../shared/field-error/field-error';
 import { formatDate, toIso } from '../../shared/format/date';
 import { formatMoney } from '../../shared/format/money';
@@ -39,6 +44,7 @@ import {
   AccountStatementPageSize,
   AccountStatementService,
 } from './account-statement.service';
+import { AccountStatementExport, StatementExportChoice } from './account-statement-export';
 import { FinancialAccountSelect } from './financial-account-select';
 import { currentMonth, dateError, describePeriod, validDate } from './report-period';
 
@@ -62,12 +68,15 @@ function dayBefore(iso: string): string {
  * para controlarla contra el extracto del banco o el conteo de la caja. Al entrar no
  * hay cuenta elegida. Los filtros se aplican apenas cambian y vuelven a la primera
  * página. Saldos y totales son los del período completo, no los de la página. Solo
- * consulta.
+ * consulta. «Exportar» (US-110) descarga el resumen completo de una o varias cuentas
+ * en PDF o Excel.
  */
 @Component({
   selector: 'app-account-statement',
   imports: [
+    AccountStatementExport,
     DateField,
+    ExportAlert,
     FieldError,
     FinancialAccountSelect,
     LucideArrowDown,
@@ -76,10 +85,12 @@ function dayBefore(iso: string): string {
     LucideChevronDown,
     LucideChevronLeft,
     LucideChevronRight,
+    LucideDownload,
     LucideFileChartColumn,
     LucideFlagTriangleRight,
     LucideFunnelX,
     LucideLandmark,
+    LucideLoaderCircle,
     LucideRotateCcw,
     LucideSearchX,
     LucideShieldX,
@@ -198,6 +209,44 @@ export class AccountStatementPage {
     return links;
   });
 
+  // ---- Exportar ----------------------------------------------------------
+
+  protected readonly exportLabels = EXPORT_LABELS;
+  protected readonly exportOpen = signal(false);
+
+  /**
+   * El período que se exporta: el del resumen que se ve o, si todavía no se eligió
+   * una cuenta, el de los filtros. `null` si las fechas no son válidas.
+   */
+  protected readonly exportPeriod = computed(() => {
+    const report = this.report();
+    if (report) {
+      return { from: report.from, to: report.to };
+    }
+    const [from, to] = [this.from(), this.to()];
+    return from !== null && to !== null && from <= to ? { from, to } : null;
+  });
+  protected readonly exportPeriodText = computed(() => {
+    const period = this.exportPeriod();
+    return period ? `${formatDate(period.from)} – ${formatDate(period.to)}` : '';
+  });
+
+  protected readonly exports = new ExportRunner((code) => {
+    if (code === 'FORBIDDEN') {
+      this.status.set('forbidden');
+      return null;
+    }
+    if (code === 'FINANCIAL_ACCOUNT_NOT_FOUND') {
+      void this.loadFinancialAccounts();
+      return {
+        message:
+          'Una de las cuentas elegidas ya no existe. No se descargó nada; elegí las cuentas de nuevo.',
+        retryable: false,
+      };
+    }
+    return undefined;
+  });
+
   /** Solo vale la respuesta del último pedido. */
   private lastRequest = 0;
   /** Se cambió de página o de tamaño: al llegar la página, se muestra desde su comienzo. */
@@ -264,6 +313,17 @@ export class AccountStatementPage {
       }
       this.financialAccountsStatus.set('error');
     }
+  }
+
+  /** Exporta las cuentas elegidas en el modal, con el período de la pantalla. */
+  protected onExport(choice: StatementExportChoice): void {
+    const period = this.exportPeriod();
+    this.exportOpen.set(false);
+    if (!period) {
+      return;
+    }
+    const request = { financialAccountIds: choice.financialAccountIds, ...period };
+    void this.exports.run(choice.format, () => this.api.export(request, choice.format));
   }
 
   protected onAccount(id: number): void {

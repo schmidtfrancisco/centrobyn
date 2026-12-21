@@ -15,12 +15,19 @@ import {
 } from '@lucide/angular';
 import { problemCode } from '../../core/api/api-problem';
 import { DateField } from '../../shared/date-field/date-field';
+import { ExportAlert } from '../../shared/export/export-alert';
+import { ExportFormat } from '../../shared/export/export-file';
+import { ExportMenu } from '../../shared/export/export-menu';
+import { ExportRunner } from '../../shared/export/export-runner';
 import { FieldError } from '../../shared/field-error/field-error';
+import { formatDate } from '../../shared/format/date';
 import { formatMoney } from '../../shared/format/money';
 import { Account, AccountType, AccountsService } from '../accounts/accounts.service';
 import { AccountFilter } from './account-filter';
 import { currentMonth, dateError, describePeriod, validDate } from './report-period';
 import { AccountAmount, IncomeExpenseReport, IncomeExpenseService } from './income-expense.service';
+
+const COUNT = new Intl.NumberFormat('es-AR');
 
 /** El reporte que se está viendo, con las cuentas que se habían elegido al pedirlo. */
 interface Shown {
@@ -39,13 +46,16 @@ interface Block {
 /**
  * Ingresos y egresos por cuenta (US-107): cuánto entró y cuánto salió en cada
  * cuenta del plan durante un período, por lo percibido. Los filtros se aplican
- * apenas cambian. Solo consulta: no hay acciones sobre las filas.
+ * apenas cambian. Solo consulta: no hay acciones sobre las filas. «Exportar»
+ * (US-110) descarga lo que se ve en PDF o Excel.
  */
 @Component({
   selector: 'app-income-expense',
   imports: [
     AccountFilter,
     DateField,
+    ExportAlert,
+    ExportMenu,
     FieldError,
     LucideArrowDown,
     LucideArrowUp,
@@ -152,6 +162,36 @@ export class IncomeExpense {
     return blocks;
   });
 
+  // ---- Exportar ----------------------------------------------------------
+
+  /** Cuántas cuentas y de qué período se exportan: lo que se ve. */
+  protected readonly exportSummary = computed(() => {
+    const report = this.report();
+    if (!report) {
+      return null;
+    }
+    const count = report.income.length + report.expenses.length;
+    return {
+      count: COUNT.format(count),
+      period: `${formatDate(report.from)} – ${formatDate(report.to)}`,
+      before: count === 1 ? 'Exporta la' : 'Exporta las',
+      after: count === 1 ? 'cuenta del período' : 'cuentas del período',
+    };
+  });
+
+  protected readonly exports = new ExportRunner((code) => {
+    if (code === 'FORBIDDEN') {
+      this.status.set('forbidden');
+      return null;
+    }
+    if (code === 'NOTHING_TO_EXPORT') {
+      // Los movimientos cambiaron desde que se cargó el reporte.
+      void this.load();
+      return { message: 'No hay movimientos para exportar en este período.', retryable: false };
+    }
+    return undefined;
+  });
+
   /** Solo vale la respuesta del último pedido. */
   private lastRequest = 0;
 
@@ -189,6 +229,16 @@ export class IncomeExpense {
         this.status.set('error');
       }
     }
+  }
+
+  /** Exporta lo que se ve, con el período y las cuentas con que se pidió. */
+  protected onExport(format: ExportFormat): void {
+    const shown = this.shown();
+    if (!shown) {
+      return;
+    }
+    const query = { from: shown.report.from, to: shown.report.to, accountIds: shown.accountIds };
+    void this.exports.run(format, () => this.api.export(query, format));
   }
 
   protected async loadAccounts(): Promise<void> {

@@ -338,4 +338,88 @@ describe('IncomeDetail', () => {
     expect(text()).toContain('No pudimos actualizar el reporte.');
     expect(byTestId('line').length).toBe(2);
   });
+
+  // ---- Exportar (US-110) -------------------------------------------------
+
+  const normalized = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
+  const menuItems = () => [...root().querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+  const exportUrl = (query: string) => `/api/reports/income-detail/export?${query}`;
+
+  /** Captura lo que se descarga en vez de descargarlo. */
+  function captureDownloads(): string[] {
+    const names: string[] = [];
+    URL.createObjectURL = vi.fn(() => 'blob:prueba');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
+    return names;
+  }
+
+  it('en otra página, exportar aclara que van todas las líneas y no pide la página', async () => {
+    const downloads = captureDownloads();
+    await render(many(0));
+    await click(buttonWith('Siguiente'));
+    await expectReport(`${PERIOD}&page=1&size=25`, many(1));
+    await click(root().querySelector<HTMLElement>('#financial-account-filter')!);
+    await click(buttonWith('Mercado Pago'));
+    await expectReport(`${PERIOD}&financialAccountIds=10&page=0&size=25`, many(0));
+    await click(buttonWith('Siguiente'));
+    await expectReport(`${PERIOD}&financialAccountIds=10&page=1&size=25`, many(1));
+
+    await click(buttonWith('Exportar'));
+    expect(normalized(root().querySelector('[role="menu"]')!)).toContain(
+      `Exporta las 60 líneas del período ${formatDate(FIRST)} – ${formatDate(LAST)}, no solo las de esta página.`,
+    );
+    await click(menuItems().find((item) => normalized(item).startsWith('Excel'))!);
+    expect(buttonWith('Generando Excel…').disabled).toBe(true);
+
+    const name = `ingresos-detallados_${FIRST}_${LAST}.xlsx`;
+    http
+      .expectOne(exportUrl(`${PERIOD}&financialAccountIds=10&format=xlsx`))
+      .flush(new Blob(['PK']), {
+        headers: { 'Content-Disposition': `attachment; filename="${name}"` },
+      });
+    await settle();
+    expect(downloads).toEqual([name]);
+    expect(buttonWith('Exportar').disabled).toBe(false);
+  });
+
+  it('sin líneas el menú lo explica y las opciones quedan deshabilitadas', async () => {
+    await render(report([]));
+
+    await click(buttonWith('Exportar'));
+    expect(normalized(root().querySelector('[role="menu"]')!)).toContain(
+      'No hay movimientos para exportar en este período.',
+    );
+    expect(menuItems().map((item) => item.disabled)).toEqual([true, true]);
+  });
+
+  it('si no se pudo generar lo avisa arriba de los filtros y deja volver a intentar', async () => {
+    const downloads = captureDownloads();
+    await render();
+
+    await click(buttonWith('Exportar'));
+    await click(menuItems().find((item) => normalized(item).startsWith('PDF'))!);
+    http
+      .expectOne(exportUrl(`${PERIOD}&format=pdf`))
+      .flush(new Blob(['']), { status: 500, statusText: 'Server Error' });
+    await vi.waitFor(() => expect(root().querySelector('[role="alert"]')).not.toBeNull());
+    await settle();
+    const alert = root().querySelector('[role="alert"]')!;
+    expect(normalized(alert)).toContain('No se pudo generar el archivo PDF.');
+    expect(
+      alert.compareDocumentPosition(root().querySelector('#report-from')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(downloads).toEqual([]);
+
+    await click(buttonWith('Volver a intentar'));
+    http.expectOne(exportUrl(`${PERIOD}&format=pdf`)).flush(new Blob(['%PDF']));
+    await settle();
+    expect(downloads).toEqual([`ingresos-detallados_${FIRST}_${LAST}.pdf`]);
+    expect(root().querySelector('[role="alert"]')).toBeNull();
+  });
 });

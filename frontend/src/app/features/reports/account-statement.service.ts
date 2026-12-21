@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { ExportFormat, ExportedFile, fetchFile } from '../../shared/export/export-file';
 
 /** Los tamaños de página que acepta el resumen; el primero es el de entrada. */
 export const ACCOUNT_STATEMENT_PAGE_SIZES = [25, 50, 100] as const;
@@ -54,7 +55,15 @@ export interface AccountStatementQuery {
   size: AccountStatementPageSize;
 }
 
-/** Cliente del resumen de cuenta financiera (US-109). Los errores llegan como Problem Details. */
+/** Lo que se exporta del resumen (US-110). */
+export interface AccountStatementExport {
+  /** Una o varias, en el orden en que van en el archivo. */
+  financialAccountIds: readonly number[];
+  from: string;
+  to: string;
+}
+
+/** Cliente del resumen de cuenta financiera (US-109) y su exportación (US-110). Los errores llegan como Problem Details. */
 @Injectable({ providedIn: 'root' })
 export class AccountStatementService {
   private readonly http = inject(HttpClient);
@@ -68,6 +77,21 @@ export class AccountStatementService {
       .set('size', query.size);
     return firstValueFrom(
       this.http.get<AccountStatement>('/api/reports/financial-account-statement', { params }),
+    );
+  }
+
+  /** Un resumen por cuenta, con todas sus líneas, como archivo (US-110). */
+  export(request: AccountStatementExport, format: ExportFormat): Promise<ExportedFile> {
+    const params = new HttpParams()
+      .set('format', format)
+      .set('from', request.from)
+      .set('to', request.to)
+      .set('financialAccountIds', request.financialAccountIds.join(','));
+    return fetchFile(
+      this.http,
+      '/api/reports/financial-account-statement/export',
+      params,
+      `resumen-de-cuentas_${request.from}_${request.to}.${format}`,
     );
   }
 }

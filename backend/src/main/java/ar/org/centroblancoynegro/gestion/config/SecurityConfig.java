@@ -177,7 +177,8 @@ public class SecurityConfig {
                         .requestMatchers(payments, payments + "/**", paymentMethods, paymentMethods + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
                         // Ingresos y egresos por cuenta (US-107), ingresos detallados (US-108) y
-                        // resumen de una cuenta financiera (US-109): contador, secretaría y administrador.
+                        // resumen de una cuenta financiera (US-109), y sus exportaciones (US-110): contador,
+                        // secretaría y administrador.
                         .requestMatchers(incomeExpense, incomeExpense + "/**", incomeDetail, incomeDetail + "/**",
                                 accountStatement, accountStatement + "/**")
                                 .hasAnyRole("ADMIN", "STAFF", "ACCOUNTANT")

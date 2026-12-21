@@ -2,6 +2,7 @@ package ar.org.centroblancoynegro.gestion.reports;
 
 import ar.org.centroblancoynegro.gestion.reports.AccountStatementDtos.AccountStatement;
 import ar.org.centroblancoynegro.gestion.reports.AccountStatementDtos.StatementAccount;
+import ar.org.centroblancoynegro.gestion.reports.AccountStatementDtos.StatementLine;
 import ar.org.centroblancoynegro.gestion.reports.AccountStatementRepository.Totals;
 import ar.org.centroblancoynegro.gestion.web.ApiException;
 import ar.org.centroblancoynegro.gestion.web.ApiExceptionHandler;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -58,13 +60,38 @@ public class AccountStatementService {
             throw new ApiException(ApiExceptionHandler.validationError(fields));
         }
 
-        StatementAccount account = statements.account(financialAccountId).orElseThrow(() -> new ApiException(
-                ApiProblem.of(404, "La cuenta financiera no existe", "FINANCIAL_ACCOUNT_NOT_FOUND")));
+        StatementAccount account = account(financialAccountId);
         Totals totals = statements.totals(financialAccountId, period.from(), period.to());
         return new AccountStatement(period.from(), period.to(), account, totals.openingBalance(),
                 totals.totalIn(), totals.totalOut(),
                 totals.openingBalance().add(totals.totalIn()).subtract(totals.totalOut()),
                 statements.lines(financialAccountId, period.from(), period.to(), page, size), page, size,
                 totals.count());
+    }
+
+    /**
+     * El resumen completo de cada cuenta, con todas sus líneas, en el orden pedido
+     * (US-110). En la misma transacción de solo lectura, todas ven los mismos datos.
+     * {@code page} y {@code size} dicen solo cuántas líneas son: una página con todas.
+     *
+     * @param ids sin repetidos ni {@code null}; una que no existe es {@code FINANCIAL_ACCOUNT_NOT_FOUND}
+     */
+    @Transactional(readOnly = true)
+    public List<AccountStatement> fullStatements(List<Integer> ids, LocalDate from, LocalDate to) {
+        List<StatementAccount> accounts = ids.stream().map(this::account).toList();
+        List<AccountStatement> result = new ArrayList<>();
+        for (StatementAccount account : accounts) {
+            Totals totals = statements.totals(account.id(), from, to);
+            List<StatementLine> lines = statements.allLines(account.id(), from, to);
+            result.add(new AccountStatement(from, to, account, totals.openingBalance(), totals.totalIn(),
+                    totals.totalOut(), totals.openingBalance().add(totals.totalIn()).subtract(totals.totalOut()),
+                    lines, 0, lines.size(), totals.count()));
+        }
+        return result;
+    }
+
+    private StatementAccount account(Integer id) {
+        return statements.account(id).orElseThrow(() -> new ApiException(
+                ApiProblem.of(404, "La cuenta financiera no existe", "FINANCIAL_ACCOUNT_NOT_FOUND")));
     }
 }
