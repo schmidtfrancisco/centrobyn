@@ -39,6 +39,8 @@ import { Discipline, DisciplinesService } from '../disciplines/disciplines.servi
 import { BillableConcept, BillableConceptsService, ChargeType } from './billable-concepts.service';
 import { ConceptFormDialog } from './concept-form-dialog';
 import { ConceptStatusDialog } from './concept-status-dialog';
+import { MenuPlacement } from '../../shared/menu/menu-placement';
+import { ScrollArea } from '../../shared/scroll/scroll-area';
 
 /** El modal abierto sobre la pantalla, si hay uno. */
 type Dialog =
@@ -65,6 +67,8 @@ const MENU_HEIGHT = 200;
 @Component({
   selector: 'app-billable-concepts',
   imports: [
+    ScrollArea,
+    MenuPlacement,
     ConceptFormDialog,
     ConceptStatusDialog,
     DisciplineIcon,
@@ -88,7 +92,7 @@ const MENU_HEIGHT = 200;
   ],
   templateUrl: './billable-concepts.html',
   host: {
-    class: 'flex flex-1 flex-col gap-6',
+    class: 'flex min-h-[400px] flex-1 flex-col gap-6 short:gap-4',
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown.escape)': 'closeMenu()',
   },

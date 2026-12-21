@@ -23,6 +23,8 @@ import { UserActionDialog, UserActionKind } from './user-action-dialog';
 import { UserFormDialog } from './user-form-dialog';
 import { formatRoles } from './user-format';
 import { User, UsersService } from './users.service';
+import { MenuPlacement } from '../../shared/menu/menu-placement';
+import { ScrollArea } from '../../shared/scroll/scroll-area';
 
 /** El modal abierto sobre la pantalla, si hay uno. */
 type Dialog =
@@ -38,6 +40,8 @@ type Dialog =
 @Component({
   selector: 'app-users',
   imports: [
+    ScrollArea,
+    MenuPlacement,
     UserActionDialog,
     UserFormDialog,
     LucideCircleCheck,
@@ -56,7 +60,7 @@ type Dialog =
   ],
   templateUrl: './users.html',
   host: {
-    class: 'flex flex-1 flex-col gap-6',
+    class: 'flex min-h-[400px] flex-1 flex-col gap-6 short:gap-4',
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown.escape)': 'closeMenu()',
   },

@@ -20,6 +20,8 @@ import { AccountDeleteDialog } from './account-delete-dialog';
 import { AccountFormDialog } from './account-form-dialog';
 import { AccountNode, buildTree, flatten } from './account-tree';
 import { ACCOUNT_TYPE_LABELS, Account, AccountsService } from './accounts.service';
+import { MenuPlacement } from '../../shared/menu/menu-placement';
+import { ScrollArea } from '../../shared/scroll/scroll-area';
 
 /** El modal abierto sobre la pantalla, si hay uno. */
 type Dialog =
@@ -35,6 +37,8 @@ type Dialog =
 @Component({
   selector: 'app-account-plan',
   imports: [
+    ScrollArea,
+    MenuPlacement,
     AccountDeactivateDialog,
     AccountDeleteDialog,
     AccountFormDialog,
@@ -55,7 +59,7 @@ type Dialog =
   ],
   templateUrl: './account-plan.html',
   host: {
-    class: 'flex flex-1 flex-col gap-6',
+    class: 'flex min-h-[400px] flex-1 flex-col gap-6 short:gap-4',
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown.escape)': 'closeMenu()',
   },

@@ -6,11 +6,11 @@
 @let warningBanner =
   'flex items-start gap-2 rounded-lg border border-warning-border bg-warning-bg p-3 text-sm text-warning';
 
-<div class="flex items-center gap-3 border-b pb-6">
+<div class="flex items-center gap-3 border-b pb-6 short:pb-4">
   <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
     <svg lucideSettings [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
   </span>
-  <h1 class="text-3xl font-semibold tracking-title">Configuración del club</h1>
+  <h1 class="text-3xl font-semibold tracking-title short:text-2xl">Configuración del club</h1>
 </div>
 
 @switch (status()) {

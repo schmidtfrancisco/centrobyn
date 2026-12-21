@@ -123,12 +123,32 @@ export const MENU: MenuSection[] = [
  * Pantallas que no son una opción del menú, con su miga de pan. Mientras se
  * está en una, queda marcada la opción del menú de la que cuelga su ruta.
  */
-export const SUBPAGES: { pattern: RegExp; breadcrumb: string }[] = [
+/**
+ * Pantallas que no están en el menú. Las que tienen `back` muestran, debajo de
+ * la miga de pan, el enlace para volver al listado del que se llega.
+ */
+export const SUBPAGES: {
+  pattern: RegExp;
+  breadcrumb: string;
+  back?: { path: string; label: string };
+}[] = [
   { pattern: /^socios\/nuevo$/, breadcrumb: 'Socios / Nuevo socio' },
-  { pattern: /^socios\/\d+$/, breadcrumb: 'Socios / Ficha del socio' },
-  { pattern: /^grupos\/\d+$/, breadcrumb: 'Grupos / Ficha del grupo' },
+  {
+    pattern: /^socios\/\d+$/,
+    breadcrumb: 'Socios / Ficha del socio',
+    back: { path: '/socios', label: 'Volver al padrón' },
+  },
+  {
+    pattern: /^grupos\/\d+$/,
+    breadcrumb: 'Grupos / Ficha del grupo',
+    back: { path: '/grupos', label: 'Volver al listado de grupos' },
+  },
   { pattern: /^profesores\/nuevo$/, breadcrumb: 'Profesores / Nuevo profesor' },
-  { pattern: /^profesores\/\d+$/, breadcrumb: 'Profesores / Ficha del profesor' },
+  {
+    pattern: /^profesores\/\d+$/,
+    breadcrumb: 'Profesores / Ficha del profesor',
+    back: { path: '/profesores', label: 'Volver a profesores' },
+  },
   { pattern: /^cargos\/emitir$/, breadcrumb: 'Cargos / Emitir cargos' },
   { pattern: /^movimientos\/nuevo-gasto$/, breadcrumb: 'Movimientos / Registrar gasto' },
 ];

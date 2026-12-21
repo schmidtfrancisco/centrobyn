@@ -492,11 +492,12 @@ describe('TeacherProfilePage', () => {
     expect(clean(header())).toContain('Activo');
   });
 
-  it('achica el encabezado al bajar y lo repone al cambiar de solapa', async () => {
+  it('muestra el encabezado completo en Datos y Acciones, y el achicado en las otras solapas', async () => {
     await render(profile());
-    panel().scrollTop = 40;
-    panel().dispatchEvent(new Event('scroll'));
-    await settle();
+    expect(header().hasAttribute('inert')).toBe(false);
+    expect(compactHeader().hasAttribute('inert')).toBe(true);
+
+    await openTab('Grupos');
     expect(header().hasAttribute('inert')).toBe(true);
     expect(compactHeader().hasAttribute('inert')).toBe(false);
     expect(find(compactHeader(), 'Editar')).toBeTruthy();

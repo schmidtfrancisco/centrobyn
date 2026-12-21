@@ -13,6 +13,8 @@ import { DisciplineIcon } from '../../shared/discipline-icon/discipline-icon';
 import { formatMoney } from '../../shared/format/money';
 import { DisciplineFormDialog } from './discipline-form-dialog';
 import { Discipline, DisciplinesService } from './disciplines.service';
+import { MenuPlacement } from '../../shared/menu/menu-placement';
+import { ScrollArea } from '../../shared/scroll/scroll-area';
 
 /** El modal abierto sobre la pantalla, si hay uno. */
 type Dialog = { kind: 'create' } | { kind: 'edit'; discipline: Discipline };
@@ -26,6 +28,8 @@ type Dialog = { kind: 'create' } | { kind: 'edit'; discipline: Discipline };
 @Component({
   selector: 'app-disciplines',
   imports: [
+    ScrollArea,
+    MenuPlacement,
     DisciplineFormDialog,
     DisciplineIcon,
     LucideCircleCheck,
@@ -38,7 +42,7 @@ type Dialog = { kind: 'create' } | { kind: 'edit'; discipline: Discipline };
   ],
   templateUrl: './disciplines.html',
   host: {
-    class: 'flex flex-1 flex-col gap-6',
+    class: 'flex min-h-[400px] flex-1 flex-col gap-6 short:gap-4',
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown.escape)': 'closeMenu()',
   },

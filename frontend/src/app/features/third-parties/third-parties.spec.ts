@@ -118,7 +118,7 @@ describe('ThirdParties', () => {
     expectList('page=1&size=25', page(many, 60, 1));
     await settle();
 
-    const input = el.querySelector('input[aria-label="Buscar terceros"]') as HTMLInputElement;
+    const input = el.querySelector('#third-parties-search') as HTMLInputElement;
     input.value = '30-7145';
     input.dispatchEvent(new Event('input'));
     await new Promise((resolve) => setTimeout(resolve, SEARCH_DELAY_MS + 20));
@@ -166,7 +166,7 @@ describe('ThirdParties', () => {
 
   it('sin resultados para la búsqueda, lo dice', async () => {
     await render(['STAFF'], page([listItem()]));
-    const input = el.querySelector('input[aria-label="Buscar terceros"]') as HTMLInputElement;
+    const input = el.querySelector('#third-parties-search') as HTMLInputElement;
     input.value = 'zapiola';
     input.dispatchEvent(new Event('input'));
     await new Promise((resolve) => setTimeout(resolve, SEARCH_DELAY_MS + 20));

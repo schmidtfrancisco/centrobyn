@@ -166,7 +166,7 @@ describe('MemberProfilePage', () => {
     const data = clean(panel()).replace(/\s/g, '');
     const age = ageOn('1975-08-12', todayIso());
     expect(data).toBe(
-      `DNI24.905.771Fechadenacimiento12/08/1975(${age}años)Teléfono351415-2280` +
+      `DatospersonalesDNI24.905.771Fechadenacimiento12/08/1975(${age}años)Teléfono351415-2280` +
         'Emailmarcelo.sosa@correo.com.arDirecciónBelgrano1447',
     );
   });
@@ -390,20 +390,19 @@ describe('MemberProfilePage', () => {
     expect(dialog()!.getAttribute('aria-label')).toBe('Dar de baja');
   });
 
-  it('achica el encabezado al bajar y lo repone al cambiar de solapa', async () => {
+  it('muestra el encabezado completo en Datos y Acciones, y el achicado en las otras solapas', async () => {
     await render(profile());
     expect(header().hasAttribute('inert')).toBe(false);
     expect(compactHeader().hasAttribute('inert')).toBe(true);
 
-    panel().scrollTop = 40;
-    panel().dispatchEvent(new Event('scroll'));
-    await settle();
+    await openTab('Actividades');
     expect(header().hasAttribute('inert')).toBe(true);
     expect(compactHeader().hasAttribute('inert')).toBe(false);
     expect(find(compactHeader(), 'Registrar pago')).toBeTruthy();
 
     await openTab('Acciones');
     expect(header().hasAttribute('inert')).toBe(false);
+    expect(compactHeader().hasAttribute('inert')).toBe(true);
   });
 
   it('avisa si el socio no existe', async () => {

@@ -28,10 +28,10 @@ function longDate(date: Date): string {
 @Component({
   selector: 'app-panel',
   imports: [RouterLink],
-  host: { class: 'flex flex-1 flex-col gap-6' },
+  host: { class: 'flex flex-1 flex-col gap-6 short:gap-4' },
   template: `
-    <div class="flex flex-col gap-1 border-b pb-6">
-      <h1 class="text-3xl font-semibold tracking-[-0.01em]">Panel</h1>
+    <div class="flex flex-col gap-1 border-b pb-6 short:pb-4">
+      <h1 class="text-3xl font-semibold tracking-[-0.01em] short:text-2xl">Panel</h1>
       <div class="text-xs text-neutral-500">{{ today }}</div>
     </div>
 

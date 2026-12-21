@@ -117,7 +117,7 @@ function normalize(text: string): string {
     LucideX,
   ],
   templateUrl: './charge-issue.html',
-  host: { class: 'flex flex-1 flex-col gap-6' },
+  host: { class: 'flex flex-1 flex-col gap-6 short:gap-4' },
 })
 export class ChargeIssue {
   private readonly api = inject(ChargeIssueService);

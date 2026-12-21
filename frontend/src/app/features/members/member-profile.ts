@@ -3,7 +3,6 @@ import { Component, ElementRef, computed, inject, signal, viewChild } from '@ang
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
-  LucideArrowLeft,
   LucideBanknote,
   LucideCalendarDays,
   LucideChevronRight,
@@ -38,7 +37,7 @@ import {
   personInitials,
 } from '../../shared/format/person';
 import { ACTION_CLASSES } from '../../shared/profile/action-tone';
-import { CollapsingHeader } from '../../shared/profile/collapsing-header';
+import { ProfileFit } from '../../shared/profile/profile-fit';
 import { PersonalDatum, personalData } from '../../shared/profile/personal-data';
 import { EnrollmentFormDialog } from '../enrollments/enrollment-form-dialog';
 import { MemberActionDialog } from './member-action-dialog';
@@ -64,6 +63,7 @@ type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions'
 @Component({
   selector: 'app-member-profile',
   imports: [
+    ProfileFit,
     NgTemplateOutlet,
     RouterLink,
     EnrollmentFormDialog,
@@ -71,7 +71,6 @@ type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions'
     MemberActivities,
     MemberCharges,
     MemberGuardians,
-    LucideArrowLeft,
     LucideBanknote,
     LucideCalendarDays,
     LucideChevronRight,
@@ -87,11 +86,13 @@ type Tab = 'data' | 'guardians' | 'group' | 'activities' | 'billing' | 'actions'
     LucideShieldX,
     LucideTags,
     LucideTriangleAlert,
+    LucideUser,
     LucideUsersRound,
   ],
   templateUrl: './member-profile.html',
   // El alto mínimo deja lugar al contenido en ventanas bajas: ahí scrollea la página.
-  host: { class: 'flex min-h-[560px] flex-1 flex-col gap-4' },
+  // En pantallas bajas el encabezado está siempre achicado y alcanza con menos.
+  host: { class: 'flex min-h-[560px] flex-1 flex-col gap-4 short:min-h-[400px]' },
 })
 export class MemberProfilePage {
   private readonly api = inject(MembersService);
@@ -105,7 +106,8 @@ export class MemberProfilePage {
   );
   protected readonly member = signal<MemberProfile | null>(null);
   protected readonly tab = signal<Tab>('data');
-  protected readonly header = new CollapsingHeader();
+  /** El encabezado completo va en Datos y Acciones; en el resto de las solapas, el achicado. */
+  protected readonly compact = computed(() => this.tab() !== 'data' && this.tab() !== 'actions');
   protected readonly dialog = signal<MemberDialogId | null>(null);
   /** Inscripciones vigentes del socio, para el resumen del encabezado. */
   protected readonly activeEnrollments = signal<number | 'loading' | 'error'>('loading');
@@ -182,7 +184,6 @@ export class MemberProfilePage {
       .subscribe((params) => {
         this.memberId = params.get('id') ?? '';
         this.tab.set('data');
-        this.header.reset();
         this.dialog.set(null);
         void this.load();
       });
@@ -246,7 +247,6 @@ export class MemberProfilePage {
 
   protected selectTab(tab: Tab): void {
     this.tab.set(tab);
-    this.header.reset();
     const panel = this.panel()?.nativeElement;
     if (panel) {
       panel.scrollTop = 0;

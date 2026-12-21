@@ -28,6 +28,8 @@ import {
   ThirdPartiesService,
   ThirdPartyListItem,
 } from './third-parties.service';
+import { MenuPlacement } from '../../shared/menu/menu-placement';
+import { ScrollArea } from '../../shared/scroll/scroll-area';
 
 /** Espera después de la última tecla antes de buscar. */
 export const SEARCH_DELAY_MS = 250;
@@ -50,6 +52,8 @@ type PageLink = number | 'gap';
 @Component({
   selector: 'app-third-parties',
   imports: [
+    ScrollArea,
+    MenuPlacement,
     ThirdPartyDeactivateDialog,
     ThirdPartyFormDialog,
     ThirdPartyViewDialog,
@@ -70,7 +74,7 @@ type PageLink = number | 'gap';
   ],
   templateUrl: './third-parties.html',
   host: {
-    class: 'flex flex-1 flex-col gap-6',
+    class: 'flex min-h-[400px] flex-1 flex-col gap-6 short:gap-4',
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown.escape)': 'closeMenu()',
   },

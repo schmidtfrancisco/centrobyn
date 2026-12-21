@@ -1,9 +1,9 @@
-<div class="flex items-center justify-between gap-6 border-b pb-6">
+<div class="flex items-center justify-between gap-6 border-b pb-6 short:pb-4">
   <div class="flex items-center gap-3">
     <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
       <svg lucideTags [size]="20" aria-hidden="true" class="text-neutral-600"></svg>
     </span>
-    <h1 class="text-3xl font-semibold tracking-[-0.01em]">Categorías de socio</h1>
+    <h1 class="text-3xl font-semibold tracking-[-0.01em] short:text-2xl">Categorías de socio</h1>
   </div>
   @if (canManage()) {
     <button
@@ -61,11 +61,12 @@
     <div
       role="table"
       aria-label="Categorías de socio"
-      class="flex flex-col rounded-lg border bg-white"
+      appScrollArea
+      class="flex min-h-0 table-scroll flex-col overflow-y-auto rounded-lg border bg-white *:flex-none"
     >
       <div
         role="row"
-        class="table-header grid h-10 items-center gap-x-4 rounded-t-[7px] border-b bg-neutral-100 px-3"
+        class="table-header sticky top-0 z-10 grid h-10 items-center gap-x-4 rounded-t-[7px] border-b bg-neutral-100 px-3"
         [class]="columns"
       >
         <div role="columnheader">Código</div>
@@ -167,6 +168,7 @@
               @if (openMenuId() === category.id) {
                 <div
                   role="menu"
+                  appMenuPlacement
                   [attr.aria-label]="'Acciones de ' + category.name"
                   class="absolute top-[calc(100%+4px)] right-0 z-50 flex w-max min-w-[220px] flex-col rounded-lg border bg-white p-1 text-left text-neutral-900"
                 >

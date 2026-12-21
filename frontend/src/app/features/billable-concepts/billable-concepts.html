@@ -3,7 +3,7 @@
     <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
       <svg lucideBadgeDollarSign [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
     </span>
-    <h1 class="text-3xl font-semibold tracking-title">Conceptos y precios</h1>
+    <h1 class="text-3xl font-semibold tracking-title short:text-2xl">Conceptos y precios</h1>
   </div>
   @if (canManage()) {
     <button
@@ -53,7 +53,7 @@
   id="concepts-panel"
   role="tabpanel"
   [attr.aria-labelledby]="'concepts-tab-' + tab()"
-  class="flex flex-col gap-6"
+  class="flex min-h-0 flex-1 flex-col gap-6 short:gap-4"
 >
   @switch (status()) {
     @case ('loading') {
@@ -118,11 +118,12 @@
       <div
         role="table"
         aria-label="Conceptos"
-        class="flex flex-col rounded-lg border bg-white text-sm"
+        appScrollArea
+        class="flex min-h-0 table-scroll flex-col overflow-y-auto rounded-lg border bg-white *:flex-none text-sm"
       >
         <div
           role="row"
-          class="table-header grid h-10 items-center gap-x-4 rounded-t-[7px] border-b bg-neutral-100 px-3"
+          class="table-header sticky top-0 z-10 grid h-10 items-center gap-x-4 rounded-t-[7px] border-b bg-neutral-100 px-3"
           [class]="
             isOther
               ? 'grid-cols-[100px_minmax(0,1fr)_300px_160px_120px_48px]'
@@ -324,6 +325,7 @@
         @if (menuOpen) {
           <div
             role="menu"
+            appMenuPlacement
             [attr.aria-label]="'Acciones de ' + concept.fullName"
             class="absolute right-0 z-10 flex w-max min-w-[210px] flex-col rounded-lg border bg-white p-1 text-left text-neutral-900"
             [class]="menuOpensUp() ? 'bottom-[calc(100%+4px)]' : 'top-[calc(100%+4px)]'"

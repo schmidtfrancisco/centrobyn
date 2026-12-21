@@ -54,6 +54,8 @@ import {
   ChargesService,
 } from './charges.service';
 import { CheckList, CheckOption } from './check-list';
+import { MenuPlacement } from '../../shared/menu/menu-placement';
+import { ScrollArea } from '../../shared/scroll/scroll-area';
 
 /** Espera después de la última tecla antes de buscar. */
 export const SEARCH_DELAY_MS = 250;
@@ -111,6 +113,8 @@ const COUNT = new Intl.NumberFormat('es-AR');
 @Component({
   selector: 'app-charges',
   imports: [
+    ScrollArea,
+    MenuPlacement,
     ChargeCancelDialog,
     CheckList,
     DisciplineIcon,
@@ -140,7 +144,7 @@ const COUNT = new Intl.NumberFormat('es-AR');
   ],
   templateUrl: './charges.html',
   host: {
-    class: 'flex flex-1 flex-col gap-6',
+    class: 'flex min-h-[400px] flex-1 flex-col gap-6 short:gap-4',
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown.escape)': 'openMenu.set(null)',
   },

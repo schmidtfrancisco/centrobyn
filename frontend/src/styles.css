@@ -102,6 +102,31 @@
 
 }
 
+/* ── Pantallas bajas ────────────────────────────────────────────────────── */
+/* Por debajo de 850px de alto (1366×768 y similares): los títulos de
+   pantalla bajan un paso de la escala y las separaciones verticales y
+   márgenes, uno de la lista de espaciado. El texto base no cambia. */
+@custom-variant short (@media (max-height: 849px));
+
+/* Encabezado completo de las fichas de socio y profesor: la directiva
+   ProfileFit pone --fit (de 0 a 1) según el alto que deja la solapa, para que
+   el contenido entre sin scroll. Con 1 cada parte tiene su tamaño original;
+   con 0, el mínimo. */
+@utility profile-fit {
+  --fit-top: calc(16px + 24px * var(--fit, 1));          /* 16 → 40 */
+  --fit-gap: calc(4px + 12px * var(--fit, 1));           /* 4 → 16 */
+  --fit-actions-top: calc(16px + 16px * var(--fit, 1));  /* 16 → 32 */
+  --fit-avatar: calc(56px + 40px * var(--fit, 1));       /* 56 → 96 */
+  --fit-avatar-text: calc(20px + 10px * var(--fit, 1));  /* 20 → 30 */
+  --fit-title: calc(20px + 4px * var(--fit, 1));         /* 20 → 24 */
+  --fit-title-lg: calc(24px + 6px * var(--fit, 1));      /* 24 → 30 */
+  --fit-value: calc(16px + 4px * var(--fit, 1));         /* 16 → 20 */
+  --fit-data-top: calc(8px * var(--fit, 1));             /* 0 → 8 */
+  --fit-data-gap: calc(32px + 16px * var(--fit, 1));     /* 32 → 48 */
+  --fit-cards-top: calc(12px + 20px * var(--fit, 1));    /* 12 → 32 */
+  --fit-card-pad: calc(8px + 8px * var(--fit, 1));       /* 8 → 16 */
+}
+
 /* ── Estilos base ───────────────────────────────────────────────────────── */
 @layer base {
   /* Borde por defecto del proyecto: alcanza con escribir "border". */
@@ -131,6 +156,40 @@
   textarea {
     resize: none;
   }
+
+  /* Barras de scroll propias: solo la parte que se arrastra, fina y
+     redondeada, sin flechas ni fondo. Chrome, Edge y Safari las dibujan con
+     ::-webkit-scrollbar; Firefox, que no lo tiene, con las propiedades
+     estándar (en Chrome esas anularían las de ::-webkit-scrollbar). */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-track {
+    margin-block: 4px;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-color: var(--color-neutral-300);
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-neutral-400);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-neutral-300) transparent;
+    }
+  }
 }
 
 /* ── Roles de texto ─────────────────────────────────────────────────────── */
@@ -153,6 +212,35 @@
 /* Encabezado de tabla. */
 @utility table-header {
   @apply text-xs font-semibold tracking-caps text-neutral-600 uppercase;
+}
+
+/* Caja de una tabla que scrollea por dentro: sin la barra del navegador, que
+   ocupa una columna propia y deja una franja al costado de las filas. La
+   reemplaza la barra que dibuja la directiva ScrollArea (appScrollArea). */
+@utility table-scroll {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Barra propia de ScrollArea: igual a las demás barras, pero encima del
+   contenido. */
+.scroll-area-thumb {
+  position: absolute;
+  right: 3px;
+  z-index: 20;
+  width: 4px;
+  border-radius: 9999px;
+  background-color: var(--color-neutral-300);
+  cursor: default;
+  touch-action: none;
+  transition: width 100ms, background-color 100ms;
+}
+.scroll-area-thumb:hover,
+.scroll-area-thumb[data-dragging] {
+  width: 6px;
+  background-color: var(--color-neutral-400);
 }
 
 /* Texto de ayuda debajo de un campo. */

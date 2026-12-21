@@ -156,7 +156,7 @@ interface DocumentHolder {
     LucideX,
   ],
   templateUrl: './new-member.html',
-  host: { class: 'flex flex-1 flex-col gap-6' },
+  host: { class: 'flex flex-1 flex-col gap-6 short:gap-4' },
 })
 export class NewMember implements OnInit, OnDestroy {
   private readonly api = inject(MembersService);

@@ -96,7 +96,7 @@ function parseCount(value: string): number | null {
     LucideX,
   ],
   templateUrl: './club-settings.html',
-  host: { class: 'flex flex-1 flex-col gap-6' },
+  host: { class: 'flex flex-1 flex-col gap-6 short:gap-4' },
 })
 export class ClubSettingsPage implements OnInit {
   private readonly api = inject(ClubSettingsService);

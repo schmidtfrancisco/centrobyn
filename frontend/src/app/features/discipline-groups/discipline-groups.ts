@@ -27,6 +27,7 @@ import {
 } from './discipline-groups.service';
 import { DisciplineSelect } from './discipline-select';
 import { FilterToggle } from './filter-toggle';
+import { ScrollArea } from '../../shared/scroll/scroll-area';
 
 /** Espera después de la última tecla antes de buscar. */
 export const SEARCH_DELAY_MS = 250;
@@ -61,6 +62,7 @@ interface DisciplineBlock {
 @Component({
   selector: 'app-discipline-groups',
   imports: [
+    ScrollArea,
     DisciplineGroupFormDialog,
     DisciplineIcon,
     DisciplineSelect,
@@ -79,7 +81,7 @@ interface DisciplineBlock {
     LucideUsers,
   ],
   templateUrl: './discipline-groups.html',
-  host: { class: 'flex flex-1 flex-col gap-6' },
+  host: { class: 'flex min-h-[400px] flex-1 flex-col gap-6 short:gap-4' },
 })
 export class DisciplineGroups implements OnDestroy {
   private readonly api = inject(DisciplineGroupsService);

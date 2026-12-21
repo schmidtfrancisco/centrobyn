@@ -120,7 +120,7 @@ function join(parts: string[]): string {
     LucideX,
   ],
   templateUrl: './payment-register.html',
-  host: { class: 'flex flex-1 flex-col gap-6' },
+  host: { class: 'flex flex-1 flex-col gap-6 short:gap-4' },
 })
 export class PaymentRegister {
   private readonly api = inject(PaymentsService);

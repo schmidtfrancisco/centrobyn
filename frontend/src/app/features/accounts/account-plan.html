@@ -1,9 +1,9 @@
-<div class="flex items-center justify-between gap-6 border-b pb-6">
+<div class="flex items-center justify-between gap-6 border-b pb-6 short:pb-4">
   <div class="flex items-center gap-3">
     <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
       <svg lucideListTree [size]="24" aria-hidden="true"></svg>
     </span>
-    <h1 class="text-3xl font-semibold tracking-[-0.01em]">Plan de cuentas</h1>
+    <h1 class="text-3xl font-semibold tracking-[-0.01em] short:text-2xl">Plan de cuentas</h1>
   </div>
   <button
     type="button"
@@ -54,11 +54,12 @@
     <div
       role="treegrid"
       aria-label="Plan de cuentas"
-      class="flex flex-col rounded-lg border bg-white"
+      appScrollArea
+      class="flex min-h-0 table-scroll flex-col overflow-y-auto rounded-lg border bg-white *:flex-none"
     >
       <div
         role="row"
-        class="table-header grid h-10 grid-cols-[minmax(240px,1fr)_96px_120px_90px_96px_40px] items-center gap-x-4 rounded-t-[7px] border-b bg-neutral-100 px-3"
+        class="table-header sticky top-0 z-10 grid h-10 grid-cols-[minmax(240px,1fr)_96px_120px_90px_96px_40px] items-center gap-x-4 rounded-t-[7px] border-b bg-neutral-100 px-3"
       >
         <div role="columnheader">Cuenta</div>
         <div role="columnheader">Código</div>
@@ -191,6 +192,7 @@
             @if (openMenuId() === account.id) {
               <div
                 role="menu"
+                appMenuPlacement
                 [attr.aria-label]="'Acciones de ' + account.name"
                 class="absolute top-[calc(100%+4px)] right-0 z-50 flex w-[220px] flex-col rounded-lg border bg-white p-1 text-left"
               >

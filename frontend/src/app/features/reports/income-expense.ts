@@ -71,7 +71,7 @@ interface Block {
     LucideTrendingUp,
   ],
   templateUrl: './income-expense.html',
-  host: { class: 'flex flex-1 flex-col gap-6' },
+  host: { class: 'flex flex-1 flex-col gap-6 short:gap-4' },
 })
 export class IncomeExpense {
   private readonly api = inject(IncomeExpenseService);

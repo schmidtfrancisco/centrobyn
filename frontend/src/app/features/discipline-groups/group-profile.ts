@@ -1,9 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import {
-  LucideArrowLeft,
   LucideBanknote,
   LucideCalendar,
   LucideCalendarClock,
@@ -33,7 +32,6 @@ import {
 import { problemCode } from '../../core/api/api-problem';
 import { DisciplineIcon } from '../../shared/discipline-icon/discipline-icon';
 import { ACTION_CLASSES } from '../../shared/profile/action-tone';
-import { CollapsingHeader } from '../../shared/profile/collapsing-header';
 import { UnderConstruction } from '../../shared/under-construction/under-construction';
 import { GroupCollectionsTab } from '../collections/group-collections';
 import { EnrollmentFormDialog } from '../enrollments/enrollment-form-dialog';
@@ -85,7 +83,6 @@ function occupancyOf({ activeEnrollments: enrolled, capacity }: DisciplineGroup)
   selector: 'app-group-profile',
   imports: [
     NgTemplateOutlet,
-    RouterLink,
     DisciplineGroupFormDialog,
     DisciplineIcon,
     EnrollmentFormDialog,
@@ -94,7 +91,6 @@ function occupancyOf({ activeEnrollments: enrolled, capacity }: DisciplineGroup)
     GroupEnrollments,
     GroupPrices,
     UnderConstruction,
-    LucideArrowLeft,
     LucideCalendar,
     LucideCalendarClock,
     LucideChevronRight,
@@ -116,7 +112,8 @@ function occupancyOf({ activeEnrollments: enrolled, capacity }: DisciplineGroup)
   ],
   templateUrl: './group-profile.html',
   // El alto mínimo deja lugar al contenido en ventanas bajas: ahí scrollea la página.
-  host: { class: 'flex min-h-[560px] flex-1 flex-col gap-4' },
+  // En pantallas bajas el encabezado está siempre achicado y alcanza con menos.
+  host: { class: 'flex min-h-[560px] flex-1 flex-col gap-4 short:min-h-[400px]' },
 })
 export class GroupProfilePage {
   private readonly api = inject(DisciplineGroupsService);
@@ -128,7 +125,6 @@ export class GroupProfilePage {
   );
   protected readonly group = signal<DisciplineGroup | null>(null);
   protected readonly tab = signal<Tab>('data');
-  protected readonly header = new CollapsingHeader();
   protected readonly dialog = signal<GroupDialogId | null>(null);
 
   private groupId = '';
@@ -152,7 +148,6 @@ export class GroupProfilePage {
   ];
 
   /** En Datos el encabezado va siempre achicado, para que entren los precios. */
-  protected readonly compact = computed(() => this.tab() === 'data' || this.header.compact());
 
   protected readonly current = computed(() => {
     const group = this.group();
@@ -207,7 +202,6 @@ export class GroupProfilePage {
       .subscribe((params) => {
         this.groupId = params.get('id') ?? '';
         this.tab.set('data');
-        this.header.reset();
         this.dialog.set(null);
         void this.load();
       });
@@ -270,7 +264,6 @@ export class GroupProfilePage {
 
   protected selectTab(tab: Tab): void {
     this.tab.set(tab);
-    this.header.reset();
     const panel = this.panel()?.nativeElement;
     if (panel) {
       panel.scrollTop = 0;

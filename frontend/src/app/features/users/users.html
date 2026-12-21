@@ -4,12 +4,12 @@
   'flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap text-danger hover:bg-danger-bg';
 @let badge =
   'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap';
-<div class="flex items-center justify-between gap-6 border-b pb-6">
+<div class="flex items-center justify-between gap-6 border-b pb-6 short:pb-4">
   <div class="flex items-center gap-3">
     <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
       <svg lucideUserCog [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
     </span>
-    <h1 class="text-3xl font-semibold tracking-title">Usuarios</h1>
+    <h1 class="text-3xl font-semibold tracking-title short:text-2xl">Usuarios</h1>
   </div>
   @if (status() === 'ready') {
     <button
@@ -72,10 +72,15 @@
   }
   @default {
     @let columns = 'grid-cols-[minmax(160px,1fr)_224px_152px_184px_128px_28px]';
-    <div role="table" aria-label="Usuarios" class="flex flex-col rounded-lg border bg-white">
+    <div
+      role="table"
+      aria-label="Usuarios"
+      appScrollArea
+      class="flex min-h-0 table-scroll flex-col overflow-y-auto rounded-lg border bg-white *:flex-none"
+    >
       <div
         role="row"
-        class="table-header grid h-10 items-center gap-x-4 rounded-t-[7px] border-b bg-neutral-100 px-3"
+        class="table-header sticky top-0 z-10 grid h-10 items-center gap-x-4 rounded-t-[7px] border-b bg-neutral-100 px-3"
         [class]="columns"
       >
         <div role="columnheader">Nombre</div>
@@ -164,6 +169,7 @@
             @if (openMenuId() === user.id) {
               <div
                 role="menu"
+                appMenuPlacement
                 [attr.aria-label]="'Acciones de ' + name"
                 class="absolute top-[calc(100%+4px)] right-0 z-50 flex w-max min-w-[220px] flex-col rounded-lg border bg-white p-1 text-left"
                 (click)="$event.stopPropagation()"

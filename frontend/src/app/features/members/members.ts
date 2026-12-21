@@ -47,6 +47,7 @@ import {
   MemberStatusFilter,
   MembersService,
 } from './members.service';
+import { ScrollArea } from '../../shared/scroll/scroll-area';
 
 /** Espera después de la última tecla antes de buscar. */
 export const SEARCH_DELAY_MS = 250;
@@ -103,6 +104,7 @@ const COUNT = new Intl.NumberFormat('es-AR');
 @Component({
   selector: 'app-members',
   imports: [
+    ScrollArea,
     RouterLink,
     LucideArrowDown,
     LucideArrowUp,
@@ -130,7 +132,7 @@ const COUNT = new Intl.NumberFormat('es-AR');
   ],
   templateUrl: './members.html',
   host: {
-    class: 'flex flex-1 flex-col gap-6',
+    class: 'flex min-h-[400px] flex-1 flex-col gap-6 short:gap-4',
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown.escape)': 'exportOpen.set(false)',
   },

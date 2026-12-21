@@ -97,7 +97,7 @@ function dayBefore(iso: string): string {
     LucideWallet,
   ],
   templateUrl: './account-statement.html',
-  host: { class: 'flex flex-1 flex-col gap-6' },
+  host: { class: 'flex flex-1 flex-col gap-6 short:gap-4' },
 })
 export class AccountStatementPage {
   private readonly api = inject(AccountStatementService);

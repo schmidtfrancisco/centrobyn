@@ -18,6 +18,7 @@ import { Discipline, DisciplinesService } from '../disciplines/disciplines.servi
 import { TeacherFormDialog } from './teacher-form-dialog';
 import { TeacherGroups } from './teacher-groups';
 import { TeacherFilters, TeacherListItem, TeachersService } from './teachers.service';
+import { ScrollArea } from '../../shared/scroll/scroll-area';
 
 /** Espera después de la última tecla antes de buscar. */
 export const SEARCH_DELAY_MS = 250;
@@ -36,6 +37,7 @@ type EmptyReason = 'no-matches' | 'only-inactive' | 'no-teachers';
 @Component({
   selector: 'app-teachers',
   imports: [
+    ScrollArea,
     DisciplineSelect,
     RouterLink,
     TeacherFormDialog,
@@ -51,7 +53,7 @@ type EmptyReason = 'no-matches' | 'only-inactive' | 'no-teachers';
     LucideShieldX,
   ],
   templateUrl: './teachers.html',
-  host: { class: 'flex flex-1 flex-col gap-6' },
+  host: { class: 'flex min-h-[400px] flex-1 flex-col gap-6 short:gap-4' },
 })
 export class Teachers implements OnDestroy {
   private readonly api = inject(TeachersService);

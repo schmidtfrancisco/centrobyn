@@ -82,7 +82,7 @@ const COUNT = new Intl.NumberFormat('es-AR');
     LucideShieldX,
   ],
   templateUrl: './income-detail.html',
-  host: { class: 'flex flex-1 flex-col gap-6' },
+  host: { class: 'flex flex-1 flex-col gap-6 short:gap-4' },
 })
 export class IncomeDetail {
   private readonly api = inject(IncomeDetailService);

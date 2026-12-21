@@ -7,26 +7,11 @@
 @let secondaryButton =
   button +
   ' border border-neutral-300 bg-white text-neutral-900 hover:border-neutral-900 hover:bg-neutral-100';
-@let collapsible =
-  'grid flex-none transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none ';
-@let expanded = 'grid-rows-[1fr]';
-@let collapsed = 'grid-rows-[0fr] opacity-0';
 @let emptyState = 'flex flex-col items-center justify-center gap-2 px-6 py-16 text-center';
 @let iconCircle =
   'flex size-9 flex-none items-center justify-center rounded-full bg-neutral-100 text-neutral-600';
 @let smallCircle =
   'flex size-7 flex-none items-center justify-center rounded-full bg-neutral-100 text-neutral-600';
-
-<a
-  routerLink="/grupos"
-  [class]="
-    'inline-flex items-center gap-1.5 self-start text-sm font-semibold text-neutral-900 hover:underline ' +
-    focusRing
-  "
->
-  <svg lucideArrowLeft [size]="16" aria-hidden="true"></svg>
-  Volver al listado de grupos
-</a>
 
 @switch (status()) {
   @case ('loading') {
@@ -72,88 +57,10 @@
     aria-labelledby="ficha-nombre"
     class="flex min-h-0 flex-1 basis-0 flex-col rounded-lg border bg-white"
   >
-    <!-- Encabezado completo, con el resumen -->
-    <div
-      data-testid="full-header"
-      [class]="collapsible + (compact() ? collapsed : expanded)"
-      [attr.inert]="compact() ? '' : null"
-    >
-      <div class="min-h-0 overflow-hidden">
-        <div class="relative flex flex-col items-center gap-4 px-8 pt-10 text-center">
-          <div class="flex size-24 items-center justify-center">
-            <app-discipline-icon
-              [icon]="group.discipline.icon"
-              [color]="group.discipline.colorHex"
-              [size]="64"
-            />
-          </div>
-          <h1 id="ficha-nombre" class="text-2xl font-semibold tracking-title wrap-anywhere">
-            {{ group.name }}
-          </h1>
-          <ng-container [ngTemplateOutlet]="statusBadge" />
-          <ng-container
-            [ngTemplateOutlet]="groupFacts"
-            [ngTemplateOutletContext]="{
-              list: 'mt-2 justify-center gap-12',
-              item: 'items-center',
-              value: 'text-xl',
-            }"
-          />
-          <div class="absolute top-8 right-8">
-            <ng-container [ngTemplateOutlet]="mainActions" />
-          </div>
-        </div>
-        <div class="grid grid-cols-3 gap-4 px-8 pt-8">
-          @if (occupancy(); as occupancy) {
-            <div class="flex items-center gap-4 rounded-lg border bg-white p-4">
-              <span [class]="iconCircle">
-                <svg lucideUsers [size]="20" aria-hidden="true"></svg>
-              </span>
-              <div class="flex min-w-0 flex-1 flex-col gap-1">
-                <div class="data-label">Ocupación</div>
-                <div class="flex items-center gap-3 whitespace-nowrap">
-                  <span
-                    class="text-base font-semibold"
-                    [class.text-warning]="occupancy.limit?.state === 'exceeded'"
-                    >{{ occupancy.text }}</span
-                  >
-                  @if (occupancy.limit; as limit) {
-                    <ng-container
-                      [ngTemplateOutlet]="occupancyBar"
-                      [ngTemplateOutletContext]="{ $implicit: limit, size: 'h-1.5 min-w-8 flex-1' }"
-                    />
-                    <ng-container
-                      [ngTemplateOutlet]="occupancyLegend"
-                      [ngTemplateOutletContext]="{ $implicit: limit }"
-                    />
-                  }
-                </div>
-              </div>
-            </div>
-          }
-          @for (card of pendingSummary; track card.label) {
-            <div class="flex items-center gap-4 rounded-lg border bg-white p-4">
-              <span [class]="iconCircle">
-                <svg [lucideIcon]="card.icon" [size]="20" aria-hidden="true"></svg>
-              </span>
-              <div class="flex min-w-0 flex-col gap-1">
-                <div class="data-label">{{ card.label }}</div>
-                <div class="text-sm text-neutral-500">Todavía no disponible</div>
-              </div>
-            </div>
-          }
-        </div>
-      </div>
-    </div>
-
-    <!-- Encabezado achicado: en Datos, siempre; en las otras solapas, al bajar -->
-    <div
-      data-testid="compact-header"
-      [class]="collapsible + (compact() ? expanded : collapsed)"
-      [attr.inert]="compact() ? null : ''"
-    >
-      <div class="min-h-0 overflow-hidden">
-        <div class="flex flex-col gap-4 px-8 pt-6">
+    <!-- Encabezado de la ficha: el de tamaño reducido, en todas las solapas -->
+    <div data-testid="compact-header" class="flex-none">
+      <div>
+        <div class="flex flex-col gap-4 px-8 pt-6 short:px-6 short:pt-4">
           <div class="flex items-start justify-between gap-6">
             <div class="flex min-w-0 items-center gap-4">
               <div class="flex size-16 flex-none items-center justify-center">
@@ -199,12 +106,10 @@
                           [ngTemplateOutlet]="occupancyBar"
                           [ngTemplateOutletContext]="{ $implicit: limit, size: 'h-1 w-12' }"
                         />
-                        @if (limit.state === 'exceeded') {
-                          <ng-container
-                            [ngTemplateOutlet]="occupancyLegend"
-                            [ngTemplateOutletContext]="{ $implicit: limit }"
-                          />
-                        }
+                        <ng-container
+                          [ngTemplateOutlet]="occupancyLegend"
+                          [ngTemplateOutletContext]="{ $implicit: limit }"
+                        />
                       }
                     </div>
                   </div>
@@ -232,7 +137,7 @@
     <div
       role="tablist"
       aria-label="Secciones de la ficha"
-      class="mt-6 flex flex-none gap-6 border-b px-8"
+      class="mt-6 flex flex-none gap-6 border-b px-8 short:mt-4 short:px-6"
     >
       @for (item of tabs; track item.id) {
         <button
@@ -262,9 +167,7 @@
       role="tabpanel"
       tabindex="0"
       [attr.aria-labelledby]="'ficha-tab-' + tab()"
-      class="flex min-h-0 flex-1 flex-col overflow-y-auto px-8 py-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900"
-      (scroll)="header.onScroll(panel)"
-      (wheel)="header.onWheel($event, panel)"
+      class="flex min-h-0 flex-1 flex-col overflow-y-auto px-8 py-6 short:px-6 short:py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900"
     >
       @switch (tab()) {
         @case ('data') {
@@ -277,12 +180,12 @@
                 <div class="flex min-w-0 flex-col gap-1">
                   <dt class="data-label">Cuenta asociada</dt>
                   @if (group.incomeAccount; as account) {
-                    <dd class="text-base wrap-anywhere">
+                    <dd class="text-base short:text-sm wrap-anywhere">
                       <span class="font-semibold">{{ account.numberCode }}</span> —
                       {{ account.name }}
                     </dd>
                   } @else {
-                    <dd class="text-base text-neutral-500">Sin asignar</dd>
+                    <dd class="text-base short:text-sm text-neutral-500">Sin asignar</dd>
                   }
                 </div>
               </div>
@@ -293,9 +196,9 @@
                 <div class="flex min-w-0 flex-col gap-1">
                   <dt class="data-label">Cupo</dt>
                   @if (group.capacity !== null) {
-                    <dd class="text-base">{{ group.capacity }}</dd>
+                    <dd class="text-base short:text-sm">{{ group.capacity }}</dd>
                   } @else {
-                    <dd class="text-base text-neutral-500">Sin límite</dd>
+                    <dd class="text-base short:text-sm text-neutral-500">Sin límite</dd>
                   }
                 </div>
               </div>

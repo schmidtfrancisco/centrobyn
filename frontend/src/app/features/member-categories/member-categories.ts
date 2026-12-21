@@ -14,6 +14,8 @@ import { formatMoney } from '../../shared/format/money';
 import { formatAgeRange } from './age-range';
 import { MemberCategoriesService, MemberCategory } from './member-categories.service';
 import { MemberCategoryFormDialog } from './member-category-form-dialog';
+import { MenuPlacement } from '../../shared/menu/menu-placement';
+import { ScrollArea } from '../../shared/scroll/scroll-area';
 
 /** El modal abierto sobre la pantalla, si hay uno. */
 type Dialog = { kind: 'create' } | { kind: 'edit'; category: MemberCategory };
@@ -28,6 +30,8 @@ type Dialog = { kind: 'create' } | { kind: 'edit'; category: MemberCategory };
 @Component({
   selector: 'app-member-categories',
   imports: [
+    ScrollArea,
+    MenuPlacement,
     MemberCategoryFormDialog,
     RouterLink,
     LucideCircleCheck,
@@ -40,7 +44,7 @@ type Dialog = { kind: 'create' } | { kind: 'edit'; category: MemberCategory };
   ],
   templateUrl: './member-categories.html',
   host: {
-    class: 'flex flex-1 flex-col gap-6',
+    class: 'flex min-h-[400px] flex-1 flex-col gap-6 short:gap-4',
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown.escape)': 'closeMenu()',
   },

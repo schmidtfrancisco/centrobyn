@@ -19,6 +19,8 @@ import {
   FinancialAccount,
   FinancialAccountsService,
 } from './financial-accounts.service';
+import { MenuPlacement } from '../../shared/menu/menu-placement';
+import { ScrollArea } from '../../shared/scroll/scroll-area';
 
 /** El modal abierto sobre la pantalla, si hay uno. */
 type Dialog =
@@ -35,6 +37,8 @@ type Dialog =
 @Component({
   selector: 'app-financial-accounts',
   imports: [
+    ScrollArea,
+    MenuPlacement,
     FinancialAccountDeactivateDialog,
     FinancialAccountFormDialog,
     FinancialAccountReactivateDialog,
@@ -49,7 +53,7 @@ type Dialog =
   ],
   templateUrl: './financial-accounts.html',
   host: {
-    class: 'flex flex-1 flex-col gap-6',
+    class: 'flex min-h-[400px] flex-1 flex-col gap-6 short:gap-4',
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown.escape)': 'closeMenu()',
   },

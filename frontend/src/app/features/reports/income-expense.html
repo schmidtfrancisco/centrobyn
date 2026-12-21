@@ -5,7 +5,7 @@
 @let totalFigure = 'text-2xl font-semibold tracking-title whitespace-nowrap';
 
 <!-- Encabezado -->
-<div class="flex flex-col gap-6 border-b pb-6">
+<div class="flex flex-col gap-6 border-b pb-6 short:pb-4">
   <div class="flex items-start justify-between gap-6">
     <div class="flex flex-col gap-1.5">
       <div class="flex items-center gap-3">
@@ -14,7 +14,7 @@
         >
           <svg lucideFileChartColumn [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
         </span>
-        <h1 class="text-3xl font-semibold tracking-title">Ingresos y egresos por cuenta</h1>
+        <h1 class="text-3xl font-semibold tracking-title short:text-2xl">Ingresos y egresos por cuenta</h1>
       </div>
       @if (status() === 'ready') {
         <div

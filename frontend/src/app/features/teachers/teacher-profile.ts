@@ -3,7 +3,6 @@ import { Component, ElementRef, computed, inject, signal, viewChild } from '@ang
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
-  LucideArrowLeft,
   LucideBanknote,
   LucideCalendarDays,
   LucideChevronRight,
@@ -28,7 +27,7 @@ import { formatDate } from '../../shared/format/date';
 import { formatMoney } from '../../shared/format/money';
 import { formatPerson, personInitials } from '../../shared/format/person';
 import { ACTION_CLASSES } from '../../shared/profile/action-tone';
-import { CollapsingHeader } from '../../shared/profile/collapsing-header';
+import { ProfileFit } from '../../shared/profile/profile-fit';
 import { personalData } from '../../shared/profile/personal-data';
 import { UnderConstruction } from '../../shared/under-construction/under-construction';
 import { monthLabel } from '../collections/collections-list';
@@ -51,6 +50,7 @@ type Tab = 'data' | 'groups' | 'salaries' | 'collections' | 'actions';
 @Component({
   selector: 'app-teacher-profile',
   imports: [
+    ProfileFit,
     NgTemplateOutlet,
     RouterLink,
     TeacherActionDialog,
@@ -58,7 +58,6 @@ type Tab = 'data' | 'groups' | 'salaries' | 'collections' | 'actions';
     TeacherFormDialog,
     TeacherStatusDialog,
     UnderConstruction,
-    LucideArrowLeft,
     LucideBanknote,
     LucideCalendarDays,
     LucideChevronRight,
@@ -78,7 +77,8 @@ type Tab = 'data' | 'groups' | 'salaries' | 'collections' | 'actions';
   ],
   templateUrl: './teacher-profile.html',
   // El alto mínimo deja lugar al contenido en ventanas bajas: ahí scrollea la página.
-  host: { class: 'flex min-h-[560px] flex-1 flex-col gap-4' },
+  // En pantallas bajas el encabezado está siempre achicado y alcanza con menos.
+  host: { class: 'flex min-h-[560px] flex-1 flex-col gap-4 short:min-h-[400px]' },
 })
 export class TeacherProfilePage {
   private readonly api = inject(TeachersService);
@@ -90,7 +90,8 @@ export class TeacherProfilePage {
   );
   protected readonly teacher = signal<TeacherProfile | null>(null);
   protected readonly tab = signal<Tab>('data');
-  protected readonly header = new CollapsingHeader();
+  /** El encabezado completo va en Datos y Acciones; en el resto de las solapas, el achicado. */
+  protected readonly compact = computed(() => this.tab() !== 'data' && this.tab() !== 'actions');
   protected readonly dialog = signal<TeacherDialogId | null>(null);
 
   private teacherId = '';
@@ -160,7 +161,6 @@ export class TeacherProfilePage {
       .subscribe((params) => {
         this.teacherId = params.get('id') ?? '';
         this.tab.set('data');
-        this.header.reset();
         this.dialog.set(null);
         void this.load();
       });
@@ -224,7 +224,6 @@ export class TeacherProfilePage {
 
   protected selectTab(tab: Tab): void {
     this.tab.set(tab);
-    this.header.reset();
     const panel = this.panel()?.nativeElement;
     if (panel) {
       panel.scrollTop = 0;

@@ -122,7 +122,6 @@ describe('GroupProfilePage', () => {
   /** Sin espacios: entre bloques vecinos el texto no los lleva. */
   const squash = (text: string) => text.replace(/\s/g, '');
   const el = () => harness.fixture.nativeElement as HTMLElement;
-  const fullHeader = () => el().querySelector('[data-testid="full-header"]') as HTMLElement;
   const header = () => el().querySelector('[data-testid="compact-header"]') as HTMLElement;
   const panel = () => el().querySelector('[role="tabpanel"]') as HTMLElement;
   const dialog = () => el().querySelector('[role="dialog"]');
@@ -167,18 +166,17 @@ describe('GroupProfilePage', () => {
 
   it('muestra los datos del grupo y los meses en que se cobra', async () => {
     await render(group());
-    for (const head of [header(), fullHeader()]) {
-      expect(clean(head)).toContain('Pre-competitivo');
-      expect(clean(head)).toContain('Activo');
-      expect(Array.from(head.querySelectorAll('dd')).map(clean)).toEqual([
-        'Natación',
-        '9 a 13 años',
-        'Mixto',
-      ]);
-      expect(head.querySelector<HTMLElement>('app-discipline-icon')!.style.color).toBe(
-        'rgb(23, 183, 209)',
-      );
-    }
+    const head = header();
+    expect(clean(head)).toContain('Pre-competitivo');
+    expect(clean(head)).toContain('Activo');
+    expect(Array.from(head.querySelectorAll('dd')).map(clean)).toEqual([
+      'Natación',
+      '9 a 13 años',
+      'Mixto',
+    ]);
+    expect(head.querySelector<HTMLElement>('app-discipline-icon')!.style.color).toBe(
+      'rgb(23, 183, 209)',
+    );
     const data = Array.from(panel().querySelectorAll('dd')).map(clean);
     expect(data[0]).toBe('4.1.02 — Cuotas de actividades');
     expect(data[1]).toBe('10');
@@ -239,8 +237,7 @@ describe('GroupProfilePage', () => {
     [12, '12 / 10', 'Excedido por 2', true],
   ])('con %i inscriptos sobre 10 muestra la ocupación', async (enrolled, text, legend, over) => {
     await render(group({ activeEnrollments: enrolled }));
-    expect(squash(clean(fullHeader()))).toContain(squash(`Ocupación ${text} ${legend}`));
-    expect(squash(clean(header()))).toContain(squash(`Ocupación ${text}`));
+    expect(squash(clean(header()))).toContain(squash(`Ocupación ${text} ${legend}`));
     // En la vista principal se tiene que ver sin cambiar de solapa.
     expect(clean(header()).includes('Excedido')).toBe(over);
     expect(header().querySelectorAll('span.text-warning').length > 0).toBe(over);
@@ -248,11 +245,10 @@ describe('GroupProfilePage', () => {
 
   it('sin cupo muestra los inscriptos sin ninguna referencia de límite', async () => {
     await render(group({ capacity: null, activeEnrollments: 6 }));
-    for (const head of [header(), fullHeader()]) {
-      expect(squash(clean(head))).toContain('Ocupación6inscriptosHorarios');
-      expect(clean(head)).not.toContain('límite');
-      expect(clean(head)).not.toContain('/');
-    }
+    const head = header();
+    expect(squash(clean(head))).toContain('Ocupación6inscriptosHorarios');
+    expect(clean(head)).not.toContain('límite');
+    expect(clean(head)).not.toContain('/');
   });
 
   it('la vista principal no tiene nada editable', async () => {
@@ -294,7 +290,7 @@ describe('GroupProfilePage', () => {
     // Desde que se abrió la ficha, alguien más dio bajas.
     await flushEnrollments();
     expect(clean(panel())).toContain('1 inscripción activa');
-    expect(squash(clean(fullHeader()))).toContain('Ocupación1/109lugareslibres');
+    expect(squash(clean(header()))).toContain('Ocupación1/109lugareslibres');
   });
 
   it('desde Inscripciones se inscribe con el grupo cargado', async () => {
@@ -321,7 +317,7 @@ describe('GroupProfilePage', () => {
     await flushEnrollments();
     http.expectOne('/api/discipline-groups/7').flush(group({ activeEnrollments: 2 }));
     await settle();
-    expect(squash(clean(fullHeader()))).toContain('Ocupación2/10');
+    expect(squash(clean(header()))).toContain('Ocupación2/10');
   });
 
   it('ofrece todas las acciones de un grupo activo, y las destacadas en el encabezado', async () => {
@@ -425,16 +421,12 @@ describe('GroupProfilePage', () => {
     expect(dialog()!.getAttribute('aria-label')).toBe('Administrar meses de cobro');
   });
 
-  it('el encabezado va achicado en Datos, y en las otras solapas al bajar', async () => {
+  it('el encabezado va achicado en todas las solapas', async () => {
     await render(group());
-    expect(fullHeader().hasAttribute('inert')).toBe(true);
-    expect(header().hasAttribute('inert')).toBe(false);
+    expect(el().querySelector('[data-testid="full-header"]')).toBeNull();
     await openTab('Acciones');
-    expect(fullHeader().hasAttribute('inert')).toBe(false);
-    panel().scrollTop = 40;
-    panel().dispatchEvent(new Event('scroll'));
-    await settle();
-    expect(fullHeader().hasAttribute('inert')).toBe(true);
+    expect(header().hasAttribute('inert')).toBe(false);
+    expect(el().querySelector('[data-testid="full-header"]')).toBeNull();
   });
 
   it.each([
