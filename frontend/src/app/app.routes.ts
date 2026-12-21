@@ -83,6 +83,22 @@ const featureRoutes: Routes = [
       import('./features/payments/payment-register').then((m) => m.PaymentRegister),
   },
   {
+    path: 'seguimiento-de-cobradores',
+    title: `Seguimiento de cobradores · ${APP_NAME}`,
+    loadComponent: () =>
+      import('./features/collection-follow-up/collection-follow-up').then(
+        (m) => m.CollectionFollowUp,
+      ),
+  },
+  {
+    // Armar la cartera es de la US-81; hasta entonces, el lugar provisorio. El
+    // seguimiento (US-83) manda el mes en `mes` y, si eligió uno, el cobrador en `cobrador`.
+    path: 'cobradores/cartera',
+    title: `Armar cartera · ${APP_NAME}`,
+    data: { label: 'Armar cartera' },
+    loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
+  },
+  {
     path: 'conceptos',
     title: `Conceptos y precios · ${APP_NAME}`,
     loadComponent: () =>

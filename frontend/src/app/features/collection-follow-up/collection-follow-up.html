@@ -1,0 +1,536 @@
+@let focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+@let secondary =
+  'inline-flex h-10 items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold whitespace-nowrap text-neutral-900 enabled:cursor-pointer enabled:hover:border-neutral-900 enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 ' +
+  focusRing;
+@let filterLabel = 'text-xs font-semibold text-neutral-500';
+@let select =
+  'h-10 w-full appearance-none rounded-md border border-neutral-300 bg-white pr-9 pl-3 text-sm outline-none enabled:cursor-pointer enabled:hover:border-neutral-900 focus:border-neutral-900 disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400';
+@let badge =
+  'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap';
+
+<!-- Encabezado -->
+<div class="flex items-center justify-between gap-8 border-b pb-6 short:pb-4">
+  <div class="flex items-center gap-3">
+    <span class="flex size-11 flex-none items-center justify-center rounded-full bg-neutral-100">
+      <svg lucideUserCheck [size]="24" aria-hidden="true" class="text-neutral-900"></svg>
+    </span>
+    <h1 class="text-3xl font-semibold tracking-title short:text-2xl">Seguimiento de cobradores</h1>
+  </div>
+  <a
+    routerLink="/cobradores/cartera"
+    [queryParams]="{ mes: month(), cobrador: mode() === 'collector' ? collectorId() : null }"
+    [class]="secondary + ' cursor-pointer hover:border-neutral-900 hover:bg-neutral-100'"
+  >
+    <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+    Armar cartera
+  </a>
+</div>
+
+@if (status() === 'forbidden') {
+  <div class="flex flex-col items-center gap-2 px-6 py-16 text-center">
+    <span class="flex size-9 items-center justify-center rounded-full bg-neutral-100">
+      <svg lucideShieldX [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+    </span>
+    <div class="text-base font-semibold">No tenés acceso al seguimiento de cobradores</div>
+    <p class="text-sm text-neutral-500">Lo ven la secretaría y el administrador.</p>
+  </div>
+} @else {
+  <!-- Cobrador, período y vista -->
+  <div class="flex flex-wrap items-end gap-4">
+    <div class="flex w-[260px] flex-col gap-1.5">
+      <label for="follow-up-collector" [class]="filterLabel">Cobrador</label>
+      <div class="relative">
+        <select
+          #collectorSelect
+          id="follow-up-collector"
+          [class]="select"
+          [disabled]="mode() === 'all' || collectors().length === 0"
+          (change)="onCollector(collectorSelect.value)"
+        >
+          @for (summary of collectors(); track summary.collector.id) {
+            <option
+              [value]="summary.collector.id"
+              [selected]="summary.collector.id === collectorId()"
+            >
+              {{ summary.collector.name }}{{ summary.collector.isActive ? '' : ' (inactivo)' }}
+            </option>
+          } @empty {
+            <option value="">Sin carteras en el período</option>
+          }
+        </select>
+        <svg
+          lucideChevronDown
+          [size]="16"
+          aria-hidden="true"
+          class="pointer-events-none absolute top-3 right-3 text-neutral-500"
+        ></svg>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <span id="follow-up-period" [class]="filterLabel">Período</span>
+      <div class="flex gap-2">
+        <div class="relative w-[150px]">
+          <select
+            #monthSelect
+            id="follow-up-month"
+            aria-label="Mes"
+            [class]="select"
+            (change)="onMonth(monthSelect.value)"
+          >
+            @for (option of monthOptions; track option.value) {
+              <option [value]="option.value" [selected]="option.value === monthNumber()">
+                {{ option.label }}
+              </option>
+            }
+          </select>
+          <svg
+            lucideChevronDown
+            [size]="16"
+            aria-hidden="true"
+            class="pointer-events-none absolute top-3 right-3 text-neutral-500"
+          ></svg>
+        </div>
+        <div class="relative w-[100px]">
+          <select
+            #yearSelect
+            id="follow-up-year"
+            aria-label="Año"
+            [class]="select + ' tabular-nums'"
+            (change)="onYear(yearSelect.value)"
+          >
+            @for (option of yearOptions; track option) {
+              <option [value]="option" [selected]="option === year()">{{ option }}</option>
+            }
+          </select>
+          <svg
+            lucideChevronDown
+            [size]="16"
+            aria-hidden="true"
+            class="pointer-events-none absolute top-3 right-3 text-neutral-500"
+          ></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex-1"></div>
+
+    <div
+      role="tablist"
+      aria-label="Vista"
+      class="flex h-10 gap-0.5 rounded-md border bg-neutral-100 p-0.5"
+    >
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="mode() === 'collector'"
+        [class]="
+          'flex cursor-pointer items-center gap-1.5 rounded-md border px-3 text-13 font-semibold whitespace-nowrap ' +
+          focusRing +
+          (mode() === 'collector'
+            ? ' border-neutral-300 bg-white text-neutral-900'
+            : ' border-transparent text-neutral-500 hover:text-neutral-900')
+        "
+        (click)="setMode('collector')"
+      >
+        <svg lucideUserCheck [size]="16" aria-hidden="true"></svg>
+        Por cobrador
+      </button>
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="mode() === 'all'"
+        [class]="
+          'flex cursor-pointer items-center gap-1.5 rounded-md border px-3 text-13 font-semibold whitespace-nowrap ' +
+          focusRing +
+          (mode() === 'all'
+            ? ' border-neutral-300 bg-white text-neutral-900'
+            : ' border-transparent text-neutral-500 hover:text-neutral-900')
+        "
+        (click)="setMode('all')"
+      >
+        <svg lucideUsersRound [size]="16" aria-hidden="true"></svg>
+        Comparar todos
+      </button>
+    </div>
+  </div>
+
+  @switch (status()) {
+    @case ('loading') {
+      <div
+        role="status"
+        class="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"
+      >
+        <span
+          class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+          aria-hidden="true"
+        ></span>
+        Cargando las carteras…
+      </div>
+    }
+    @case ('error') {
+      <div role="alert" class="flex flex-col items-center gap-3 py-16 text-center">
+        <p class="text-sm text-neutral-500">No pudimos cargar las carteras.</p>
+        <button type="button" [class]="secondary" (click)="loadSummaries()">
+          <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+          Reintentar
+        </button>
+      </div>
+    }
+    @default {
+      @if (collectors().length === 0) {
+        <div
+          role="status"
+          data-testid="no-portfolios"
+          class="flex flex-col items-center gap-2 px-6 py-16 text-center"
+        >
+          <span class="mb-2 flex size-9 items-center justify-center rounded-full bg-neutral-100">
+            <svg lucideUserCheck [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+          </span>
+          <div class="text-base font-semibold">No hay carteras en {{ monthTitle() }}</div>
+          <p class="text-sm text-neutral-500">
+            Ningún cobrador tuvo socios asignados en este período. Probá con otro mes o armá una
+            cartera.
+          </p>
+        </div>
+      } @else if (mode() === 'all') {
+        <!-- Comparar todos -->
+        @let compareGrid =
+          'grid grid-cols-[minmax(120px,1fr)_64px_136px_repeat(6,76px)_104px_16px] items-center gap-x-3 px-3 ';
+        <div
+          role="table"
+          aria-label="Resumen de todos los cobradores"
+          class="flex-none overflow-hidden rounded-lg border bg-white"
+        >
+          <div
+            role="row"
+            [class]="compareGrid + 'table-header min-h-10 border-b bg-neutral-100 py-2'"
+          >
+            <div role="columnheader">Cobrador</div>
+            <div role="columnheader" class="text-right">Socios</div>
+            <div role="columnheader" class="text-right">Cobrados</div>
+            <div role="columnheader" class="text-right">Ya habían pagado</div>
+            <div role="columnheader" class="text-right">Van a pagar después</div>
+            <div role="columnheader" class="text-right">No estaban</div>
+            <div role="columnheader" class="text-right">No quisieron pagar</div>
+            <div role="columnheader" class="text-right">Se mudaron</div>
+            <div role="columnheader" class="text-right">Pendientes</div>
+            <div role="columnheader" class="text-right">Sin rendir</div>
+            <div role="columnheader"><span class="sr-only">Abrir</span></div>
+          </div>
+          @for (summary of collectors(); track summary.collector.id; let last = $last) {
+            <div
+              role="row"
+              data-testid="collector-row"
+              [class]="
+                compareGrid +
+                'relative min-h-13 py-2 text-sm tabular-nums hover:bg-neutral-100 ' +
+                (last ? '' : 'border-b border-neutral-100')
+              "
+            >
+              <div role="cell" class="flex min-w-0 flex-col items-start gap-1">
+                <button
+                  type="button"
+                  [title]="'Ver la cartera de ' + summary.collector.name"
+                  class="max-w-full cursor-pointer truncate text-left font-semibold outline-none after:absolute after:inset-0 hover:underline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-neutral-900"
+                  (click)="openCollector(summary)"
+                >
+                  {{ summary.collector.name }}
+                </button>
+                @if (!summary.collector.isActive) {
+                  <span [class]="badge + ' border-neutral-200 bg-neutral-100 text-neutral-600'">
+                    <svg lucidePower [size]="14" aria-hidden="true"></svg>
+                    Inactivo
+                  </span>
+                }
+              </div>
+              <div role="cell" class="text-right">{{ summary.assigned }}</div>
+              <div role="cell" class="text-right whitespace-nowrap">
+                {{ summary.collected }} · {{ formatMoney(summary.collectedAmount) }}
+              </div>
+              <div role="cell" class="text-right">{{ summary.alreadyPaid }}</div>
+              <div role="cell" class="text-right">{{ summary.willPayLater }}</div>
+              <div role="cell" class="text-right">{{ summary.notHome }}</div>
+              <div role="cell" class="text-right">{{ summary.refused }}</div>
+              <div role="cell" class="text-right">{{ summary.moved }}</div>
+              <div role="cell" class="text-right">{{ summary.pending }}</div>
+              <div role="cell" class="text-right font-semibold whitespace-nowrap">
+                {{ formatMoney(summary.unrendered) }}
+              </div>
+              <div role="cell">
+                <svg
+                  lucideChevronRight
+                  [size]="16"
+                  aria-hidden="true"
+                  class="text-neutral-500"
+                ></svg>
+              </div>
+            </div>
+          }
+        </div>
+      } @else {
+        <!-- Por cobrador: filtros de las visitas -->
+        <div class="flex flex-wrap items-center gap-3">
+          <app-result-filter
+            class="w-[220px]"
+            [selected]="selectedResults()"
+            (toggled)="toggleResult($event)"
+          />
+          <button
+            type="button"
+            [class]="secondary + (callingBack() ? ' border-neutral-900 bg-neutral-100' : '')"
+            [attr.aria-pressed]="callingBack()"
+            (click)="toggleCallBack()"
+          >
+            <svg lucidePhone [size]="16" aria-hidden="true"></svg>
+            A quién volver
+          </button>
+          <div class="relative w-[300px]">
+            <svg
+              lucideSearch
+              [size]="16"
+              aria-hidden="true"
+              class="pointer-events-none absolute top-3 left-3 text-neutral-500"
+            ></svg>
+            <input
+              #searchInput
+              id="follow-up-search"
+              type="text"
+              aria-label="Buscar por socio"
+              placeholder="Buscar por socio…"
+              autocomplete="off"
+              class="h-10 w-full rounded-md border border-neutral-300 bg-white pr-3 pl-9 text-sm outline-none placeholder:text-neutral-400 hover:border-neutral-900 focus:border-neutral-900"
+              [value]="search()"
+              (input)="onSearch(searchInput.value)"
+            />
+          </div>
+          @if (hasFilters()) {
+            <button
+              type="button"
+              [class]="
+                'inline-flex h-10 cursor-pointer items-center gap-2 rounded-md px-4 text-sm font-semibold hover:bg-neutral-100 ' +
+                focusRing
+              "
+              (click)="clearFilters()"
+            >
+              <svg lucideFunnelX [size]="16" aria-hidden="true"></svg>
+              Limpiar filtros
+            </button>
+          }
+        </div>
+
+        @if (searching()) {
+          <p data-testid="search-note" class="text-13 text-neutral-500">
+            Visitas de {{ monthTitle() }} de los socios que coinciden con «{{ search().trim() }}»,
+            de cualquier cobrador.
+          </p>
+        } @else if (summary(); as current) {
+          <!-- Resumen de la cartera -->
+          <dl data-testid="summary" class="flex flex-wrap items-center gap-y-4">
+            @for (figure of figures(); track figure.label; let first = $first) {
+              <div
+                data-testid="figure"
+                class="flex items-center gap-3"
+                [class]="first ? 'pr-6' : 'border-l px-6'"
+              >
+                @if (figure.tone === 'success') {
+                  <span
+                    class="flex size-9 flex-none items-center justify-center rounded-full bg-success-bg text-success"
+                  >
+                    <svg lucideCircleCheck [size]="20" aria-hidden="true"></svg>
+                  </span>
+                } @else if (figure.tone === 'warning') {
+                  <span
+                    class="flex size-9 flex-none items-center justify-center rounded-full bg-warning-bg text-warning"
+                  >
+                    <svg lucideHandCoins [size]="20" aria-hidden="true"></svg>
+                  </span>
+                }
+                <div class="flex flex-col gap-1">
+                  <dt class="text-xs text-neutral-500">{{ figure.label }}</dt>
+                  <dd class="text-xl font-semibold whitespace-nowrap tabular-nums">
+                    {{ figure.value }}
+                  </dd>
+                </div>
+              </div>
+            }
+          </dl>
+        }
+
+        @switch (visitsStatus()) {
+          @case ('loading') {
+            <div
+              role="status"
+              class="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"
+            >
+              <span
+                class="inline-block size-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900"
+                aria-hidden="true"
+              ></span>
+              Cargando las visitas…
+            </div>
+          }
+          @case ('error') {
+            <div role="alert" class="flex flex-col items-center gap-3 py-16 text-center">
+              <p class="text-sm text-neutral-500">No pudimos cargar las visitas.</p>
+              <button type="button" [class]="secondary" (click)="loadVisits()">
+                <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+                Reintentar
+              </button>
+            </div>
+          }
+          @default {
+            @let items = visits()?.items ?? [];
+            @if (items.length === 0) {
+              <div
+                role="status"
+                data-testid="no-visits"
+                class="flex flex-col items-center gap-2 rounded-lg border bg-white px-6 py-16 text-center"
+              >
+                <span
+                  class="mb-2 flex size-9 items-center justify-center rounded-full bg-neutral-100"
+                >
+                  <svg lucideSearchX [size]="16" aria-hidden="true" class="text-neutral-600"></svg>
+                </span>
+                <div class="text-base font-semibold">
+                  Ningún registro coincide con los filtros aplicados
+                </div>
+                <p class="text-sm text-neutral-500">Probá con otro resultado o con otro socio.</p>
+                <button type="button" [class]="secondary + ' mt-2'" (click)="clearFilters()">
+                  <svg lucideFunnelX [size]="16" aria-hidden="true"></svg>
+                  Limpiar filtros
+                </button>
+              </div>
+            } @else {
+              @let grid =
+                searching()
+                  ? 'grid grid-cols-[180px_minmax(0,1.2fr)_140px_minmax(0,1fr)_120px_130px_112px_16px] items-center gap-x-4 px-3 '
+                  : 'grid grid-cols-[minmax(0,1.2fr)_140px_minmax(0,1.3fr)_120px_130px_112px_16px] items-center gap-x-4 px-3 ';
+              <div
+                role="table"
+                aria-label="Visitas"
+                class="flex-none overflow-hidden rounded-lg border bg-white"
+              >
+                <div role="row" [class]="grid + 'table-header h-10 border-b bg-neutral-100'">
+                  @if (searching()) {
+                    <div role="columnheader">Cobrador</div>
+                  }
+                  <div role="columnheader">Socio</div>
+                  <div role="columnheader" class="text-right">Deuda actual</div>
+                  <div role="columnheader">Resultado</div>
+                  <div role="columnheader" class="text-right">Fecha de visita</div>
+                  <div role="columnheader">Teléfono</div>
+                  <div role="columnheader"><span class="sr-only">Recibo</span></div>
+                  <div role="columnheader"><span class="sr-only">Abrir</span></div>
+                </div>
+                @for (visit of items; track visit.id; let last = $last) {
+                  @let style = results[visit.result];
+                  <div
+                    role="row"
+                    data-testid="visit"
+                    [class]="
+                      grid +
+                      'relative min-h-15 py-2 text-sm hover:bg-neutral-100 ' +
+                      (last ? '' : 'border-b border-neutral-100')
+                    "
+                  >
+                    @if (searching()) {
+                      <div role="cell" class="min-w-0 truncate text-neutral-700">
+                        {{ visit.collector.name }}
+                      </div>
+                    }
+                    <div role="cell" class="flex min-w-0 flex-col gap-0.5">
+                      <!-- El link del nombre cubre toda la fila: lleva a la ficha del socio. -->
+                      <a
+                        [routerLink]="['/socios', visit.member.id]"
+                        [title]="visit.member.name"
+                        class="truncate font-semibold text-neutral-900 outline-none after:absolute after:inset-0 hover:underline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-neutral-900"
+                        >{{ visit.member.name }}</a
+                      >
+                      <span class="text-xs text-neutral-500 tabular-nums">{{
+                        formatMemberNumber(visit.member.memberNumber)
+                      }}</span>
+                    </div>
+                    <div role="cell" class="text-right tabular-nums">
+                      @if (hasDebt(visit)) {
+                        {{ formatMoney(visit.debt) }}
+                      } @else {
+                        <span
+                          [class]="badge + ' border-neutral-200 bg-neutral-100 text-neutral-600'"
+                        >
+                          <svg lucideCircleCheck [size]="14" aria-hidden="true"></svg>
+                          Sin deuda
+                        </span>
+                      }
+                    </div>
+                    <div role="cell" class="flex min-w-0 flex-col items-start gap-1">
+                      <span [class]="badge + ' ' + style.badge">
+                        <svg [lucideIcon]="style.icon" [size]="14" aria-hidden="true"></svg>
+                        {{ style.label }}
+                      </span>
+                      @if (visit.notes) {
+                        <span
+                          data-testid="note"
+                          class="max-w-full truncate text-xs text-neutral-500"
+                          [title]="visit.notes"
+                          >{{ visit.notes }}</span
+                        >
+                      }
+                    </div>
+                    <div role="cell" class="text-right tabular-nums">
+                      @if (visit.visitedOn) {
+                        <span class="text-neutral-700">{{ formatDate(visit.visitedOn) }}</span>
+                      } @else {
+                        <span class="text-neutral-400" aria-hidden="true">—</span>
+                        <span class="sr-only">Sin visitar</span>
+                      }
+                    </div>
+                    <div role="cell" class="tabular-nums">
+                      @if (visit.member.phone) {
+                        {{ visit.member.phone }}
+                      } @else {
+                        <span class="text-neutral-400" aria-hidden="true">—</span>
+                        <span class="sr-only">Sin teléfono</span>
+                      }
+                    </div>
+                    <div role="cell" class="flex justify-end">
+                      @if (visit.payment) {
+                        <button
+                          type="button"
+                          [class]="
+                            'relative z-10 inline-flex cursor-pointer items-center gap-1.5 text-13 font-semibold whitespace-nowrap text-neutral-900 underline-offset-2 hover:underline ' +
+                            focusRing
+                          "
+                          (click)="openReceipt(visit, $event)"
+                        >
+                          <svg lucideReceipt [size]="16" aria-hidden="true"></svg>
+                          Ver recibo
+                        </button>
+                      }
+                    </div>
+                    <div role="cell">
+                      <svg
+                        lucideChevronRight
+                        [size]="16"
+                        aria-hidden="true"
+                        class="text-neutral-500"
+                      ></svg>
+                    </div>
+                  </div>
+                }
+              </div>
+              <div data-testid="visit-count" class="text-sm text-neutral-500" aria-live="polite">
+                {{ items.length === 1 ? '1 visita' : items.length + ' visitas' }}
+              </div>
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@if (receipt(); as visit) {
+  <app-visit-receipt-dialog [visit]="visit" (closed)="receipt.set(null)" />
+}

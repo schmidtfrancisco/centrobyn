@@ -9,6 +9,7 @@ import ar.org.centroblancoynegro.gestion.billableconcepts.BillableConceptControl
 import ar.org.centroblancoynegro.gestion.billingperiods.BillingPeriodController;
 import ar.org.centroblancoynegro.gestion.charges.ChargeController;
 import ar.org.centroblancoynegro.gestion.clubsettings.ClubSettingsController;
+import ar.org.centroblancoynegro.gestion.collectionfollowup.CollectionFollowUpController;
 import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupController;
 import ar.org.centroblancoynegro.gestion.disciplines.DisciplineController;
 import ar.org.centroblancoynegro.gestion.enrollments.EnrollmentController;
@@ -123,6 +124,7 @@ public class SecurityConfig {
         String incomeExpense = IncomeExpenseController.PATH;
         String incomeDetail = IncomeDetailController.PATH;
         String accountStatement = AccountStatementController.PATH;
+        String collectionFollowUp = CollectionFollowUpController.PATH;
         http
                 .authenticationManager(new ProviderManager(
                         authenticationProvider(userDetailsService, passwordEncoder)))
@@ -182,6 +184,9 @@ public class SecurityConfig {
                         .requestMatchers(incomeExpense, incomeExpense + "/**", incomeDetail, incomeDetail + "/**",
                                 accountStatement, accountStatement + "/**")
                                 .hasAnyRole("ADMIN", "STAFF", "ACCOUNTANT")
+                        // Seguimiento de los cobradores (US-83): secretaría y administrador.
+                        .requestMatchers(collectionFollowUp, collectionFollowUp + "/**")
+                                .hasAnyRole("ADMIN", "STAFF")
                         // Terceros (US-64): los administra la secretaría; el contador los ve.
                         .requestMatchers(HttpMethod.GET, thirdParties, thirdParties + "/**")
                                 .hasAnyRole("ADMIN", "STAFF", "ACCOUNTANT")

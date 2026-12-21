@@ -6,6 +6,7 @@ import {
   LucideCalendarDays,
   LucideCalendarPlus,
   LucideCalendarRange,
+  LucideClipboardCheck,
   LucideFileChartColumn,
   LucideFileCheck,
   LucideFileText,
@@ -81,6 +82,7 @@ export const MENU: MenuSection[] = [
       { label: 'Pagos', path: 'pagos', icon: LucideReceipt },
       { label: 'Morosos', path: 'morosos', icon: LucideTriangleAlert },
       { label: 'Cobradores', path: 'cobradores', icon: LucideUserCheck },
+      { label: 'Seguimiento', path: 'seguimiento-de-cobradores', icon: LucideClipboardCheck },
       { label: 'Débito automático', path: 'debito-automatico', icon: LucideRepeat },
       { label: 'Envíos de recibos', path: 'envios-de-recibos', icon: LucideMail },
     ],
@@ -151,4 +153,5 @@ export const SUBPAGES: {
   },
   { pattern: /^cargos\/emitir$/, breadcrumb: 'Cargos / Emitir cargos' },
   { pattern: /^movimientos\/nuevo-gasto$/, breadcrumb: 'Movimientos / Registrar gasto' },
+  { pattern: /^cobradores\/cartera$/, breadcrumb: 'Cobradores / Armar cartera' },
 ];
