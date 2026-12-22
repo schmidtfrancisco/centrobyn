@@ -37,6 +37,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -555,7 +556,99 @@ class BillableConceptIntegrationTests {
         }
     }
 
+    // ---- Precios (US-36) -------------------------------------------------
+
+    @Test
+    void prices_keepHistoryAndRestoreThePreviousPriceOnDeletion() throws Exception {
+        String url = URL + "/" + groupGeneralId + "/prices";
+        jdbc.update("UPDATE disciplines SET suggested_fee_amount = 8500 WHERE id = ?", disciplineId);
+        send(get(url), null)
+                .andExpect(jsonPath("$.concept.name").value("Zq Vóley · Sub-14"))
+                .andExpect(jsonPath("$.concept.suggestedPrice").value(8500))
+                .andExpect(jsonPath("$.items").isEmpty());
+        send(post(url), price(7500, "2026-09-21"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.isCurrent").value(true))
+                .andExpect(jsonPath("$.editable").value(true));
+        int id = idOf(send(post(url), price(0, "2026-09-24")).andExpect(status().isCreated()));
+        send(get(url), null)
+                .andExpect(jsonPath("$.items[*].validFrom", contains("2026-09-24", "2026-09-21")))
+                .andExpect(jsonPath("$.items[*].isCurrent", contains(true, false)))
+                .andExpect(jsonPath("$.items[0].amount").value(0));
+        send(put(url + "/" + id), price(8000, "2026-09-24")).andExpect(status().isOk());
+        send(put(url + "/" + id), price(8000, "2026-09-20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isCurrent").value(false))
+                .andExpect(jsonPath("$.editable").value(true));
+        send(put(url + "/" + id), price(8000, "2026-09-23")).andExpect(status().isOk());
+        send(delete(url + "/" + id), null).andExpect(status().isNoContent());
+        send(get(url), null)
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].isCurrent").value(true))
+                .andExpect(jsonPath("$.items[0].amount").value(7500));
+    }
+
+    @Test
+    void prices_validateDatesAndAmountsPerConcept() throws Exception {
+        String url = URL + "/" + groupGeneralId + "/prices";
+        expectInvalid(send(post(url), null), "amount", "validFrom");
+        expectInvalid(send(post(url), price(-1, "2026-09-25")), "amount", "validFrom");
+        int id = idOf(send(post(url), price(150, "2026-09-24")).andExpect(status().isCreated()));
+        expectInvalid(send(put(url + "/" + id), price(-1, "2026-09-25")), "amount", "validFrom");
+        expectCode(send(post(url), price(200, "2026-09-24")), 409, "DUPLICATE_PRICE_DATE")
+                .andExpect(jsonPath("$.details.amount").value(150));
+        send(post(url), price(250, "2026-09-23")).andExpect(status().isCreated());
+        expectCode(send(put(url + "/" + id), price(200, "2026-09-23")), 409, "DUPLICATE_PRICE_DATE")
+                .andExpect(jsonPath("$.details.amount").value(250));
+        String categoryUrl = URL + "/" + categoryGeneralId + "/prices";
+        send(post(categoryUrl), price(200, "2026-09-24")).andExpect(status().isCreated());
+        send(get(categoryUrl), null).andExpect(jsonPath("$.concept.suggestedPrice").value(nullValue()));
+        expectCode(send(delete(categoryUrl + "/" + id), null), 404, "PRICE_NOT_FOUND");
+    }
+
+    @Test
+    void prices_checkCreationDayInBuenosAiresAndRecheckConceptActivity() throws Exception {
+        int concept = insertOther("Alquiler", "ZQ-US36", ownAccountId, true);
+        String url = URL + "/" + concept + "/prices";
+        int id = jdbc.queryForObject("""
+                INSERT INTO concept_prices (concept_id, amount, valid_from, created_at)
+                VALUES (?, 150, DATE '2026-09-24', TIMESTAMPTZ '2026-09-24 02:59:00+00') RETURNING id
+                """, Integer.class, concept);
+        send(get(url), null).andExpect(jsonPath("$.items[0].editable").value(false));
+        expectCode(send(put(url + "/" + id), price(200, "2026-09-24")), 409, "PRICE_NOT_EDITABLE");
+        expectCode(send(delete(url + "/" + id), null), 409, "PRICE_NOT_EDITABLE");
+        int editable = idOf(send(post(url), price(200, "2026-09-23")).andExpect(status().isCreated()));
+        act(concept, "deactivate").andExpect(status().isOk());
+        expectCode(send(post(url), price(250, "2026-09-22")), 409, "CONCEPT_INACTIVE");
+        expectCode(send(put(url + "/" + editable), price(250, "2026-09-23")), 409, "CONCEPT_INACTIVE");
+        expectCode(send(delete(url + "/" + editable), null), 409, "CONCEPT_INACTIVE");
+        send(get(url), null).andExpect(jsonPath("$.concept.isActive").value(false));
+        expectCode(send(get(URL + "/-1/prices"), null), 404, "CONCEPT_NOT_FOUND");
+    }
+
+    @Test
+    void prices_requireSessionAndOnlyStaffOrAdminCanWrite() throws Exception {
+        String url = URL + "/" + groupGeneralId + "/prices";
+        for (MockHttpServletRequestBuilder request :
+                List.of(get(url), post(url), put(url + "/1"), delete(url + "/1"))) {
+            expectCode(mvc.perform(request), 401, "UNAUTHENTICATED");
+        }
+        session = login("COLLECTOR");
+        send(get(url), null).andExpect(status().isOk());
+        expectCode(send(post(url), price(100, "2026-09-24")), 403, "FORBIDDEN");
+        expectCode(send(put(url + "/1"), price(100, "2026-09-24")), 403, "FORBIDDEN");
+        expectCode(send(delete(url + "/1"), null), 403, "FORBIDDEN");
+        session = login("ADMIN");
+        int id = idOf(send(post(url), price(100, "2026-09-24")).andExpect(status().isCreated()));
+        send(delete(url + "/" + id), null).andExpect(status().isNoContent());
+        send(get(url), null).andExpect(jsonPath("$.items").isEmpty());
+    }
+
     // ---- Ayudas: pedidos -------------------------------------------------
+
+    private static Map<String, Object> price(int amount, String date) {
+        return Map.of("amount", amount, "validFrom", date);
+    }
 
     private static Map<String, Object> body(String type, String name, String code, Integer accountId,
                                             Integer groupId, Integer categoryId) {

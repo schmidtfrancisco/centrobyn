@@ -41,6 +41,22 @@ export interface CreateConceptRequest extends UpdateConceptRequest {
   memberCategoryId: number | null;
 }
 
+export interface ConceptPriceRequest {
+  amount: number;
+  validFrom: string;
+}
+
+export interface ConceptPrice extends ConceptPriceRequest {
+  id: number;
+  isCurrent: boolean;
+  editable: boolean;
+}
+
+export interface ConceptPriceHistory {
+  concept: { id: number; name: string; isActive: boolean; suggestedPrice: number | null };
+  items: ConceptPrice[];
+}
+
 /** `Vóley · Sub-14` o `Cadete`: de quién es el concepto. Vacío en los esporádicos. */
 export function conceptOwner(concept: BillableConcept): string {
   return concept.group
@@ -90,6 +106,23 @@ export class BillableConceptsService {
 
   reactivate(id: number): Promise<BillableConcept> {
     return this.act(id, 'reactivate');
+  }
+
+  prices(id: number): Promise<ConceptPriceHistory> {
+    return firstValueFrom(this.http.get<ConceptPriceHistory>(`${this.url}/${id}/prices`));
+  }
+
+  savePrice(id: number, request: ConceptPriceRequest, priceId?: number): Promise<ConceptPrice> {
+    const url = `${this.url}/${id}/prices`;
+    return firstValueFrom(
+      priceId === undefined
+        ? this.http.post<ConceptPrice>(url, request)
+        : this.http.put<ConceptPrice>(`${url}/${priceId}`, request),
+    );
+  }
+
+  deletePrice(id: number, priceId: number): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`${this.url}/${id}/prices/${priceId}`));
   }
 
   private act(id: number, action: string): Promise<BillableConcept> {

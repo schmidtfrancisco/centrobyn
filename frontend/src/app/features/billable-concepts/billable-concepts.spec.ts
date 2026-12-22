@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService, CurrentUser, UserRole } from '../../core/auth/auth.service';
+import { todayIso } from '../../shared/format/date';
 import { discipline } from '../disciplines/testing';
 import { BillableConcepts } from './billable-concepts';
 import { BillableConcept } from './billable-concepts.service';
@@ -205,7 +206,73 @@ describe('BillableConcepts', () => {
 
     expect(conceptRows()).toHaveLength(3);
     expect(conceptRows()[1]).toContain('Inactivo');
-    expect(await openMenu(COLONIA)).toEqual(['Editar', 'Reactivar']);
+    expect(await openMenu(COLONIA)).toEqual(['Editar', 'Ver historial', 'Reactivar']);
+  });
+
+  it('propone la fecha del club y permite guardar el sugerido de cero', async () => {
+    await render();
+    await openTab('Actividades');
+    await openMenu(VOLEY);
+    await clickText('[role="menuitem"]', 'Cargar precio');
+    const url = `${URL}/${VOLEY.id}/prices`;
+    http.expectOne(url).flush({
+      concept: { id: VOLEY.id, name: VOLEY.fullName, isActive: true, suggestedPrice: 0 },
+      items: [],
+    });
+    await settle();
+    const date = el.querySelector<HTMLInputElement>('#concept-price-date')!;
+    expect(date.value).toBe(todayIso());
+    await clickText('app-modal button', 'Usar sugerido');
+    expect(el.querySelector<HTMLInputElement>('#concept-price-amount')!.value).toBe('0');
+    expect(el.querySelector('app-modal [role="status"]')?.textContent).toContain(
+      'no se van a emitir cargos',
+    );
+    el.querySelector('form')!.dispatchEvent(
+      new Event('submit', { cancelable: true, bubbles: true }),
+    );
+    const save = http.expectOne({ url, method: 'POST' });
+    expect(save.request.body).toEqual({ amount: 0, validFrom: todayIso() });
+    save.flush({ id: 1, amount: 0, validFrom: todayIso(), isCurrent: true, editable: true });
+    await settle();
+    http.expectOne(URL).flush(CATALOG.map((c) => (c === VOLEY ? { ...c, currentPrice: 0 } : c)));
+    await settle();
+    expect(el.querySelector('app-modal')).toBeNull();
+  });
+
+  it('permite consultar el historial y ofrece acciones solo en precios editables', async () => {
+    await render();
+    await openMenu(CADETE);
+    await clickText('[role="menuitem"]', 'Ver historial');
+    const url = `${URL}/${CADETE.id}/prices`;
+    const older = {
+      id: 1,
+      amount: 100,
+      validFrom: '2026-09-01',
+      isCurrent: false,
+      editable: false,
+    };
+    const current = {
+      id: 2,
+      amount: 200,
+      validFrom: '2026-09-02',
+      isCurrent: true,
+      editable: true,
+    };
+    const concept = { id: CADETE.id, name: CADETE.fullName, isActive: true, suggestedPrice: null };
+    http.expectOne(url).flush({ concept, items: [current, older] });
+    await settle();
+    expect(el.querySelectorAll('app-modal button[title="Editar precio"]')).toHaveLength(1);
+    expect(el.querySelector('app-modal tbody tr')?.textContent).toContain('Vigente');
+    el.querySelector<HTMLButtonElement>('app-modal button[title="Eliminar precio"]')!.click();
+    await settle();
+    await clickText('app-modal button', 'Eliminar precio');
+    http.expectOne({ url: `${url}/2`, method: 'DELETE' }).flush(null);
+    await settle();
+    http.expectOne(URL).flush(CATALOG);
+    http.expectOne(url).flush({ concept, items: [{ ...older, isCurrent: true }] });
+    await settle();
+    expect(el.querySelector('app-modal tbody tr')?.textContent).toContain('Vigente');
+    expect(el.querySelectorAll('app-modal button[title="Eliminar precio"]')).toHaveLength(0);
   });
 
   it('ofrece hacer por defecto solo en los que pueden serlo', async () => {

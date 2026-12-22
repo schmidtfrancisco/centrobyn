@@ -38,6 +38,7 @@ import { DisciplineSelect } from '../discipline-groups/discipline-select';
 import { Discipline, DisciplinesService } from '../disciplines/disciplines.service';
 import { BillableConcept, BillableConceptsService, ChargeType } from './billable-concepts.service';
 import { ConceptFormDialog } from './concept-form-dialog';
+import { ConceptPricesDialog } from './concept-prices-dialog';
 import { ConceptStatusDialog } from './concept-status-dialog';
 import { MenuPlacement } from '../../shared/menu/menu-placement';
 import { ScrollArea } from '../../shared/scroll/scroll-area';
@@ -46,7 +47,8 @@ import { ScrollArea } from '../../shared/scroll/scroll-area';
 type Dialog =
   | { kind: 'create' }
   | { kind: 'edit'; concept: BillableConcept }
-  | { kind: 'status'; concept: BillableConcept };
+  | { kind: 'status'; concept: BillableConcept }
+  | { kind: 'price' | 'history'; concept: BillableConcept };
 
 /** Los conceptos de una misma categoría, disciplina o grupo, seguidos en la tabla. */
 interface Block {
@@ -61,8 +63,7 @@ const MENU_HEIGHT = 200;
 /**
  * Conceptos y precios (US-79): todo lo que el club puede cobrar, en una pestaña
  * por tipo. La secretaría y el administrador crean, editan, desactivan,
- * reactivan y eligen el concepto por defecto; los demás solo lo ven. Cargar
- * precios y ver su historial es de la US-36.
+ * reactivan, eligen el concepto por defecto y administran sus precios.
  */
 @Component({
   selector: 'app-billable-concepts',
@@ -70,6 +71,7 @@ const MENU_HEIGHT = 200;
     ScrollArea,
     MenuPlacement,
     ConceptFormDialog,
+    ConceptPricesDialog,
     ConceptStatusDialog,
     DisciplineIcon,
     DisciplineSelect,

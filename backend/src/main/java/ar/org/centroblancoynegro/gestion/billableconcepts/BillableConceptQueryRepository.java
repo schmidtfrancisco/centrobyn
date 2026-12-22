@@ -27,7 +27,7 @@ public class BillableConceptQueryRepository {
     private static final String SELECT = """
             SELECT bc.id, bc.charge_type::text AS charge_type, bc.code, bc.name, bc.is_default, bc.is_active,
                    g.id AS group_id, g.name AS group_name,
-                   d.id AS discipline_id, d.name AS discipline_name,
+                   d.id AS discipline_id, d.name AS discipline_name, d.suggested_fee_amount,
                    mc.id AS category_id, mc.name AS category_name,
                    a.id AS account_id, a.number_code AS account_number, a.name AS account_name,
                    (SELECT cp.amount FROM concept_prices cp
@@ -107,6 +107,14 @@ public class BillableConceptQueryRepository {
 
     public Optional<ConceptResponse> findById(Integer id, LocalDate today) {
         return jdbc.query(SELECT + " AND bc.id = ?", CONCEPT, Date.valueOf(today), id).stream().findFirst();
+    }
+
+    Optional<ConceptPriceController.Concept> findPriceConcept(int id, LocalDate today) {
+        return jdbc.query(SELECT + " AND bc.id = ?", (rs, row) -> {
+            ConceptResponse concept = CONCEPT.mapRow(rs, row);
+            return new ConceptPriceController.Concept(concept.id(), concept.fullName(), concept.isActive(),
+                    concept.isDefault() && concept.group() != null ? rs.getBigDecimal("suggested_fee_amount") : null);
+        }, Date.valueOf(today), id).stream().findFirst();
     }
 
     /**

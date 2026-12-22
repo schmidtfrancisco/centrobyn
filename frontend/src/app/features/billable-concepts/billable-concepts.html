@@ -139,9 +139,7 @@
           <div role="columnheader">Cuenta</div>
           <div role="columnheader">Precio vigente</div>
           <div role="columnheader">Estado</div>
-          @if (canManage()) {
-            <div role="columnheader"><span class="sr-only">Acciones</span></div>
-          }
+          <div role="columnheader"><span class="sr-only">Acciones</span></div>
         </div>
 
         @for (category of categoryBlocks(); track category.id) {
@@ -340,27 +338,26 @@
               Editar
             </button>
             @if (concept.isActive) {
-              <!-- Los precios son de la US-36: se ven, pero todavía no están disponibles. -->
               <button
                 type="button"
                 role="menuitem"
-                disabled
-                title="Todavía no disponible"
-                class="flex w-full cursor-not-allowed items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap opacity-50"
+                class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap hover:bg-neutral-100"
+                (click)="open({ kind: 'price', concept })"
               >
                 <svg lucideCircleDollarSign [size]="16" aria-hidden="true" class="flex-none"></svg>
                 Cargar precio
               </button>
-              <button
-                type="button"
-                role="menuitem"
-                disabled
-                title="Todavía no disponible"
-                class="flex w-full cursor-not-allowed items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap opacity-50"
-              >
-                <svg lucideHistory [size]="16" aria-hidden="true" class="flex-none"></svg>
-                Ver historial
-              </button>
+            }
+            <button
+              type="button"
+              role="menuitem"
+              class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap hover:bg-neutral-100"
+              (click)="open({ kind: 'history', concept })"
+            >
+              <svg lucideHistory [size]="16" aria-hidden="true" class="flex-none"></svg>
+              Ver historial
+            </button>
+            @if (concept.isActive) {
               @if (canBeDefault(concept)) {
                 <button
                   type="button"
@@ -396,6 +393,17 @@
           </div>
         }
       </div>
+    } @else {
+      <div role="cell" class="flex justify-end">
+        <button
+          type="button"
+          class="flex size-7 cursor-pointer items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+          [attr.aria-label]="'Ver historial de ' + concept.fullName"
+          (click)="open({ kind: 'history', concept })"
+        >
+          <svg lucideHistory [size]="16" aria-hidden="true"></svg>
+        </button>
+      </div>
     }
   </div>
 </ng-template>
@@ -413,6 +421,14 @@
   <app-concept-status-dialog
     [concept]="current.concept"
     (saved)="onSaved()"
+    (closed)="closeDialog()"
+  />
+} @else if (current?.kind === 'price' || current?.kind === 'history') {
+  <app-concept-prices-dialog
+    [concept]="current.concept"
+    [initialView]="current.kind"
+    [canManage]="canManage()"
+    (changed)="load()"
     (closed)="closeDialog()"
   />
 }
