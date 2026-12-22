@@ -10,6 +10,7 @@ export interface BillingPeriod {
   dueDate: string;
   /** `GENERATED`: ya se corrió la generación mensual. */
   status: 'OPEN' | 'GENERATED';
+  generatedAt: string | null;
 }
 
 export type ChargeType = 'MEMBERSHIP' | 'ACTIVITY' | 'OTHER';

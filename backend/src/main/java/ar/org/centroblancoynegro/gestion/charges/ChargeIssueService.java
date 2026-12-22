@@ -184,6 +184,8 @@ public class ChargeIssueService {
     @Transactional
     public List<IssuedCharge> issue(Integer memberId, IssueRequest request) {
         Set<YearMonth> months = checkRequest(request);
+        // La generación mensual bloquea primero el período y luego inserta cargos que referencian al socio.
+        List<BillingPeriodResponse> found = periods.findByMonthsForShare(months);
         Member member = members.findByIdForUpdate(memberId).orElseThrow(ChargeIssueService::memberNotFound);
         LocalDate today = today();
 
@@ -193,7 +195,6 @@ public class ChargeIssueService {
         if (selected.stream().anyMatch(s -> s.enrollment() != null && !s.enrollment().isActive(today))) {
             throw invalid("groups");
         }
-        List<BillingPeriodResponse> found = periods.findByMonthsForShare(months);
         checkPeriods(months, found, member);
         checkConcepts(selected);
 

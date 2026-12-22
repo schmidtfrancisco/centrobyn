@@ -65,6 +65,12 @@ const featureRoutes: Routes = [
     loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
   },
   {
+    path: 'facturacion',
+    title: `Facturación del mes · ${APP_NAME}`,
+    loadComponent: () =>
+      import('./features/billing-periods/billing-generation').then((m) => m.BillingGeneration),
+  },
+  {
     path: 'cargos',
     title: `Cargos · ${APP_NAME}`,
     loadComponent: () => import('./features/charges/charges').then((m) => m.Charges),

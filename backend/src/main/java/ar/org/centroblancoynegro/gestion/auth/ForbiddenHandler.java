@@ -1,6 +1,7 @@
 package ar.org.centroblancoynegro.gestion.auth;
 
 import ar.org.centroblancoynegro.gestion.billableconcepts.ConceptPriceController;
+import ar.org.centroblancoynegro.gestion.billingperiods.BillingPeriodController;
 import ar.org.centroblancoynegro.gestion.web.ApiProblem;
 import ar.org.centroblancoynegro.gestion.web.ApiProblemWriter;
 import jakarta.servlet.ServletException;
@@ -32,6 +33,8 @@ public class ForbiddenHandler implements AccessDeniedHandler {
             PathPatternRequestMatcher.withDefaults().matcher(ConceptPriceController.PATH);
     private static final PathPatternRequestMatcher PRICE_ITEM =
             PathPatternRequestMatcher.withDefaults().matcher(ConceptPriceController.PATH + "/{priceId}");
+    private static final PathPatternRequestMatcher BILLING_GENERATION =
+            PathPatternRequestMatcher.withDefaults().matcher(BillingPeriodController.PATH + "/{year}/{month}/generate");
 
     private final ApiProblemWriter problems;
     private final AccessDeniedHandler csrfHandler = new AccessDeniedHandlerImpl();
@@ -46,7 +49,8 @@ public class ForbiddenHandler implements AccessDeniedHandler {
         if (exception instanceof CsrfException) {
             // CSRF se evalúa antes de la autorización y puede interceptar pedidos sin sesión.
             if (SecurityContextHolder.getContext().getAuthentication() == null
-                    && (PRICE_COLLECTION.matches(request) || PRICE_ITEM.matches(request))) {
+                    && (PRICE_COLLECTION.matches(request) || PRICE_ITEM.matches(request)
+                            || BILLING_GENERATION.matches(request))) {
                 problems.write(response, LoginHandlers.UNAUTHENTICATED);
             } else {
                 csrfHandler.handle(request, response, exception);

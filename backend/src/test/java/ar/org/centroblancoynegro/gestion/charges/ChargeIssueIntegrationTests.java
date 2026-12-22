@@ -142,14 +142,17 @@ class ChargeIssueIntegrationTests {
 
     @Test
     void billingPeriods_bringsTheYear_inOrder() throws Exception {
-        jdbc.update("UPDATE billing_periods SET status = 'GENERATED', generated_at = now() WHERE id = ?", april);
+        jdbc.update("""
+                UPDATE billing_periods SET status = 'GENERATED', generated_at = ? WHERE id = ?
+                """, NOW.toOffsetDateTime(), april);
 
         getAs(staff, "/api/billing-periods?year=" + YEAR)
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        [{"id": %d, "year": 2092, "month": 3, "dueDate": "2092-03-10", "status": "OPEN"},
-                         {"id": %d, "year": 2092, "month": 4, "dueDate": "2092-04-10", "status": "GENERATED"}]
-                        """.formatted(march, april), JsonCompareMode.STRICT));
+                        [{"id": %d, "year": 2092, "month": 3, "dueDate": "2092-03-10", "status": "OPEN", "generatedAt": null},
+                         {"id": %d, "year": 2092, "month": 4, "dueDate": "2092-04-10", "status": "GENERATED",
+                          "generatedAt": "%s"}]
+                        """.formatted(march, april, NOW.toInstant()), JsonCompareMode.STRICT));
         getAs(staff, "/api/billing-periods?year=2093").andExpect(jsonPath("$", empty()));
         problem(getAs(staff, "/api/billing-periods"), 400, "VALIDATION_ERROR")
                 .andExpect(jsonPath("$.details.fields", contains("year")));

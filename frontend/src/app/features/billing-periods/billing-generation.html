@@ -1,0 +1,245 @@
+@let primary =
+  'inline-flex h-9 items-center justify-center gap-2 rounded-md border border-neutral-900 bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white enabled:cursor-pointer enabled:hover:border-neutral-700 enabled:hover:bg-neutral-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+@let link = 'font-semibold underline underline-offset-2 hover:no-underline';
+
+<section class="flex flex-col gap-4" aria-labelledby="billing-title">
+  <div class="flex items-center gap-3">
+    <span class="flex size-11 items-center justify-center rounded-full bg-neutral-100">
+      <svg lucideCalendarPlus [size]="22" aria-hidden="true"></svg>
+    </span>
+    <h1 id="billing-title" class="text-3xl font-semibold tracking-title short:text-2xl">
+      Facturación del mes
+    </h1>
+  </div>
+
+  <div class="flex flex-col gap-2">
+    <fieldset class="flex gap-3" [disabled]="confirmation()">
+      <legend class="sr-only">Período</legend>
+      @for (option of options; track option.label; let i = $index) {
+        <label
+          class="flex w-60 cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-neutral-900"
+          [class]="
+            selection() === i
+              ? 'border-neutral-900 bg-neutral-900 text-white'
+              : 'bg-white hover:border-neutral-900'
+          "
+        >
+          <input
+            type="radio"
+            name="billing-month"
+            class="sr-only"
+            [checked]="selection() === i"
+            (change)="select(i)"
+          />
+          <svg lucideCalendarDays [size]="20" aria-hidden="true"></svg>
+          <span class="flex flex-col gap-1">
+            <span
+              class="subsection-title"
+              [class]="selection() === i ? 'text-neutral-300' : 'text-neutral-500'"
+              >{{ option.caption }}</span
+            >
+            <span class="text-base font-semibold">{{ option.label }}</span>
+          </span>
+        </label>
+      }
+    </fieldset>
+    <p class="flex items-center gap-1.5 text-xs text-pretty text-neutral-500">
+      <svg lucideInfo [size]="14" class="flex-none" aria-hidden="true"></svg>
+      <span>
+        Los meses anteriores se emiten socio por socio, desde «<a
+          routerLink="/cargos/emitir"
+          [class]="link"
+          >Emitir cargos por adelantado</a
+        >».
+      </span>
+    </p>
+  </div>
+</section>
+
+@if (loadState() === 'loading') {
+  <p role="status" class="flex items-center gap-2 text-neutral-500">
+    <svg
+      lucideLoaderCircle
+      [size]="16"
+      class="animate-spin motion-reduce:animate-none"
+      aria-hidden="true"
+    ></svg>
+    Cargando períodos…
+  </p>
+} @else if (loadState() === 'error') {
+  <div
+    role="alert"
+    class="flex items-center gap-3 rounded-lg border border-danger-border bg-danger-bg px-4 py-3 text-danger"
+  >
+    {{ error() ?? 'No se pudieron cargar los períodos.' }}
+    @if (!error()) {
+      <button type="button" class="cursor-pointer" [class]="link" (click)="load()">
+        Reintentar
+      </button>
+    }
+  </div>
+} @else {
+  @if (result(); as issued) {
+    <div
+      role="status"
+      class="flex items-center gap-2 rounded-lg border border-success-border bg-success-bg px-6 py-4 text-base font-semibold text-success"
+    >
+      <svg lucideCircleCheck [size]="20" class="flex-none" aria-hidden="true"></svg>
+      <span>
+        @if (issued.issued === 1) {
+          Se emitió 1 cargo por {{ formatMoney(issued.totalAmount) }}.
+        } @else {
+          Se emitieron {{ issued.issued }} cargos por {{ formatMoney(issued.totalAmount) }}.
+        }
+        <a routerLink="/cargos" [queryParams]="{ periodos: issued.period.id }" [class]="link">
+          Ver cargos del período
+        </a>
+      </span>
+    </div>
+  }
+
+  @if (missing(); as data) {
+    <div role="alert" class="overflow-hidden rounded-lg border border-danger-border bg-danger-bg">
+      <div class="flex items-start gap-2 border-b border-danger-border px-6 py-4 text-danger">
+        <svg lucideCircleX [size]="20" class="mt-0.5 flex-none" aria-hidden="true"></svg>
+        <div>
+          <h2 class="text-base font-semibold">No se generó ningún cargo</h2>
+          <p>No se puede generar este período todavía.</p>
+        </div>
+      </div>
+      <ul class="divide-y divide-danger-border px-6 text-neutral-900">
+        @for (item of data.missingPrice; track item.conceptId) {
+          <li class="flex items-center justify-between gap-4 py-2">
+            <span
+              >«{{ item.conceptName }}» no tiene precio vigente · {{ item.affected }}
+              {{ item.affected === 1 ? 'cargo afectado' : 'cargos afectados' }}</span
+            >
+            <a
+              routerLink="/conceptos"
+              [queryParams]="{ concepto: item.conceptId }"
+              class="text-danger"
+              [class]="link"
+              >Corregir</a
+            >
+          </li>
+        }
+        @for (item of data.missingAccount; track item.conceptId) {
+          <li class="flex items-center justify-between gap-4 py-2">
+            <span
+              >«{{ item.conceptName }}» no tiene cuenta de ingresos asignada · {{ item.affected }}
+              {{ item.affected === 1 ? 'cargo afectado' : 'cargos afectados' }}</span
+            >
+            <a
+              routerLink="/conceptos"
+              [queryParams]="{ concepto: item.conceptId }"
+              class="text-danger"
+              [class]="link"
+              >Corregir</a
+            >
+          </li>
+        }
+        @for (member of data.pendingReclassification; track member.memberId) {
+          <li class="flex items-center justify-between gap-4 py-2">
+            <span
+              >{{ formatMemberNumber(member.memberNumber) }} · {{ member.name }} ·
+              {{ member.age }} años · fuera del rango de edad de «{{ member.category }}»</span
+            >
+            <a [routerLink]="['/socios', member.memberId]" class="text-danger" [class]="link"
+              >Ver ficha</a
+            >
+          </li>
+        }
+        @for (member of data.minorsWithoutGuardian; track member.memberId) {
+          <li class="flex items-center justify-between gap-4 py-2">
+            <span
+              >{{ formatMemberNumber(member.memberNumber) }} · {{ member.name }} no tiene
+              responsable primario cargado</span
+            >
+            <a [routerLink]="['/socios', member.memberId]" class="text-danger" [class]="link"
+              >Ver ficha</a
+            >
+          </li>
+        }
+      </ul>
+    </div>
+  } @else if (error(); as message) {
+    <div
+      role="alert"
+      class="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg px-6 py-4 text-danger"
+    >
+      <svg lucideCircleX [size]="20" class="mt-0.5 flex-none" aria-hidden="true"></svg>
+      <div>
+        <h2 class="text-base font-semibold">No se pudo terminar la generación.</h2>
+        <p>{{ message }}</p>
+      </div>
+    </div>
+  }
+
+  @if (period(); as billingPeriod) {
+    @if (billingPeriod.status === 'GENERATED') {
+      <p
+        class="flex items-center gap-2 rounded-md border border-info-border bg-info-bg px-4 py-3 text-info"
+      >
+        <svg lucideInfo [size]="20" class="flex-none" aria-hidden="true"></svg>
+        <span>
+          Este período ya se generó
+          @if (generatedOn(); as date) {
+            el <strong class="font-semibold">{{ date }}</strong>
+          }
+          .
+        </span>
+      </p>
+    } @else if (canGenerate()) {
+      <div>
+        <button type="button" [class]="primary" (click)="confirmation.set(true)">
+          <svg lucideCalendarPlus [size]="16" aria-hidden="true"></svg>
+          Generar cargos del período
+        </button>
+      </div>
+    } @else {
+      <p class="text-neutral-500">Solo la secretaría y la administración pueden generar cargos.</p>
+    }
+  } @else {
+    <div class="rounded-lg border border-dashed bg-white px-6 py-8 text-center text-neutral-500">
+      {{ missingPeriodMessage() }}
+    </div>
+  }
+}
+
+@if (confirmation()) {
+  <app-modal
+    size="confirm"
+    [title]="'¿Generar cargos de ' + selected().label.toLowerCase() + '?'"
+    [icon]="generationIcon"
+    (closed)="closeConfirmation()"
+  >
+    <p class="text-pretty text-neutral-700">
+      Se emiten los cargos del período y queda marcado como generado. Si falta algún dato, no se
+      emite ninguno.
+    </p>
+    <ng-container modal-footer>
+      <button
+        type="button"
+        class="h-9 rounded-md border bg-white px-4 font-semibold enabled:cursor-pointer enabled:hover:border-neutral-300 disabled:opacity-50"
+        [disabled]="generating()"
+        (click)="closeConfirmation()"
+      >
+        Cancelar
+      </button>
+      <button type="button" [class]="primary" [disabled]="generating()" (click)="generate()">
+        @if (generating()) {
+          <svg
+            lucideLoaderCircle
+            [size]="16"
+            class="animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          ></svg>
+          Generando cargos…
+        } @else {
+          <svg lucideCalendarPlus [size]="16" aria-hidden="true"></svg>
+          Confirmar generación
+        }
+      </button>
+    </ng-container>
+  </app-modal>
+}

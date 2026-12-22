@@ -25,18 +25,25 @@ public final class ChargeDescriptions {
     }
 
     public static String of(ConceptResponse concept, YearMonth month) {
+        String discipline = concept.group() == null ? null : concept.group().discipline().name();
+        String group = concept.group() == null ? null : concept.group().name();
+        String category = concept.category() == null ? null : concept.category().name();
+        return of(conceptName(discipline, group, category, concept.name()), month);
+    }
+
+    public static String conceptName(String discipline, String group, String category, String name) {
         List<String> parts = new ArrayList<>();
-        if (concept.group() != null) {
-            parts.add(concept.group().discipline().name());
-            parts.add(concept.group().name());
-        } else if (concept.category() != null) {
+        if (group != null) {
+            parts.add(discipline);
+            parts.add(group);
+        } else if (category != null) {
             parts.add("Cuota societaria");
-            parts.add(concept.category().name());
+            parts.add(category);
         }
-        if (concept.name() != null) {
-            parts.add(concept.name());
+        if (name != null) {
+            parts.add(name);
         }
-        return of(String.join(SEPARATOR, parts), month);
+        return String.join(SEPARATOR, parts);
     }
 
     /** Si no entra completa se recorta el nombre, nunca el período. */

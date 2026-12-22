@@ -227,6 +227,7 @@
   <div
     role="row"
     data-concept
+    [attr.data-concept-id]="concept.id"
     class="grid h-11 items-center gap-x-4 border-neutral-100 px-3 hover:bg-neutral-100"
     [class]="
       concept.chargeType === 'OTHER'

@@ -199,19 +199,28 @@ export class BillableConcepts {
   private readonly markingDefault = signal(false);
 
   constructor() {
-    void this.load().then(() => this.revealCategory());
+    void this.load().then(() => this.revealTarget());
     void this.loadDisciplines();
   }
 
-  /** Desde Categorías se llega con `?categoria=`: sus conceptos tienen que quedar a la vista. */
-  private revealCategory(): void {
-    const id = Number(this.route.snapshot.queryParamMap.get('categoria'));
-    if (id) {
+  /** Desde Categorías y Facturación, deja a la vista el dato que se quiere corregir. */
+  private revealTarget(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const id = Number(params.get('concepto'));
+    const concept = this.concepts().find((item) => item.id === id);
+    const category = Number(params.get('categoria'));
+    if (concept) {
+      this.tab.set(concept.chargeType);
+      this.showInactive.set(!concept.isActive);
+    }
+    const target = concept
+      ? `[data-concept-id="${concept.id}"]`
+      : category
+        ? `[data-category="${category}"]`
+        : null;
+    if (target) {
       afterNextRender(
-        () =>
-          this.host.nativeElement
-            .querySelector(`[data-category="${id}"]`)
-            ?.scrollIntoView?.({ block: 'center' }),
+        () => this.host.nativeElement.querySelector(target)?.scrollIntoView?.({ block: 'center' }),
         { injector: this.injector },
       );
     }
