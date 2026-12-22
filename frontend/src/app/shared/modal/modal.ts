@@ -24,8 +24,11 @@ import { LucideDynamicIcon, LucideX, type LucideIcon } from '@lucide/angular';
       [class]="widths[size()]"
     >
       <div
-        class="flex flex-none gap-3 border-b px-6 py-4"
-        [class]="subtitle() ? 'items-start' : 'items-center'"
+        class="flex flex-none gap-3 border-b px-6"
+        [class.items-start]="subtitle()"
+        [class.items-center]="!subtitle()"
+        [class.py-6]="roomyHeader()"
+        [class.py-4]="!roomyHeader()"
       >
         <span class="flex size-9 flex-none items-center justify-center rounded-full bg-neutral-100">
           <svg [lucideIcon]="icon()" [size]="iconSize()" aria-hidden="true"></svg>
@@ -60,6 +63,7 @@ export class Modal {
   readonly title = input.required<string>();
   readonly icon = input.required<LucideIcon>();
   readonly iconSize = input(20);
+  readonly roomyHeader = input(false);
   readonly subtitle = input<string | null>(null);
   readonly size = input<'form' | 'confirm' | 'wide'>('form');
 

@@ -1,16 +1,30 @@
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import {
-  LucideCircleDollarSign,
+  LucideBanknote,
+  LucideCheck,
+  LucideCircleCheck,
+  LucideCornerDownLeft,
+  LucideDynamicIcon,
   LucideHistory,
+  LucideIdCard,
+  LucideInfo,
+  LucideLock,
   LucidePencil,
-  LucidePlus,
+  LucideSave,
+  LucideTag,
   LucideTrash2,
   LucideTriangleAlert,
+  LucideTrophy,
+  LucideX,
 } from '@lucide/angular';
 import { asProblem } from '../../core/api/api-problem';
-import { formatDate, todayIso } from '../../shared/format/date';
+import { DateField } from '../../shared/date-field/date-field';
+import { DisciplineIcon } from '../../shared/discipline-icon/discipline-icon';
+import { formatDate, parseDate, todayIso } from '../../shared/format/date';
 import { formatAmount, formatMoney, parseMoney } from '../../shared/format/money';
+import { MenuPlacement } from '../../shared/menu/menu-placement';
 import { Modal } from '../../shared/modal/modal';
+import { Discipline } from '../disciplines/disciplines.service';
 import {
   BillableConcept,
   BillableConceptsService,
@@ -22,13 +36,34 @@ type View = 'history' | 'price' | 'edit' | 'delete';
 
 @Component({
   selector: 'app-concept-prices-dialog',
-  imports: [Modal, LucidePencil, LucidePlus, LucideTrash2, LucideTriangleAlert],
+  imports: [
+    DateField,
+    DisciplineIcon,
+    MenuPlacement,
+    Modal,
+    LucideCheck,
+    LucideCircleCheck,
+    LucideCornerDownLeft,
+    LucideDynamicIcon,
+    LucideHistory,
+    LucideInfo,
+    LucideLock,
+    LucidePencil,
+    LucideSave,
+    LucideTrash2,
+    LucideTriangleAlert,
+    LucideX,
+  ],
   templateUrl: './concept-prices-dialog.html',
+  host: {
+    '(document:click)': 'closeMenuOutside($event)',
+  },
 })
 export class ConceptPricesDialog implements OnInit {
   private readonly api = inject(BillableConceptsService);
 
   readonly concept = input.required<BillableConcept>();
+  readonly discipline = input<Discipline>();
   readonly initialView = input.required<'price' | 'history'>();
   readonly canManage = input.required<boolean>();
   readonly closed = output<void>();
@@ -37,6 +72,7 @@ export class ConceptPricesDialog implements OnInit {
   protected readonly view = signal<View>('history');
   protected readonly history = signal<ConceptPriceHistory | null>(null);
   protected readonly selection = signal<ConceptPrice | null>(null);
+  protected readonly menuPriceId = signal<number | null>(null);
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
   protected readonly failure = signal<string | null>(null);
@@ -49,7 +85,31 @@ export class ConceptPricesDialog implements OnInit {
   protected readonly formatMoney = formatMoney;
   protected readonly formatDate = formatDate;
   protected readonly zeroAmount = computed(() => parseMoney(this.amount()) === 0);
+  protected readonly unchanged = computed(() => {
+    const price = this.selection();
+    return (
+      price !== null &&
+      parseMoney(this.amount()) === price.amount &&
+      parseDate(this.validFrom(), 1) === price.validFrom
+    );
+  });
   protected readonly name = computed(() => this.history()?.concept.name ?? this.concept().fullName);
+  protected readonly conceptDescription = computed(() => {
+    const concept = this.concept();
+    if (concept.chargeType === 'ACTIVITY') {
+      if (concept.isDefault) return 'Concepto general del grupo';
+      return concept.category ? 'Tarifa por categoría' : 'Adicional del grupo';
+    }
+    if (concept.chargeType === 'MEMBERSHIP') {
+      return concept.isDefault ? 'Concepto general de la categoría' : 'Adicional de la categoría';
+    }
+    return 'Concepto esporádico';
+  });
+  protected readonly conceptIcons = {
+    ACTIVITY: LucideTrophy,
+    MEMBERSHIP: LucideIdCard,
+    OTHER: LucideTag,
+  };
   protected readonly suggestedPrice = computed(
     () => this.history()?.concept.suggestedPrice ?? null,
   );
@@ -70,14 +130,14 @@ export class ConceptPricesDialog implements OnInit {
   };
   protected readonly icons = {
     history: LucideHistory,
-    price: LucideCircleDollarSign,
-    edit: LucidePencil,
+    price: LucideBanknote,
+    edit: LucideBanknote,
     delete: LucideTrash2,
   };
 
   ngOnInit(): void {
     this.view.set(this.initialView());
-    this.validFrom.set(this.today());
+    this.validFrom.set(formatDate(this.today()));
     void this.load();
   }
 
@@ -97,13 +157,31 @@ export class ConceptPricesDialog implements OnInit {
     }
   }
 
-  protected open(view: 'price' | 'edit' | 'delete', price: ConceptPrice | null = null): void {
+  protected open(view: 'edit' | 'delete', price: ConceptPrice): void {
     this.today.set(todayIso());
+    this.menuPriceId.set(null);
     this.selection.set(price);
-    this.setAmount(price ? formatAmount(price.amount) : '');
-    this.setDate(price?.validFrom ?? this.today());
+    this.setAmount(formatAmount(price.amount));
+    this.setDate(formatDate(price.validFrom));
     this.failure.set(null);
     this.view.set(view);
+  }
+
+  protected toggleMenu(id: number): void {
+    this.menuPriceId.set(this.menuPriceId() === id ? null : id);
+  }
+
+  protected closeMenuOutside(event: MouseEvent): void {
+    if (!(event.target as Element | null)?.closest('[data-price-menu]')) {
+      this.menuPriceId.set(null);
+    }
+  }
+
+  protected closeMenu(event: Event, trigger: HTMLButtonElement): void {
+    if (this.menuPriceId() === null) return;
+    event.stopPropagation();
+    this.menuPriceId.set(null);
+    trigger.focus();
   }
 
   protected cancel(): void {
@@ -131,9 +209,9 @@ export class ConceptPricesDialog implements OnInit {
   }
 
   protected async save(): Promise<void> {
-    if (this.saving() || !this.canChange()) return;
+    if (this.saving() || !this.canChange() || this.unchanged()) return;
     const amount = parseMoney(this.amount());
-    const validFrom = this.validFrom();
+    const validFrom = parseDate(this.validFrom(), 1);
     this.today.set(todayIso());
     this.amountError.set(
       typeof amount !== 'number' || amount < 0 ? 'Ingresá un importe válido de cero o más.' : null,
@@ -141,11 +219,20 @@ export class ConceptPricesDialog implements OnInit {
     this.dateError.set(
       !validFrom
         ? 'Ingresá la fecha de vigencia.'
-        : validFrom > this.today()
-          ? 'La fecha de vigencia no puede ser posterior a hoy.'
-          : null,
+        : validFrom === 'invalid'
+          ? 'Ingresá una fecha válida.'
+          : validFrom > this.today()
+            ? 'La fecha de vigencia no puede ser posterior a hoy.'
+            : null,
     );
-    if (typeof amount !== 'number' || this.amountError() || this.dateError()) return;
+    if (
+      !validFrom ||
+      validFrom === 'invalid' ||
+      typeof amount !== 'number' ||
+      this.amountError() ||
+      this.dateError()
+    )
+      return;
     await this.mutate(() =>
       this.api.savePrice(this.concept().id, { amount, validFrom }, this.selection()?.id),
     );

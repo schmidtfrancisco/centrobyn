@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService, CurrentUser, UserRole } from '../../core/auth/auth.service';
-import { todayIso } from '../../shared/format/date';
+import { formatDate, todayIso } from '../../shared/format/date';
 import { discipline } from '../disciplines/testing';
 import { BillableConcepts } from './billable-concepts';
 import { BillableConcept } from './billable-concepts.service';
@@ -221,8 +221,14 @@ describe('BillableConcepts', () => {
     });
     await settle();
     const date = el.querySelector<HTMLInputElement>('#concept-price-date')!;
-    expect(date.value).toBe(todayIso());
-    await clickText('app-modal button', 'Usar sugerido');
+    expect(date.value).toBe(formatDate(todayIso()));
+    const calendar = el.querySelector<HTMLButtonElement>('app-date-field button')!;
+    calendar.click();
+    await settle();
+    expect(el.querySelector('[aria-label="Calendario de la fecha de vigencia"]')).toBeTruthy();
+    calendar.click();
+    await settle();
+    await clickText('app-modal button', 'Usar $0');
     expect(el.querySelector<HTMLInputElement>('#concept-price-amount')!.value).toBe('0');
     expect(el.querySelector('app-modal [role="status"]')?.textContent).toContain(
       'no se van a emitir cargos',
@@ -261,10 +267,37 @@ describe('BillableConcepts', () => {
     const concept = { id: CADETE.id, name: CADETE.fullName, isActive: true, suggestedPrice: null };
     http.expectOne(url).flush({ concept, items: [current, older] });
     await settle();
-    expect(el.querySelectorAll('app-modal button[title="Editar precio"]')).toHaveLength(1);
+    expect(el.querySelectorAll('[data-price-menu]')).toHaveLength(1);
+    expect(el.querySelector('app-modal thead')?.textContent).toContain('Estado');
     expect(el.querySelector('app-modal tbody tr')?.textContent).toContain('Vigente');
-    el.querySelector<HTMLButtonElement>('app-modal button[title="Eliminar precio"]')!.click();
+    expect(el.querySelector('app-modal tbody tr:last-child')?.textContent).toContain('Anterior');
+    expect(el.querySelector('app-modal')?.textContent).toContain(
+      'Solo se puede editar o eliminar el precio cargado hoy.',
+    );
+    el.querySelector<HTMLButtonElement>('[data-price-menu] button')!.click();
     await settle();
+    await clickText('[role="menuitem"]', 'Editar');
+    const save = () => el.querySelector<HTMLButtonElement>('button[form="concept-price-form"]')!;
+    expect(save().textContent).toContain('Guardar cambios');
+    expect(save().disabled).toBe(true);
+    const amount = el.querySelector<HTMLInputElement>('#concept-price-amount')!;
+    amount.value = '201';
+    amount.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    expect(save().disabled).toBe(false);
+    amount.value = '200,00';
+    amount.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    expect(save().disabled).toBe(true);
+    const date = el.querySelector<HTMLInputElement>('#concept-price-date')!;
+    date.value = '03/09/2026';
+    date.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    expect(save().disabled).toBe(false);
+    await clickText('app-modal button', 'Cancelar');
+    el.querySelector<HTMLButtonElement>('[data-price-menu] button')!.click();
+    await settle();
+    await clickText('[role="menuitem"]', 'Eliminar');
     await clickText('app-modal button', 'Eliminar precio');
     http.expectOne({ url: `${url}/2`, method: 'DELETE' }).flush(null);
     await settle();
@@ -272,7 +305,7 @@ describe('BillableConcepts', () => {
     http.expectOne(url).flush({ concept, items: [{ ...older, isCurrent: true }] });
     await settle();
     expect(el.querySelector('app-modal tbody tr')?.textContent).toContain('Vigente');
-    expect(el.querySelectorAll('app-modal button[title="Eliminar precio"]')).toHaveLength(0);
+    expect(el.querySelectorAll('[data-price-menu]')).toHaveLength(0);
   });
 
   it('ofrece hacer por defecto solo en los que pueden serlo', async () => {

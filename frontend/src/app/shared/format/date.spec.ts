@@ -21,6 +21,12 @@ describe('fechas', () => {
     expect(parseDate('10/10/26')).toBe('invalid');
   });
 
+  it('admite años anteriores a 1900 cuando el campo lo permite', () => {
+    expect(parseDate('01/02/0001', 1)).toBe('0001-02-01');
+    expect(parseDate('29/02/0004', 1)).toBe('0004-02-29');
+    expect(parseDate('01/02/0001')).toBe('invalid');
+  });
+
   it('pone las barras solas mientras se escribe', () => {
     expect(maskDate('24')).toBe('24');
     expect(maskDate('2409')).toBe('24/09');

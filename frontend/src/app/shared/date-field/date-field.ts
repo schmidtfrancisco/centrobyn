@@ -36,6 +36,7 @@ interface Day {
   host: {
     class: 'relative block',
     '(document:mousedown)': 'onDocumentMouseDown($event)',
+    '(keydown.escape)': 'onEscape($event)',
   },
   template: `
     <input
@@ -56,7 +57,6 @@ interface Day {
       [attr.aria-invalid]="invalid() ? true : null"
       [attr.aria-describedby]="describedBy()"
       (input)="onInput(field)"
-      (keydown.escape)="open.set(false)"
     />
     <button
       type="button"
@@ -74,8 +74,8 @@ interface Day {
         #panel
         role="dialog"
         [attr.aria-label]="'Calendario de ' + label()"
-        class="absolute top-full left-0 z-50 mt-1 flex w-[288px] flex-col gap-3 rounded-lg border bg-white p-3"
-        (keydown.escape)="close()"
+        class="absolute top-full z-50 mt-1 flex w-[288px] flex-col gap-3 rounded-lg border bg-white p-3"
+        [class]="alignEnd() ? 'right-0 max-w-[calc(100vw-116px)]' : 'left-0'"
       >
         <div class="flex items-center gap-2">
           <button
@@ -177,6 +177,7 @@ export class DateField {
   readonly invalid = input(false);
   readonly disabled = input(false);
   readonly describedBy = input<string | null>(null);
+  readonly alignEnd = input(false);
   /** Primera fecha que se puede elegir en el calendario (`AAAA-MM-DD`). */
   readonly min = input<string | null>(null);
   /** Última fecha que se puede elegir en el calendario (`AAAA-MM-DD`). */
@@ -191,7 +192,7 @@ export class DateField {
   protected readonly month = signal(1);
 
   protected readonly selected = computed(() => {
-    const parsed = parseDate(this.value());
+    const parsed = parseDate(this.value(), this.minYear());
     return parsed === 'invalid' ? null : parsed;
   });
 
@@ -213,12 +214,16 @@ export class DateField {
 
   /** Lunes primero: cuántos casilleros vacíos van antes del día 1. */
   protected readonly leadingBlanks = computed(() => {
-    const weekday = new Date(Date.UTC(this.year(), this.month() - 1, 1)).getUTCDay();
+    const date = new Date(0);
+    date.setUTCFullYear(this.year(), this.month() - 1, 1);
+    const weekday = date.getUTCDay();
     return Array.from({ length: (weekday + 6) % 7 });
   });
 
   protected readonly days = computed<Day[]>(() => {
-    const count = new Date(Date.UTC(this.year(), this.month(), 0)).getUTCDate();
+    const date = new Date(0);
+    date.setUTCFullYear(this.year(), this.month(), 0);
+    const count = date.getUTCDate();
     const [min, max] = [this.min(), this.max()];
     return Array.from({ length: count }, (_, i) => {
       const iso = toIso(this.year(), this.month(), i + 1);
@@ -278,6 +283,13 @@ export class DateField {
   protected close(): void {
     this.open.set(false);
     this.host.nativeElement.querySelector('input')?.focus();
+  }
+
+  protected onEscape(event: Event): void {
+    if (this.open()) {
+      event.stopPropagation();
+      this.close();
+    }
   }
 
   protected onDocumentMouseDown(event: MouseEvent): void {

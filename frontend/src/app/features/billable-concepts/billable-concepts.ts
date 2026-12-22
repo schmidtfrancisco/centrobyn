@@ -118,6 +118,10 @@ export class BillableConcepts {
     (this.auth.user()?.roles ?? []).some((role) => role === 'ADMIN' || role === 'STAFF'),
   );
 
+  protected disciplineFor(concept: BillableConcept): Discipline | undefined {
+    return this.disciplines().find((discipline) => discipline.id === concept.group?.discipline.id);
+  }
+
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   private readonly concepts = signal<BillableConcept[]>([]);
   private readonly disciplines = signal<Discipline[]>([]);

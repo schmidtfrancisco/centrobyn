@@ -426,6 +426,7 @@
 } @else if (current?.kind === 'price' || current?.kind === 'history') {
   <app-concept-prices-dialog
     [concept]="current.concept"
+    [discipline]="disciplineFor(current.concept)"
     [initialView]="current.kind"
     [canManage]="canManage()"
     (changed)="load()"

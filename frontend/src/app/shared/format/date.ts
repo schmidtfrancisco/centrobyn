@@ -37,7 +37,7 @@ export function formatDate(iso: string): string {
  * Fecha escrita como DD/MM/AAAA → `AAAA-MM-DD`. Vacía es `null`; algo que no
  * es una fecha real (31/02/2026) es `'invalid'`.
  */
-export function parseDate(text: string): string | null | 'invalid' {
+export function parseDate(text: string, minYear = 1900): string | null | 'invalid' {
   const value = text.trim();
   if (!value) {
     return null;
@@ -47,9 +47,10 @@ export function parseDate(text: string): string | null | 'invalid' {
     return 'invalid';
   }
   const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const date = new Date(Date.UTC(year, month - 1, day));
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
   if (
-    year < 1900 ||
+    year < minYear ||
     date.getUTCFullYear() !== year ||
     date.getUTCMonth() !== month - 1 ||
     date.getUTCDate() !== day
@@ -60,7 +61,7 @@ export function parseDate(text: string): string | null | 'invalid' {
 }
 
 export function toIso(year: number, month: number, day: number): string {
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 /**

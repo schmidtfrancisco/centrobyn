@@ -1,16 +1,17 @@
 @let state = view();
 <app-modal
-  [title]="titles[state]"
-  [subtitle]="state === 'history' ? name() : null"
+  class="font-sans"
+  [title]="state === 'history' ? 'Historial — ' + name() : titles[state]"
   [icon]="icons[state]"
-  [size]="state === 'delete' ? 'confirm' : 'form'"
+  [size]="state === 'history' ? 'form' : 'confirm'"
   [iconSize]="16"
+  [roomyHeader]="true"
   (closed)="cancel()"
 >
   @if (failure(); as message) {
     <p
       role="alert"
-      class="rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+      class="rounded-md border border-danger-border bg-danger-bg px-4 py-3 text-sm text-danger"
     >
       {{ message }}
     </p>
@@ -21,85 +22,140 @@
   } @else if (history(); as data) {
     @switch (state) {
       @case ('history') {
-        @if (data.items.length) {
-          <div class="overflow-x-auto rounded-lg border">
-            <table class="w-full text-sm">
-              <thead class="table-header border-b bg-neutral-100 text-left">
-                <tr>
-                  <th scope="col" class="px-3 py-2.5">Vigencia desde</th>
-                  <th scope="col" class="px-3 py-2.5 text-right">Importe</th>
-                  <th scope="col" class="px-3 py-2.5"><span class="sr-only">Estado</span></th>
-                  @if (canChange()) {
-                    <th scope="col" class="px-3 py-2.5"><span class="sr-only">Acciones</span></th>
-                  }
-                </tr>
-              </thead>
-              <tbody class="divide-y">
-                @for (price of data.items; track price.id) {
-                  <tr [class.bg-neutral-50]="price.isCurrent">
-                    <td class="px-3 py-2.5 whitespace-nowrap">{{ formatDate(price.validFrom) }}</td>
-                    <td class="px-3 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums">
-                      {{ formatMoney(price.amount) }}
-                    </td>
-                    <td class="px-3 py-2.5">
-                      @if (price.isCurrent) {
-                        <span
-                          class="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800"
-                        >
-                          Vigente
-                        </span>
-                      }
-                    </td>
+        <div class="flex flex-col gap-3">
+          @if (data.items.length) {
+            <div class="rounded-lg border">
+              <table class="w-full text-sm">
+                <thead class="table-header h-10 border-b bg-neutral-100 text-left">
+                  <tr>
+                    <th scope="col" class="rounded-tl-lg pl-3">Vigencia desde</th>
+                    <th scope="col" class="text-right">Importe</th>
+                    <th scope="col" class="px-3 sm:w-[152px] sm:pl-8">Estado</th>
                     @if (canChange()) {
-                      <td class="px-1 py-1 text-right whitespace-nowrap">
-                        @if (price.editable) {
-                          <button
-                            type="button"
-                            [attr.aria-label]="'Editar precio del ' + formatDate(price.validFrom)"
-                            title="Editar precio"
-                            class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md hover:bg-neutral-100"
-                            (click)="open('edit', price)"
-                          >
-                            <svg lucidePencil [size]="16" aria-hidden="true"></svg>
-                          </button>
-                          <button
-                            type="button"
-                            [attr.aria-label]="'Eliminar precio del ' + formatDate(price.validFrom)"
-                            title="Eliminar precio"
-                            class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-danger hover:bg-danger-bg"
-                            (click)="open('delete', price)"
-                          >
-                            <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
-                          </button>
-                        }
-                      </td>
+                      <th scope="col" class="w-10 rounded-tr-lg">
+                        <span class="sr-only">Acciones</span>
+                      </th>
                     }
                   </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else {
-          <p class="rounded-lg border bg-neutral-50 p-5 text-center text-sm text-neutral-600">
-            Este concepto todavía no tiene precios cargados.
+                </thead>
+                <tbody class="divide-y divide-neutral-100">
+                  @for (price of data.items; track price.id) {
+                    <tr class="h-11 hover:bg-neutral-100">
+                      <td class="pl-3 whitespace-nowrap">{{ formatDate(price.validFrom) }}</td>
+                      <td class="text-right font-semibold whitespace-nowrap">
+                        {{ formatMoney(price.amount) }}
+                      </td>
+                      <td class="px-3 sm:pl-8">
+                        <span
+                          class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
+                          [class]="
+                            price.isCurrent
+                              ? 'border-success-border bg-success-bg text-success'
+                              : 'border-neutral-200 bg-neutral-100 text-neutral-600'
+                          "
+                        >
+                          @if (price.isCurrent) {
+                            <svg lucideCircleCheck [size]="14" aria-hidden="true"></svg>
+                            Vigente
+                          } @else {
+                            <svg lucideHistory [size]="14" aria-hidden="true"></svg>
+                            Anterior
+                          }
+                        </span>
+                      </td>
+                      @if (canChange()) {
+                        <td class="pr-2">
+                          @if (price.editable) {
+                            @let menuOpen = menuPriceId() === price.id;
+                            <div
+                              class="relative flex justify-end"
+                              data-price-menu
+                              (keydown.escape)="closeMenu($event, menuTrigger)"
+                            >
+                              <button
+                                #menuTrigger
+                                type="button"
+                                aria-haspopup="menu"
+                                [attr.aria-expanded]="menuOpen"
+                                [attr.aria-label]="
+                                  'Acciones del precio del ' + formatDate(price.validFrom)
+                                "
+                                class="flex size-7 cursor-pointer items-center justify-center rounded-md border text-sm font-semibold hover:border-neutral-200 hover:bg-neutral-100 hover:text-neutral-900"
+                                [class]="
+                                  menuOpen
+                                    ? 'border-neutral-200 bg-neutral-100 text-neutral-900'
+                                    : 'border-transparent text-neutral-500'
+                                "
+                                (click)="toggleMenu(price.id)"
+                              >
+                                ···
+                              </button>
+                              @if (menuOpen) {
+                                <div
+                                  appMenuPlacement
+                                  role="menu"
+                                  aria-label="Acciones del precio"
+                                  class="absolute top-[calc(100%+4px)] right-0 z-10 w-40 rounded-lg border bg-white p-1"
+                                >
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-sm hover:bg-neutral-100"
+                                    (click)="open('edit', price)"
+                                  >
+                                    <svg lucidePencil [size]="16" aria-hidden="true"></svg>
+                                    Editar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-sm text-danger hover:bg-danger-bg"
+                                    (click)="open('delete', price)"
+                                  >
+                                    <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
+                                    Eliminar
+                                  </button>
+                                </div>
+                              }
+                            </div>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="rounded-lg border bg-neutral-50 p-5 text-center text-sm text-neutral-600">
+              Este concepto todavía no tiene precios cargados.
+            </p>
+          }
+          <p class="flex items-center gap-1.5 text-xs text-neutral-500">
+            <svg lucideLock [size]="14" aria-hidden="true" class="flex-none"></svg>
+            Solo se puede editar o eliminar el precio cargado hoy.
           </p>
-        }
+        </div>
       }
       @case ('delete') {
         @if (selection(); as price) {
-          <p class="text-sm">
-            ¿Querés eliminar el precio de <strong>{{ formatMoney(price.amount) }}</strong> de
-            <strong>{{ name() }}</strong
-            >, con vigencia desde el {{ formatDate(price.validFrom) }}?
-          </p>
+          <div
+            class="flex items-center justify-between gap-4 rounded-lg border bg-neutral-50 px-4 py-3 text-sm"
+          >
+            <span>Vigente desde {{ formatDate(price.validFrom) }}</span>
+            <strong class="font-semibold">{{ formatMoney(price.amount) }}</strong>
+          </div>
           @if (price.isCurrent) {
-            <p class="rounded-lg border bg-neutral-50 p-3 text-sm">
-              @if (replacement(); as previous) {
-                Volverá a regir el precio de <strong>{{ formatMoney(previous.amount) }}</strong
-                >, con vigencia desde el {{ formatDate(previous.validFrom) }}.
-              } @else {
-                El concepto quedará sin precio.
-              }
+            <p
+              role="status"
+              class="flex items-start gap-2 rounded-md border border-info-border bg-info-bg px-4 py-3 text-sm text-pretty text-info"
+            >
+              <svg lucideInfo [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+              {{
+                replacement()
+                  ? 'Vuelve a regir el precio anterior.'
+                  : 'El concepto queda sin precio.'
+              }}
             </p>
           }
         }
@@ -107,37 +163,35 @@
       @default {
         <form
           id="concept-price-form"
-          class="flex flex-col gap-5"
+          class="flex flex-col gap-6"
           (submit)="$event.preventDefault(); save()"
           novalidate
         >
           <div class="flex flex-col gap-1.5">
             <span class="field-label">Concepto</span>
-            <p class="rounded-lg border bg-neutral-50 px-4 py-3 text-sm font-semibold">
-              {{ name() }}
-            </p>
-          </div>
-          @let suggested = suggestedPrice();
-          @if (state === 'price' && suggested !== null && canChange()) {
-            <div
-              class="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-neutral-50 p-3 text-sm"
-            >
-              <span
-                >Precio sugerido por la disciplina
-                <strong>{{ formatMoney(suggested) }}</strong></span
-              >
-              <button
-                type="button"
-                class="cursor-pointer rounded-md border bg-white px-3 py-1.5 font-semibold hover:bg-neutral-100 disabled:opacity-50"
-                [disabled]="saving()"
-                (click)="useSuggested(suggested)"
-              >
-                Usar sugerido
-              </button>
+            <div class="flex items-center gap-3 rounded-lg border bg-neutral-50 px-4 py-3">
+              @if (discipline(); as discipline) {
+                <app-discipline-icon
+                  [icon]="discipline.icon"
+                  [color]="discipline.colorHex"
+                  [size]="20"
+                />
+              } @else {
+                <svg
+                  [lucideIcon]="conceptIcons[concept().chargeType]"
+                  [size]="20"
+                  aria-hidden="true"
+                  class="flex-none"
+                ></svg>
+              }
+              <div class="min-w-0">
+                <p class="text-sm font-semibold wrap-anywhere">{{ name() }}</p>
+                <p class="text-xs text-neutral-500">{{ conceptDescription() }}</p>
+              </div>
             </div>
-          }
-          <div class="grid gap-4 sm:grid-cols-2">
-            <div class="flex flex-col gap-1.5">
+          </div>
+          <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+            <div class="flex min-w-0 flex-col gap-1.5">
               <label for="concept-price-amount" class="field-label">Importe</label>
               <div class="relative">
                 <span
@@ -151,9 +205,14 @@
                   type="text"
                   inputmode="decimal"
                   autocomplete="off"
+                  placeholder="0"
                   required
-                  class="h-10 w-full rounded-md border bg-white pr-3 pl-7 text-sm"
-                  [class.border-danger]="amountError()"
+                  class="h-10 w-full rounded-md border bg-white pr-3 pl-7 text-sm outline-none"
+                  [class]="
+                    amountError()
+                      ? 'border-danger'
+                      : 'enabled:hover:border-neutral-300 focus:border-neutral-900'
+                  "
                   [attr.aria-invalid]="amountError() ? true : null"
                   [attr.aria-describedby]="amountError() ? 'concept-price-amount-error' : null"
                   [value]="amount()"
@@ -166,22 +225,35 @@
                   {{ error }}
                 </p>
               }
+              @let suggested = suggestedPrice();
+              @if (state === 'price' && suggested !== null && canChange()) {
+                <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-neutral-500">
+                  <span>Sugerido por la disciplina: {{ formatMoney(suggested) }}</span>
+                  <button
+                    type="button"
+                    class="inline-flex cursor-pointer items-center gap-1 font-semibold text-neutral-900 underline-offset-2 hover:underline disabled:opacity-50"
+                    [disabled]="saving()"
+                    (click)="useSuggested(suggested)"
+                  >
+                    <svg lucideCornerDownLeft [size]="14" aria-hidden="true"></svg>
+                    Usar {{ formatMoney(suggested) }}
+                  </button>
+                </div>
+              }
             </div>
-            <div class="flex flex-col gap-1.5">
-              <label for="concept-price-date" class="field-label">Vigencia desde</label>
-              <input
-                #dateInput
-                id="concept-price-date"
-                type="date"
-                required
-                class="h-10 w-full rounded-md border bg-white px-3 text-sm"
-                [class.border-danger]="dateError()"
-                [attr.aria-invalid]="dateError() ? true : null"
-                [attr.aria-describedby]="dateError() ? 'concept-price-date-error' : null"
+            <div class="flex min-w-0 flex-col gap-1.5 has-[[role=dialog]]:pb-72">
+              <label for="concept-price-date" class="field-label">Fecha de vigencia</label>
+              <app-date-field
+                inputId="concept-price-date"
+                label="la fecha de vigencia"
+                min="0001-01-01"
                 [max]="today()"
+                [alignEnd]="true"
                 [value]="validFrom()"
+                (valueChange)="setDate($event)"
+                [invalid]="!!dateError()"
                 [disabled]="saving() || !canChange()"
-                (input)="setDate(dateInput.value)"
+                [describedBy]="dateError() ? 'concept-price-date-error' : null"
               />
               @if (dateError(); as error) {
                 <p id="concept-price-date-error" role="alert" class="text-xs text-danger">
@@ -193,7 +265,7 @@
           @if (zeroAmount()) {
             <p
               role="status"
-              class="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+              class="flex items-start gap-2 rounded-md border border-warning-border bg-warning-bg px-4 py-3 text-sm text-pretty text-warning"
             >
               <svg
                 lucideTriangleAlert
@@ -201,7 +273,7 @@
                 aria-hidden="true"
                 class="mt-0.5 flex-none"
               ></svg>
-              Mientras rija este precio, no se van a emitir cargos de este concepto.
+              Mientras rija este precio no se van a emitir cargos de este concepto.
             </p>
           }
         </form>
@@ -212,10 +284,11 @@
   <ng-container modal-footer>
     <button
       type="button"
-      class="h-10 rounded-md border bg-white px-4 text-sm font-semibold enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:opacity-50"
+      class="inline-flex h-10 items-center gap-2 rounded-md border bg-white px-4 text-sm font-semibold enabled:cursor-pointer enabled:hover:border-neutral-300 enabled:hover:bg-neutral-100 disabled:opacity-50"
       [disabled]="saving()"
       (click)="cancel()"
     >
+      <svg lucideX [size]="16" aria-hidden="true"></svg>
       {{ state === 'history' ? 'Cerrar' : 'Cancelar' }}
     </button>
     @if (!loading() && !history()) {
@@ -227,38 +300,31 @@
         Reintentar
       </button>
     }
-    @if (canChange() && !loading()) {
-      @switch (state) {
-        @case ('history') {
-          <button
-            type="button"
-            class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold text-white hover:bg-neutral-700"
-            (click)="open('price')"
-          >
-            <svg lucidePlus [size]="16" aria-hidden="true"></svg>
-            Cargar precio
-          </button>
-        }
-        @case ('delete') {
-          <button
-            type="button"
-            class="h-10 rounded-md border border-danger px-4 text-sm font-semibold text-danger enabled:cursor-pointer enabled:hover:bg-danger-bg disabled:opacity-50"
-            [disabled]="saving()"
-            (click)="remove()"
-          >
-            {{ saving() ? 'Eliminando…' : 'Eliminar precio' }}
-          </button>
-        }
-        @default {
-          <button
-            type="submit"
-            form="concept-price-form"
-            class="h-10 rounded-md bg-neutral-900 px-4 text-sm font-semibold text-white enabled:cursor-pointer enabled:hover:bg-neutral-700 disabled:opacity-50"
-            [disabled]="saving()"
-          >
-            {{ saving() ? 'Guardando…' : 'Guardar precio' }}
-          </button>
-        }
+    @if (canChange() && !loading() && state !== 'history') {
+      @if (state === 'delete') {
+        <button
+          type="button"
+          class="inline-flex h-10 items-center gap-2 rounded-md border border-danger px-4 text-sm font-semibold text-danger enabled:cursor-pointer enabled:hover:bg-danger-bg disabled:opacity-50"
+          [disabled]="saving()"
+          (click)="remove()"
+        >
+          <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
+          {{ saving() ? 'Eliminando…' : 'Eliminar precio' }}
+        </button>
+      } @else {
+        <button
+          type="submit"
+          form="concept-price-form"
+          class="inline-flex h-10 items-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold text-white enabled:cursor-pointer enabled:hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+          [disabled]="saving() || unchanged()"
+        >
+          @if (state === 'edit') {
+            <svg lucideSave [size]="16" aria-hidden="true"></svg>
+          } @else {
+            <svg lucideCheck [size]="16" aria-hidden="true"></svg>
+          }
+          {{ saving() ? 'Guardando…' : state === 'edit' ? 'Guardar cambios' : 'Guardar precio' }}
+        </button>
       }
     }
   </ng-container>
