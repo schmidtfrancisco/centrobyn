@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** Consulta de períodos de facturación y generación mensual de cargos. */
+/** Consulta de períodos de facturación, previa y generación mensual de cargos. */
 @RestController
 @RequestMapping(BillingPeriodController.PATH)
 public class BillingPeriodController {
@@ -37,6 +37,12 @@ public class BillingPeriodController {
             throw new ApiException(ApiExceptionHandler.validationError(List.of("year")));
         }
         return periods.findByYear(year);
+    }
+
+    /** Lo que se emitiría hoy y lo que falta para poder generar (US-43). No escribe nada. */
+    @GetMapping("/{year}/{month}/preview")
+    public BillingGenerationDtos.Preview preview(@PathVariable int year, @PathVariable int month) {
+        return generation.preview(year, month);
     }
 
     @PostMapping("/{year}/{month}/generate")

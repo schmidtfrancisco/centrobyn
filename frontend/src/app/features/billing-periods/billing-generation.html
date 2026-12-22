@@ -1,8 +1,10 @@
 @let primary =
-  'inline-flex h-9 items-center justify-center gap-2 rounded-md border border-neutral-900 bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white enabled:cursor-pointer enabled:hover:border-neutral-700 enabled:hover:bg-neutral-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+  'inline-flex h-9 items-center justify-center gap-2 rounded-md border border-neutral-900 bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white enabled:cursor-pointer enabled:hover:border-neutral-700 enabled:hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
 @let link = 'font-semibold underline underline-offset-2 hover:no-underline';
 @let errorLink =
   'inline-flex flex-none items-center gap-1.5 whitespace-nowrap text-13 font-semibold text-danger underline-offset-2 hover:underline';
+@let note = 'flex items-center gap-1.5 text-sm text-pretty text-neutral-500 tabular-nums';
+@let grid = 'grid grid-cols-[minmax(0,1fr)_110px_160px_160px] gap-x-8 px-6';
 
 <section class="flex flex-col gap-4" aria-labelledby="billing-title">
   <div class="flex items-center gap-3">
@@ -33,7 +35,21 @@
             [checked]="selection() === i"
             (change)="select(i)"
           />
-          <svg lucideCalendarDays [size]="20" aria-hidden="true"></svg>
+          @if (i === 0) {
+            <svg
+              lucideCalendarCheck
+              [size]="20"
+              [class.text-neutral-500]="selection() !== i"
+              aria-hidden="true"
+            ></svg>
+          } @else {
+            <svg
+              lucideCalendarClock
+              [size]="20"
+              [class.text-neutral-500]="selection() !== i"
+              aria-hidden="true"
+            ></svg>
+          }
           <span class="flex flex-col gap-1">
             <span
               class="subsection-title"
@@ -45,8 +61,8 @@
         </label>
       }
     </fieldset>
-    <p class="flex items-center gap-1.5 text-xs text-pretty text-neutral-500">
-      <svg lucideInfo [size]="14" class="flex-none" aria-hidden="true"></svg>
+    <p class="flex items-center gap-1.5 text-sm text-pretty text-info">
+      <svg lucideInfo [size]="16" class="flex-none" aria-hidden="true"></svg>
       <span>
         Los meses anteriores se emiten socio por socio, desde «<a
           routerLink="/cargos/emitir"
@@ -66,21 +82,27 @@
       class="animate-spin motion-reduce:animate-none"
       aria-hidden="true"
     ></svg>
-    Cargando períodos…
+    Calculando la previa…
   </p>
 } @else if (loadState() === 'error') {
   <div
     role="alert"
     class="flex items-center gap-3 rounded-lg border border-danger-border bg-danger-bg px-4 py-3 text-danger"
   >
-    {{ error() ?? 'No se pudieron cargar los períodos.' }}
+    {{ error() ?? 'No se pudo calcular la previa del período.' }}
     @if (!error()) {
       <button type="button" class="cursor-pointer" [class]="link" (click)="load()">
         Reintentar
       </button>
     }
   </div>
-} @else {
+} @else if (loadState() === 'not-found') {
+  <div
+    class="rounded-lg border border-dashed bg-white px-6 py-8 text-center text-sm text-pretty text-neutral-500"
+  >
+    El año {{ selected().year }} todavía no tiene períodos creados.
+  </div>
+} @else if (preview(); as data) {
   @if (result(); as issued) {
     <div
       role="status"
@@ -105,21 +127,74 @@
     </div>
   }
 
-  @if (missing(); as data) {
-    <div role="alert" class="overflow-hidden rounded-lg border border-danger-border bg-danger-bg">
-      <div class="flex items-start gap-2 border-b border-danger-border px-6 py-4 text-danger">
-        <svg lucideCircleX [size]="20" class="mt-0.5 flex-none" aria-hidden="true"></svg>
-        <div>
-          <h2 class="text-base font-semibold">No se generó ningún cargo</h2>
-          <p>No se puede generar este período todavía.</p>
-        </div>
+  @if (error(); as message) {
+    <div
+      role="alert"
+      class="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg px-6 py-4 text-danger"
+    >
+      <svg lucideCircleX [size]="20" class="mt-0.5 flex-none" aria-hidden="true"></svg>
+      <div>
+        <h2 class="text-base font-semibold">No se pudo terminar la generación.</h2>
+        <p>{{ message }}</p>
       </div>
-      <ul class="divide-y divide-danger-border px-6 text-neutral-900">
+    </div>
+  }
+
+  <div class="flex flex-col gap-2">
+    @if (data.period.status === 'GENERATED') {
+      <p
+        class="flex items-center gap-2 rounded-md border border-info-border bg-info-bg px-4 py-3 text-sm text-pretty text-info tabular-nums"
+      >
+        <svg lucideInfo [size]="20" class="flex-none" aria-hidden="true"></svg>
+        <span>
+          Este período ya se generó
+          @if (generatedOn(); as date) {
+            el <strong class="font-semibold">{{ date }}</strong>
+          }
+          .
+        </span>
+      </p>
+    }
+    @if (data.alreadyIssuedCount > 0) {
+      <p [class]="note">
+        <svg lucideInfo [size]="16" class="flex-none" aria-hidden="true"></svg>
+        <span>
+          Ya hay
+          <strong class="font-semibold text-neutral-900">{{ data.alreadyIssuedCount }}</strong>
+          {{ data.alreadyIssuedCount === 1 ? 'cargo emitido' : 'cargos emitidos' }}
+          {{ data.period.status === 'OPEN' ? 'por adelantado' : '' }} para este período (no
+          incluidos abajo).
+        </span>
+      </p>
+    }
+    @if (data.zeroPriceCount > 0) {
+      <p [class]="note">
+        <svg lucideInfo [size]="16" class="flex-none" aria-hidden="true"></svg>
+        <span>
+          <strong class="font-semibold text-neutral-900">{{ data.zeroPriceCount }}</strong>
+          {{ data.zeroPriceCount === 1 ? 'cargo queda' : 'cargos quedan' }}
+          sin emitir este mes porque su concepto tiene precio vigente $0.
+        </span>
+      </p>
+    }
+  </div>
+
+  @if (hasMissing()) {
+    <div role="alert" class="overflow-hidden rounded-lg border border-danger-border bg-danger-bg">
+      <h2
+        class="flex items-center gap-2 border-b border-danger-border px-6 py-4 text-base font-semibold text-danger"
+      >
+        <svg lucideCircleX [size]="20" class="flex-none" aria-hidden="true"></svg>
+        No se puede generar este período todavía
+      </h2>
+      <ul class="divide-y divide-danger-border text-sm text-neutral-700">
         @for (item of data.missingPrice; track item.conceptId) {
-          <li class="flex items-center justify-between gap-4 py-2">
-            <span
-              >«{{ item.conceptName }}» no tiene precio vigente · {{ item.affected }}
-              {{ item.affected === 1 ? 'cargo afectado' : 'cargos afectados' }}</span
+          <li class="flex items-center justify-between gap-6 px-6 py-3">
+            <span class="min-w-0 text-pretty tabular-nums"
+              >«{{ item.conceptName }}» no tiene precio vigente — afecta a
+              <strong class="font-semibold"
+                >{{ item.affected }} {{ item.affected === 1 ? 'cargo' : 'cargos' }}</strong
+              ></span
             >
             <a
               routerLink="/conceptos"
@@ -134,10 +209,12 @@
         }
         @for (item of data.missingAccount; track item.conceptId) {
           @let categoryId = accountCategories().get(item.conceptId);
-          <li class="flex items-center justify-between gap-4 py-2">
-            <span
-              >«{{ item.conceptName }}» no tiene cuenta de ingresos asignada · {{ item.affected }}
-              {{ item.affected === 1 ? 'cargo afectado' : 'cargos afectados' }}</span
+          <li class="flex items-center justify-between gap-6 px-6 py-3">
+            <span class="min-w-0 text-pretty tabular-nums"
+              >«{{ item.conceptName }}» no tiene cuenta de ingresos asignada — afecta a
+              <strong class="font-semibold"
+                >{{ item.affected }} {{ item.affected === 1 ? 'cargo' : 'cargos' }}</strong
+              ></span
             >
             <a
               [routerLink]="categoryId ? '/categorias' : '/conceptos'"
@@ -151,10 +228,14 @@
           </li>
         }
         @for (member of data.pendingReclassification; track member.memberId) {
-          <li class="flex items-center justify-between gap-4 py-2">
-            <span
-              >{{ formatMemberNumber(member.memberNumber) }} · {{ member.name }} ·
-              {{ member.age }} años · fuera del rango de edad de «{{ member.category }}»</span
+          <li class="flex items-center justify-between gap-6 px-6 py-3">
+            <span class="min-w-0 text-pretty tabular-nums"
+              ><strong class="font-semibold"
+                >{{ formatMemberNumber(member.memberNumber) }} · {{ member.name }}</strong
+              >
+              tiene {{ member.age }} años, fuera del rango de edad de su categoría «{{
+                member.category
+              }}»</span
             >
             <a
               [routerLink]="['/socios', member.memberId]"
@@ -168,10 +249,12 @@
           </li>
         }
         @for (member of data.minorsWithoutGuardian; track member.memberId) {
-          <li class="flex items-center justify-between gap-4 py-2">
-            <span
-              >{{ formatMemberNumber(member.memberNumber) }} · {{ member.name }} no tiene
-              responsable primario cargado</span
+          <li class="flex items-center justify-between gap-6 px-6 py-3">
+            <span class="min-w-0 text-pretty tabular-nums"
+              ><strong class="font-semibold"
+                >{{ formatMemberNumber(member.memberNumber) }} · {{ member.name }}</strong
+              >
+              es menor y no tiene responsable primario cargado</span
             >
             <a [routerLink]="['/socios', member.memberId]" [class]="errorLink">
               <svg lucideUserRound [size]="16" aria-hidden="true"></svg>
@@ -182,47 +265,135 @@
         }
       </ul>
     </div>
-  } @else if (error(); as message) {
-    <div
-      role="alert"
-      class="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg px-6 py-4 text-danger"
+  } @else if (data.readyToGenerate) {
+    <p
+      role="status"
+      class="flex items-center gap-2 rounded-lg border border-success-border bg-success-bg px-6 py-4 text-base font-semibold text-success"
     >
-      <svg lucideCircleX [size]="20" class="mt-0.5 flex-none" aria-hidden="true"></svg>
-      <div>
-        <h2 class="text-base font-semibold">No se pudo terminar la generación.</h2>
-        <p>{{ message }}</p>
+      <svg lucideCircleCheck [size]="20" class="flex-none" aria-hidden="true"></svg>
+      Este período está en condiciones de generarse.
+    </p>
+  }
+
+  @if (data.concepts.length) {
+    <section class="flex flex-col gap-3" aria-labelledby="concepts-title">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 id="concepts-title" class="text-base font-semibold">Detalle por concepto</h2>
+        <p class="text-sm text-neutral-500 tabular-nums">
+          {{ data.membership.count }}
+          {{ data.membership.count === 1 ? 'cuota societaria' : 'cuotas societarias' }} por
+          <strong class="font-semibold text-neutral-900">{{
+            formatMoney(data.membership.total)
+          }}</strong>
+          · {{ data.activity.count }}
+          {{ data.activity.count === 1 ? 'cargo de actividad' : 'cargos de actividad' }} por
+          <strong class="font-semibold text-neutral-900">{{
+            formatMoney(data.activity.total)
+          }}</strong>
+        </p>
       </div>
+      <div
+        class="overflow-hidden rounded-lg border bg-white"
+        role="table"
+        aria-label="Detalle por concepto"
+      >
+        <div
+          role="row"
+          class="h-10 items-center border-b bg-neutral-100 table-header"
+          [class]="grid"
+        >
+          <span role="columnheader">Concepto</span>
+          <span role="columnheader" class="text-right">Cantidad</span>
+          <span role="columnheader" class="text-right">Importe unitario</span>
+          <span role="columnheader" class="text-right">Subtotal</span>
+        </div>
+        @for (section of sections(); track section.key; let first = $first) {
+          <div role="rowgroup">
+            <div
+              role="row"
+              class="flex items-center justify-between gap-4 border-b bg-neutral-50 px-6 py-3"
+              [class.border-t]="!first"
+            >
+              <span
+                role="rowheader"
+                class="flex items-center gap-2 text-xs font-semibold tracking-caps uppercase"
+              >
+                @if (section.key === 'membership') {
+                  <svg lucideIdCard [size]="16" class="text-neutral-600" aria-hidden="true"></svg>
+                } @else if (section.icon; as icon) {
+                  <app-discipline-icon [icon]="icon.key" [color]="icon.color" />
+                }
+                {{ section.title }}
+              </span>
+              <span role="cell" class="text-sm font-semibold tabular-nums">{{
+                formatMoney(section.total)
+              }}</span>
+            </div>
+            @for (concept of section.concepts; track concept.conceptId; let last = $last) {
+              <div
+                role="row"
+                class="py-3 text-sm"
+                [class]="grid"
+                [class.border-b]="!last"
+                [class.border-neutral-100]="!last"
+              >
+                <span role="cell" class="min-w-0 font-semibold text-pretty">{{
+                  concept.conceptName
+                }}</span>
+                <span role="cell" class="text-right text-neutral-700 tabular-nums">{{
+                  concept.count
+                }}</span>
+                <span role="cell" class="text-right text-neutral-700 tabular-nums">{{
+                  formatMoney(concept.unitAmount)
+                }}</span>
+                <span role="cell" class="text-right tabular-nums">{{
+                  formatMoney(concept.total)
+                }}</span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </section>
+  } @else {
+    <div
+      class="rounded-lg border border-dashed bg-white px-6 py-8 text-center text-sm text-pretty text-neutral-500"
+    >
+      No hay cargos pendientes de emitir para este período.
     </div>
   }
 
-  @if (period(); as billingPeriod) {
-    @if (billingPeriod.status === 'GENERATED') {
-      <p
-        class="flex items-center gap-2 rounded-md border border-info-border bg-info-bg px-4 py-3 text-info"
-      >
-        <svg lucideInfo [size]="20" class="flex-none" aria-hidden="true"></svg>
-        <span>
-          Este período ya se generó
-          @if (generatedOn(); as date) {
-            el <strong class="font-semibold">{{ date }}</strong>
+  @if (data.period.status === 'OPEN') {
+    @if (canGenerate()) {
+      <div class="flex items-center gap-4">
+        <button
+          type="button"
+          [class]="primary"
+          [disabled]="!data.readyToGenerate || checking()"
+          (click)="askConfirmation()"
+        >
+          @if (checking()) {
+            <svg
+              lucideLoaderCircle
+              [size]="16"
+              class="animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            ></svg>
+          } @else {
+            <svg lucideCalendarPlus [size]="16" aria-hidden="true"></svg>
           }
-          .
-        </span>
-      </p>
-    } @else if (canGenerate()) {
-      <div>
-        <button type="button" [class]="primary" (click)="confirmation.set(true)">
-          <svg lucideCalendarPlus [size]="16" aria-hidden="true"></svg>
           Generar cargos del período
         </button>
+        @if (!data.readyToGenerate) {
+          <p class="flex items-center gap-1.5 text-sm text-neutral-500">
+            <svg lucideInfo [size]="16" class="flex-none" aria-hidden="true"></svg>
+            Resolvé los faltantes para poder generar.
+          </p>
+        }
       </div>
     } @else {
       <p class="text-neutral-500">Solo la secretaría y la administración pueden generar cargos.</p>
     }
-  } @else {
-    <div class="rounded-lg border border-dashed bg-white px-6 py-8 text-center text-neutral-500">
-      {{ missingPeriodMessage() }}
-    </div>
   }
 }
 
@@ -233,14 +404,18 @@
     [icon]="generationIcon"
     (closed)="closeConfirmation()"
   >
-    <p class="text-pretty text-neutral-700">
-      Se emiten los cargos del período y queda marcado como generado. Si falta algún dato, no se
-      emite ninguno.
+    <p class="text-pretty text-neutral-700 tabular-nums">
+      @if (toIssue().count === 1) {
+        Se va a emitir 1 cargo por un total de {{ formatMoney(toIssue().total) }}.
+      } @else {
+        Se van a emitir {{ toIssue().count }} cargos por un total de
+        {{ formatMoney(toIssue().total) }}.
+      }
     </p>
     <ng-container modal-footer>
       <button
         type="button"
-        class="h-9 rounded-md border bg-white px-4 font-semibold enabled:cursor-pointer enabled:hover:border-neutral-300 disabled:opacity-50"
+        class="h-9 rounded-md border bg-white px-4 font-semibold enabled:cursor-pointer enabled:hover:border-neutral-900 enabled:hover:bg-neutral-100 disabled:opacity-50"
         [disabled]="generating()"
         (click)="closeConfirmation()"
       >

@@ -98,6 +98,15 @@ class BillingGenerationRepository {
                 });
     }
 
+    /** Los cargos de cuota y de actividad del período que siguen en pie: los anulados no cuentan. */
+    long countIssued(int periodId) {
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM charges
+                WHERE billing_period_id = :periodId AND status <> 'CANCELLED'
+                    AND charge_type IN ('MEMBERSHIP', 'ACTIVITY')
+                """, Map.of("periodId", periodId), Long.class);
+    }
+
     record BillingMember(int id, int number, String name, int personId, LocalDate birthDate, Integer guardianId,
                          String category, boolean categoryOverridden, Integer minAge, Integer maxAge) {
     }

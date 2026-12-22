@@ -44,6 +44,11 @@ public class BillingPeriodRepository {
         return jdbc.query(BY_YEAR, Map.of("year", year), PERIOD);
     }
 
+    public Optional<BillingPeriodResponse> find(int year, int month) {
+        return jdbc.query(SELECT.formatted("year = :year AND month = :month"),
+                Map.of("year", year, "month", month), PERIOD).stream().findFirst();
+    }
+
     public Optional<BillingPeriodResponse> findForUpdate(int year, int month) {
         return jdbc.query(SELECT.formatted("year = :year AND month = :month") + " FOR UPDATE",
                 Map.of("year", year, "month", month), PERIOD).stream().findFirst();

@@ -163,6 +163,9 @@ public class SecurityConfig {
                         // Inscripciones (US-29 y US-30): secretaría y administrador.
                         .requestMatchers(enrollments, enrollments + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
+                        // Previa de la generación del mes (US-43): secretaría y administrador.
+                        .requestMatchers(HttpMethod.GET, billingPeriods + "/*/*/preview")
+                                .hasAnyRole("ADMIN", "STAFF")
                         // Períodos de facturación (US-48): secretaría y administrador. El contador
                         // los ve, para filtrar los cargos (US-45).
                         .requestMatchers(HttpMethod.GET, billingPeriods, billingPeriods + "/**")
