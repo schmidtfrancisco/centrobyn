@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthService, CurrentUser, UserRole } from '../../core/auth/auth.service';
 import { MemberCategories } from './member-categories';
 import { MemberCategory } from './member-categories.service';
@@ -96,6 +97,26 @@ describe('MemberCategories', () => {
       'a[aria-label="Ver conceptos y precios de Cadete"]',
     ) as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe('/conceptos?categoria=7');
+  });
+
+  it('abre el editor de la categoría indicada por Facturación', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'categorias', component: MemberCategories }]),
+        { provide: AuthService, useValue: { user: signal({ roles: ['ADMIN'] }) } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create('/categorias?editar=7');
+    http.expectOne('/api/member-categories').flush([memberCategory({ id: 7 })]);
+    await new Promise((resolve) => setTimeout(resolve));
+    await harness.fixture.whenStable();
+    http.expectOne('/api/accounts').flush([]);
+    await harness.fixture.whenStable();
+    const dialog = harness.routeNativeElement?.querySelector('[role="dialog"]');
+    expect(dialog?.getAttribute('aria-label')).toBe('Editar categoría');
   });
 
   it('el administrador puede crear, editar y ve desactivar en una categoría activa', async () => {

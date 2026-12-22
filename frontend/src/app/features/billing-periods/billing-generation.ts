@@ -1,12 +1,17 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
+  LucideArrowRight,
   LucideCalendarDays,
   LucideCalendarPlus,
+  LucideChevronRight,
   LucideCircleCheck,
   LucideCircleX,
   LucideInfo,
   LucideLoaderCircle,
+  LucidePencil,
+  LucideTags,
+  LucideUserRound,
 } from '@lucide/angular';
 import { asProblem } from '../../core/api/api-problem';
 import { AuthService } from '../../core/auth/auth.service';
@@ -14,6 +19,7 @@ import { formatDateTime, monthName, todayIso } from '../../shared/format/date';
 import { formatMoney } from '../../shared/format/money';
 import { formatMemberNumber } from '../../shared/format/person';
 import { Modal } from '../../shared/modal/modal';
+import { BillableConceptsService } from '../billable-concepts/billable-concepts.service';
 import { FORBIDDEN } from '../charges/charge-issue-messages';
 import { BillingPeriod, ChargeIssueService } from '../charges/charge-issue.service';
 import {
@@ -27,18 +33,24 @@ import {
   imports: [
     RouterLink,
     Modal,
+    LucideArrowRight,
     LucideCalendarDays,
     LucideCalendarPlus,
+    LucideChevronRight,
     LucideCircleCheck,
     LucideCircleX,
     LucideInfo,
     LucideLoaderCircle,
+    LucidePencil,
+    LucideTags,
+    LucideUserRound,
   ],
   host: { class: 'flex flex-col gap-6' },
   templateUrl: './billing-generation.html',
 })
 export class BillingGeneration {
   private readonly api = inject(BillingGenerationService);
+  private readonly conceptsApi = inject(BillableConceptsService);
   private readonly periodsApi = inject(ChargeIssueService);
   private readonly auth = inject(AuthService);
   protected readonly generationIcon = LucideCalendarPlus;
@@ -57,6 +69,7 @@ export class BillingGeneration {
   protected readonly generating = signal(false);
   protected readonly result = signal<GenerationResult | null>(null);
   protected readonly missing = signal<MissingBillingData | null>(null);
+  protected readonly accountCategories = signal<ReadonlyMap<number, number>>(new Map());
   protected readonly error = signal<string | null>(null);
   protected readonly canGenerate = computed(() =>
     this.auth.user()?.roles.some((role) => role === 'ADMIN' || role === 'STAFF'),
@@ -117,9 +130,21 @@ export class BillingGeneration {
     } catch (error) {
       const problem = asProblem(error);
       switch (problem?.code) {
-        case 'MISSING_BILLING_DATA':
-          this.missing.set(problem.details as unknown as MissingBillingData);
+        case 'MISSING_BILLING_DATA': {
+          const missing = problem.details as unknown as MissingBillingData;
+          if (missing.missingAccount.length) {
+            const concepts = await this.conceptsApi.list().catch(() => []);
+            this.accountCategories.set(
+              new Map(
+                concepts.flatMap(({ id, chargeType, category }) =>
+                  chargeType === 'MEMBERSHIP' && category ? [[id, category.id] as const] : [],
+                ),
+              ),
+            );
+          }
+          this.missing.set(missing);
           break;
+        }
         case 'PERIOD_ALREADY_GENERATED': {
           const generatedAt = problem.details?.['generatedAt'];
           this.replacePeriod({

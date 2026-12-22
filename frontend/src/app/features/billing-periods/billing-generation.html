@@ -1,6 +1,8 @@
 @let primary =
   'inline-flex h-9 items-center justify-center gap-2 rounded-md border border-neutral-900 bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white enabled:cursor-pointer enabled:hover:border-neutral-700 enabled:hover:bg-neutral-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
 @let link = 'font-semibold underline underline-offset-2 hover:no-underline';
+@let errorLink =
+  'inline-flex flex-none items-center gap-1.5 whitespace-nowrap text-13 font-semibold text-danger underline-offset-2 hover:underline';
 
 <section class="flex flex-col gap-4" aria-labelledby="billing-title">
   <div class="flex items-center gap-3">
@@ -85,16 +87,21 @@
       class="flex items-center gap-2 rounded-lg border border-success-border bg-success-bg px-6 py-4 text-base font-semibold text-success"
     >
       <svg lucideCircleCheck [size]="20" class="flex-none" aria-hidden="true"></svg>
-      <span>
+      <span class="min-w-0 flex-1">
         @if (issued.issued === 1) {
           Se emitió 1 cargo por {{ formatMoney(issued.totalAmount) }}.
         } @else {
           Se emitieron {{ issued.issued }} cargos por {{ formatMoney(issued.totalAmount) }}.
         }
-        <a routerLink="/cargos" [queryParams]="{ periodos: issued.period.id }" [class]="link">
-          Ver cargos del período
-        </a>
       </span>
+      <a
+        routerLink="/cargos"
+        [queryParams]="{ periodos: issued.period.id }"
+        class="inline-flex flex-none items-center gap-1 whitespace-nowrap text-sm font-semibold underline-offset-2 hover:underline"
+      >
+        Ver cargos del período
+        <svg lucideChevronRight [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+      </a>
     </div>
   }
 
@@ -117,25 +124,30 @@
             <a
               routerLink="/conceptos"
               [queryParams]="{ concepto: item.conceptId }"
-              class="text-danger"
-              [class]="link"
-              >Corregir</a
+              [class]="errorLink"
             >
+              <svg lucidePencil [size]="16" aria-hidden="true"></svg>
+              <span>Corregir</span>
+              <svg lucideArrowRight [size]="16" aria-hidden="true"></svg>
+            </a>
           </li>
         }
         @for (item of data.missingAccount; track item.conceptId) {
+          @let categoryId = accountCategories().get(item.conceptId);
           <li class="flex items-center justify-between gap-4 py-2">
             <span
               >«{{ item.conceptName }}» no tiene cuenta de ingresos asignada · {{ item.affected }}
               {{ item.affected === 1 ? 'cargo afectado' : 'cargos afectados' }}</span
             >
             <a
-              routerLink="/conceptos"
-              [queryParams]="{ concepto: item.conceptId }"
-              class="text-danger"
-              [class]="link"
-              >Corregir</a
+              [routerLink]="categoryId ? '/categorias' : '/conceptos'"
+              [queryParams]="categoryId ? { editar: categoryId } : { concepto: item.conceptId }"
+              [class]="errorLink"
             >
+              <svg lucidePencil [size]="16" aria-hidden="true"></svg>
+              <span>Corregir</span>
+              <svg lucideArrowRight [size]="16" aria-hidden="true"></svg>
+            </a>
           </li>
         }
         @for (member of data.pendingReclassification; track member.memberId) {
@@ -144,9 +156,15 @@
               >{{ formatMemberNumber(member.memberNumber) }} · {{ member.name }} ·
               {{ member.age }} años · fuera del rango de edad de «{{ member.category }}»</span
             >
-            <a [routerLink]="['/socios', member.memberId]" class="text-danger" [class]="link"
-              >Ver ficha</a
+            <a
+              [routerLink]="['/socios', member.memberId]"
+              [queryParams]="{ solapa: 'acciones' }"
+              [class]="errorLink"
             >
+              <svg lucideTags [size]="16" aria-hidden="true"></svg>
+              <span>Reclasificar</span>
+              <svg lucideArrowRight [size]="16" aria-hidden="true"></svg>
+            </a>
           </li>
         }
         @for (member of data.minorsWithoutGuardian; track member.memberId) {
@@ -155,9 +173,11 @@
               >{{ formatMemberNumber(member.memberNumber) }} · {{ member.name }} no tiene
               responsable primario cargado</span
             >
-            <a [routerLink]="['/socios', member.memberId]" class="text-danger" [class]="link"
-              >Ver ficha</a
-            >
+            <a [routerLink]="['/socios', member.memberId]" [class]="errorLink">
+              <svg lucideUserRound [size]="16" aria-hidden="true"></svg>
+              <span>Ver ficha</span>
+              <svg lucideArrowRight [size]="16" aria-hidden="true"></svg>
+            </a>
           </li>
         }
       </ul>

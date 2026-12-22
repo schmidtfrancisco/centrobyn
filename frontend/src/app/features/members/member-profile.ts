@@ -179,11 +179,11 @@ export class MemberProfilePage {
 
   constructor() {
     // De la ficha de un socio se pasa a la de otro de su grupo sin salir de la pantalla.
-    inject(ActivatedRoute)
-      .paramMap.pipe(takeUntilDestroyed())
+    const route = inject(ActivatedRoute);
+    route.paramMap.pipe(takeUntilDestroyed())
       .subscribe((params) => {
         this.memberId = params.get('id') ?? '';
-        this.tab.set('data');
+        this.tab.set(route.snapshot.queryParamMap.get('solapa') === 'acciones' ? 'actions' : 'data');
         this.dialog.set(null);
         void this.load();
       });

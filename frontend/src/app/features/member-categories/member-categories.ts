@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   LucideCircleCheck,
   LucideCircleX,
@@ -52,6 +52,7 @@ type Dialog = { kind: 'create' } | { kind: 'edit'; category: MemberCategory };
 export class MemberCategories {
   private readonly api = inject(MemberCategoriesService);
   private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly formatMoney = formatMoney;
   protected readonly formatAgeRange = formatAgeRange;
@@ -73,6 +74,11 @@ export class MemberCategories {
   protected async load(): Promise<void> {
     try {
       this.categories.set(await this.api.list());
+      if (this.status() !== 'ready' && this.canManage()) {
+        const id = Number(this.route.snapshot.queryParamMap.get('editar'));
+        const category = this.categories().find((item) => item.id === id);
+        if (category) this.open({ kind: 'edit', category });
+      }
       this.status.set('ready');
     } catch {
       if (this.status() !== 'ready') {

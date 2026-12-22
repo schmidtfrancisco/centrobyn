@@ -66,7 +66,7 @@ describe('MemberProfilePage', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
 
-  async function open(): Promise<void> {
+  async function open(url = '/socios/5'): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -78,7 +78,7 @@ describe('MemberProfilePage', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    harness = await RouterTestingHarness.create('/socios/5');
+    harness = await RouterTestingHarness.create(url);
   }
 
   async function render(
@@ -128,6 +128,18 @@ describe('MemberProfilePage', () => {
     Array.from(root.querySelectorAll<HTMLElement>('a, button')).find((e) =>
       clean(e).startsWith(label),
     );
+
+  it('abre la solapa Acciones desde el enlace de reclasificación', async () => {
+    await open('/socios/5?solapa=acciones');
+    http.expectOne('/api/members/5').flush(profile());
+    await settle();
+    flushActiveEnrollments(5);
+    await settle();
+
+    expect(tabs().find((tab) => tab.getAttribute('aria-selected') === 'true')?.textContent)
+      .toContain('Acciones');
+    expect(find(panel(), 'Cambiar categoría')).toBeTruthy();
+  });
 
   async function openTab(label: string): Promise<void> {
     tabs()

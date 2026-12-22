@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService, UserRole } from '../../core/auth/auth.service';
+import { activityConcept, membershipConcept } from '../billable-concepts/testing';
 import { BillingPeriod } from '../charges/charge-issue.service';
 import { BillingGeneration } from './billing-generation';
 
@@ -91,7 +92,9 @@ describe('BillingGeneration', () => {
     await settle();
 
     expect(page.querySelector('[role="status"]')?.textContent).toContain('47 cargos por $612.500');
-    expect(page.querySelector('a[href="/cargos?periodos=12"]')).not.toBeNull();
+    const chargesLink = page.querySelector('a[href="/cargos?periodos=12"]');
+    expect(chargesLink?.parentElement?.getAttribute('role')).toBe('status');
+    expect(chargesLink?.querySelector('svg')).not.toBeNull();
     expect(page.textContent).toContain('22/12/2026 a las 22:15');
     expect(button('Generar cargos del período')).toBeUndefined();
   });
@@ -103,7 +106,10 @@ describe('BillingGeneration', () => {
         code: 'MISSING_BILLING_DATA',
         details: {
           missingPrice: [{ conceptId: 1, conceptName: 'Cuota societaria - Cadete', affected: 2 }],
-          missingAccount: [{ conceptId: 2, conceptName: 'Vóley - Escuela', affected: 1 }],
+          missingAccount: [
+            { conceptId: 2, conceptName: 'Vóley - Escuela', affected: 1 },
+            { conceptId: 7, conceptName: 'Cuota societaria - Cadete', affected: 2 },
+          ],
           minorsWithoutGuardian: [{ memberId: 3, memberNumber: 34, name: 'Pérez, Luz' }],
           pendingReclassification: [
             { memberId: 4, memberNumber: 54, name: 'Gómez, Juan', category: 'Cadete', age: 18 },
@@ -113,13 +119,29 @@ describe('BillingGeneration', () => {
       { status: 409, statusText: 'Conflict' },
     );
     await settle();
+    http
+      .expectOne('/api/billable-concepts')
+      .flush([
+        activityConcept({ id: 2 }),
+        membershipConcept({ id: 7, category: { id: 12, name: 'Cadete' } }),
+      ]);
+    await settle();
     const alert = page.querySelector('[role="alert"]')!;
     expect(alert.textContent).toContain('No se generó ningún cargo');
     expect(alert.textContent).toContain('2 cargos afectados');
     expect(alert.textContent).toContain('cuenta de ingresos asignada');
     expect(alert.textContent).toContain('responsable primario');
     expect(alert.textContent).toContain('18 años');
-    expect(alert.querySelector('a[href="/socios/3"]')).not.toBeNull();
+    const links = Array.from(alert.querySelectorAll('a'));
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/conceptos?concepto=1',
+      '/conceptos?concepto=2',
+      '/categorias?editar=12',
+      '/socios/4?solapa=acciones',
+      '/socios/3',
+    ]);
+    expect(links.every((link) => link.querySelectorAll('svg').length === 2)).toBe(true);
+    expect(links[3].textContent).toContain('Reclasificar');
     expect(button('Generar cargos del período')?.disabled).toBe(false);
   });
 

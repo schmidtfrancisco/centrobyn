@@ -172,8 +172,8 @@ describe('Charges', () => {
       'Actividades · Vóley $1.000',
     ]);
     expect(all('charge').map(text)).toEqual([
-      'Ferreyra, TomásAgo 2026 Categoría Cadete $62.000 10/08/2026 Pendiente 01/08/2026 ···',
-      'Ferreyra, TomásAgo 2026 Sub-14 - Media cuota $1.000 10/08/2026 Pendiente 01/08/2026 ···',
+      'Ferreyra, TomásAgo 2026 Cuota societaria - Cadete $62.000 10/08/2026 Pendiente 01/08/2026 ···',
+      'Ferreyra, TomásAgo 2026 Vóley - Sub-14 - Media cuota $1.000 10/08/2026 Pendiente 01/08/2026 ···',
     ]);
     expect(text(all('total-amount')[0])).toBe('Total · sin anulados $63.000');
     expect(text(all('total-count')[0])).toBe('Cargos · sin anulados 2');

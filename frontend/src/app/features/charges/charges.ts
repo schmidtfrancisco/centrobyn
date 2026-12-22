@@ -513,16 +513,7 @@ export class Charges implements OnDestroy {
 
   // ---- Filas -------------------------------------------------------------
 
-  /** Lo que decía al emitirse, sin el período ni lo que ya dice el título de la agrupación. */
-  protected concept(charge: Charge): string {
-    const concept = chargeConcept(charge);
-    const { chargeType, discipline } = charge.group;
-    if (chargeType === 'MEMBERSHIP') {
-      return concept.replace(/^Cuota societaria - /, 'Categoría ');
-    }
-    const prefix = `${discipline?.name} - `;
-    return discipline && concept.startsWith(prefix) ? concept.slice(prefix.length) : concept;
-  }
+  protected readonly concept = chargeConcept;
 
   /**
    * A nombre de quién quedó, si no es el propio socio. Se comparan los nombres
