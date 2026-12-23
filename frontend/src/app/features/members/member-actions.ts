@@ -47,7 +47,7 @@ export function memberActions(member: MemberProfile): MemberAction[] {
   const actions: MemberAction[] = [
     {
       id: 'pay',
-      label: 'Registrar pago',
+      label: 'Registrar cobro',
       icon: LucideBanknote,
       hint: 'Cobranza en mostrador',
       tone: 'primary',

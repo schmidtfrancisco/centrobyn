@@ -84,7 +84,7 @@ const featureRoutes: Routes = [
   {
     // Con `?socio=` (desde la ficha) el socio viene elegido.
     path: 'cobros/nuevo',
-    title: `Registrar pago · ${APP_NAME}`,
+    title: `Registrar cobro · ${APP_NAME}`,
     loadComponent: () =>
       import('./features/payments/payment-register').then((m) => m.PaymentRegister),
   },

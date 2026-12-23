@@ -48,7 +48,7 @@ function longDate(date: Date): string {
           routerLink="/cobros/nuevo"
           class="flex flex-col gap-1 rounded-lg border border-neutral-300 bg-white p-4 font-semibold hover:border-neutral-900 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          Registrar pago
+          Registrar cobro
           <span class="text-xs font-normal text-neutral-500">Cobranza en mostrador</span>
         </a>
         <a

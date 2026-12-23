@@ -337,11 +337,11 @@ describe('MemberProfilePage', () => {
 
   it('ofrece todas las acciones de un socio activo', async () => {
     await render(profile());
-    expect(find(header(), 'Registrar pago')).toBeTruthy();
+    expect(find(header(), 'Registrar cobro')).toBeTruthy();
     expect(find(header(), 'Editar')).toBeTruthy();
     await openTab('Acciones');
     expect(actionLabels()).toEqual([
-      'Registrar pago',
+      'Registrar cobro',
       'Inscribir a una actividad',
       'Editar',
       'Cambiar categoría',
@@ -367,7 +367,7 @@ describe('MemberProfilePage', () => {
       expect(clean(el())).not.toContain('Dar de baja');
     }
     expect(actionLabels()).toEqual([
-      'Registrar pago',
+      'Registrar cobro',
       'Editar',
       'Cambiar categoría',
       'Ver historial',
@@ -378,8 +378,8 @@ describe('MemberProfilePage', () => {
   it('registrar un pago lleva a la cobranza con el socio cargado', async () => {
     await render(profile());
     await openTab('Acciones');
-    expect(find(panel(), 'Registrar pago')!.getAttribute('href')).toBe('/cobros/nuevo?socio=5');
-    find(header(), 'Registrar pago')!.click();
+    expect(find(panel(), 'Registrar cobro')!.getAttribute('href')).toBe('/cobros/nuevo?socio=5');
+    find(header(), 'Registrar cobro')!.click();
     await settle();
     expect(TestBed.inject(Router).url).toBe('/cobros/nuevo?socio=5');
   });
@@ -410,7 +410,7 @@ describe('MemberProfilePage', () => {
     await openTab('Actividades');
     expect(header().hasAttribute('inert')).toBe(true);
     expect(compactHeader().hasAttribute('inert')).toBe(false);
-    expect(find(compactHeader(), 'Registrar pago')).toBeTruthy();
+    expect(find(compactHeader(), 'Registrar cobro')).toBeTruthy();
 
     await openTab('Acciones');
     expect(header().hasAttribute('inert')).toBe(false);
