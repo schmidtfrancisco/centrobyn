@@ -21,10 +21,15 @@ import {
       type="button"
       id="financial-account-select"
       aria-haspopup="listbox"
+      [disabled]="disabled()"
       [attr.aria-labelledby]="labelId() + ' financial-account-select'"
-      [attr.aria-expanded]="open()"
-      class="flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md border bg-white px-3 text-left text-sm outline-none focus-visible:border-neutral-900"
-      [class]="open() ? 'border-neutral-900' : 'border-neutral-200 hover:border-neutral-300'"
+      [attr.aria-expanded]="open() && !disabled()"
+      class="flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md border bg-white px-3 text-left text-sm outline-none focus-visible:border-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-400"
+      [class]="
+        open() && !disabled()
+          ? 'border-neutral-900'
+          : 'border-neutral-200 enabled:hover:border-neutral-300'
+      "
       (click)="toggle()"
       (keydown)="onKey($event)"
     >
@@ -51,7 +56,7 @@ import {
       ></svg>
     </button>
 
-    @if (open()) {
+    @if (open() && !disabled()) {
       <div
         role="listbox"
         [attr.aria-labelledby]="labelId()"
@@ -127,6 +132,7 @@ export class FinancialAccountSelect {
   readonly status = input.required<'loading' | 'ready' | 'error'>();
   readonly value = input.required<number | null>();
   readonly labelId = input.required<string>();
+  readonly disabled = input(false);
 
   readonly changed = output<number>();
   readonly retry = output<void>();

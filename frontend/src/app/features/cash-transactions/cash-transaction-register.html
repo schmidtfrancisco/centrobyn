@@ -1,0 +1,304 @@
+﻿<header class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <div class="flex items-center gap-3">
+    <span class="grid size-11 shrink-0 place-items-center rounded-full bg-neutral-100">
+      @if (isExpense) {
+        <svg lucideArrowUpRight [size]="24" aria-hidden="true"></svg>
+      } @else {
+        <svg lucideArrowDownLeft [size]="24" aria-hidden="true"></svg>
+      }
+    </span>
+    <h1 class="text-2xl font-semibold tracking-tight">{{ title }}</h1>
+  </div>
+  <a routerLink="/movimientos" [class]="secondaryButton">
+    <svg lucideScrollText [size]="16" aria-hidden="true"></svg>
+    Ver movimientos
+  </a>
+</header>
+
+@if (!canRegister()) {
+  <p role="alert" class="text-sm text-danger">No tenés permiso para registrar movimientos.</p>
+} @else if (saved(); as movement) {
+  <section
+    class="mx-auto flex w-full max-w-[47.5rem] flex-col items-center gap-2 rounded-lg border bg-white p-8 text-center"
+  >
+    <span class="mb-2 grid size-11 place-items-center rounded-full bg-success-bg text-success">
+      <svg lucideCircleCheck [size]="24" aria-hidden="true"></svg>
+    </span>
+    <h2 role="status" class="text-xl font-semibold">
+      {{ isExpense ? 'Pago registrado' : 'Ingreso registrado' }}
+    </h2>
+    <p class="text-sm text-neutral-500 tabular-nums">
+      @if (movement.thirdParty?.legalName || movement.thirdPartyName; as name) {
+        {{ name }} ·
+      }
+      {{ formatMoney(movement.amount) }} · {{ movement.paymentMethod.name }} ·
+      {{ formatDate(movement.date) }}
+    </p>
+    <div class="mt-4 flex flex-wrap justify-center gap-3">
+      <a routerLink="/movimientos" [class]="secondaryButton">
+        <svg lucideScrollText [size]="16" aria-hidden="true"></svg>
+        Ver movimientos
+      </a>
+      <button type="button" [class]="primaryButton" (click)="registerAnother()">
+        <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+        Registrar otro {{ noun }}
+      </button>
+    </div>
+  </section>
+} @else {
+  <form
+    class="mx-auto flex w-full max-w-[47.5rem] flex-col gap-6"
+    (submit)="register($event)"
+    novalidate
+  >
+    @if (status() === 'error') {
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-white p-3 text-sm"
+      >
+        <p role="alert" class="text-danger">No pudimos cargar las cuentas ni los medios de pago.</p>
+        <button type="button" [class]="secondaryButton" (click)="loadOptions()">Reintentar</button>
+      </div>
+    } @else if (status() === 'loading') {
+      <p role="status" class="text-sm text-neutral-500">Cargando cuentas y medios de pago…</p>
+    }
+    <fieldset
+      [disabled]="saving()"
+      class="flex min-w-0 flex-col gap-6 rounded-lg border bg-white p-4 sm:p-8"
+    >
+      <div class="grid gap-x-6 gap-y-4 sm:grid-cols-[12.5rem_minmax(0,1fr)]">
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <label class="field-label" for="cash-date">Fecha</label>
+          <app-date-field
+            inputId="cash-date"
+            [max]="today()"
+            [(value)]="dateText"
+            [invalid]="!!dateError()"
+            [describedBy]="dateError() ? 'cash-date-error' : null"
+            [disabled]="saving()"
+          />
+          @if (dateError()) {
+            <p
+              id="cash-date-error"
+              role="alert"
+              class="flex items-start gap-1.5 text-xs text-danger"
+            >
+              <svg lucideCircleX [size]="14" aria-hidden="true"></svg>{{ dateError() }}
+            </p>
+          }
+        </div>
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <label class="field-label" for="cash-description">Descripción</label>
+          <input
+            #descriptionField
+            id="cash-description"
+            maxlength="200"
+            required
+            class="cash-input"
+            [value]="description()"
+            (input)="description.set(descriptionField.value)"
+          />
+        </div>
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <label class="field-label" for="cash-amount">Importe</label>
+          <div class="relative">
+            <span
+              aria-hidden="true"
+              class="pointer-events-none absolute left-3 top-2.5 text-sm text-neutral-500"
+              >$</span
+            >
+            <input
+              #amountField
+              id="cash-amount"
+              inputmode="decimal"
+              required
+              [class.border-danger]="!!amountError()"
+              class="cash-input pl-7 tabular-nums"
+              [attr.aria-invalid]="!!amountError() || null"
+              [attr.aria-describedby]="amountError() ? 'cash-amount-error' : null"
+              [value]="amountText()"
+              (input)="amountText.set(amountField.value)"
+              (blur)="formatEnteredAmount()"
+            />
+          </div>
+          @if (amountError()) {
+            <p
+              id="cash-amount-error"
+              role="alert"
+              class="flex items-start gap-1.5 text-xs text-danger"
+            >
+              <svg lucideCircleX [size]="14" aria-hidden="true"></svg>{{ amountError() }}
+            </p>
+          }
+        </div>
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <span id="cash-plan-label" class="field-label">Cuenta del plan</span>
+          <app-income-account-select
+            labelId="cash-plan-label"
+            placeholder="Elegir cuenta"
+            [accountType]="direction"
+            [allowNone]="false"
+            [openBelow]="true"
+            [accounts]="accounts()"
+            [status]="status()"
+            [selected]="resultAccount()"
+            [disabled]="status() !== 'ready' || saving()"
+            emptyMessage="No hay cuentas activas e imputables de este tipo."
+            (chosen)="resultAccountId.set($event)"
+          />
+          <p class="text-xs text-neutral-500">
+            Solo cuentas de tipo {{ isExpense ? 'Gasto' : 'Ingreso' }}.
+          </p>
+        </div>
+      </div>
+
+      <div class="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <label class="field-label" for="cash-method">Medio de pago</label>
+          <select
+            #methodField
+            id="cash-method"
+            required
+            [value]="methodKey()"
+            (change)="methodChanged(methodField.value)"
+            [disabled]="status() !== 'ready'"
+            class="cash-input"
+          >
+            <option value="" disabled>Elegir medio de pago</option>
+            @for (method of methods(); track method.id) {
+              <option [value]="method.id">
+                {{
+                  isExpense && method.financialAccountType === 'CHECKS'
+                    ? 'Cheque de terceros (entrega desde cartera)'
+                    : method.name
+                }}
+              </option>
+            }
+            @if (isExpense) {
+              <option value="own-check">Cheque propio</option>
+            }
+          </select>
+        </div>
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <span id="cash-financial-label" class="field-label">Cuenta financiera</span>
+          <app-financial-account-select
+            labelId="cash-financial-label"
+            [accounts]="eligibleAccounts()"
+            [status]="status()"
+            [value]="financialAccountId()"
+            [disabled]="status() !== 'ready' || !methodKey() || needsCheck() || saving()"
+            (changed)="financialAccountId.set($event)"
+            (retry)="loadOptions()"
+          />
+          <p class="text-xs text-neutral-500">{{ financialHelp() }}</p>
+        </div>
+      </div>
+
+      <div role="group" aria-labelledby="cash-counterparty" class="flex flex-col gap-1.5">
+        <span id="cash-counterparty" class="field-label">Contraparte</span>
+        <div class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+          <app-cash-third-party-select
+            [selected]="thirdParty()"
+            (selectedChange)="partyChanged($event)"
+            [disabled]="saving() || preselecting()"
+          />
+          <input
+            #nameField
+            id="cash-party-name"
+            aria-label="Contraparte en texto libre"
+            maxlength="120"
+            placeholder="Texto libre"
+            class="cash-input"
+            aria-describedby="cash-counterparty-help"
+            [disabled]="preselecting()"
+            [value]="thirdPartyName()"
+            (input)="partyNameChanged(nameField.value)"
+          />
+        </div>
+        <p id="cash-counterparty-help" class="text-xs text-neutral-500">
+          Elegí un tercero registrado o escribí un texto libre.
+        </p>
+        @if (thirdPartyWarning()) {
+          <p role="status" class="text-xs text-danger">{{ thirdPartyWarning() }}</p>
+        }
+      </div>
+
+      @if (isExpense) {
+        <section aria-labelledby="cash-document" class="flex flex-col gap-4 border-t pt-6">
+          <h2 id="cash-document" class="text-sm font-semibold">
+            Comprobante del proveedor <span class="font-normal text-neutral-500">· opcional</span>
+          </h2>
+          <div class="grid gap-x-6 gap-y-4 sm:grid-cols-3">
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <label class="field-label" for="cash-document-type">Tipo de comprobante</label>
+              <select
+                #documentTypeField
+                id="cash-document-type"
+                [value]="documentType()"
+                (change)="documentType.set(documentTypeField.value)"
+                class="cash-input"
+              >
+                <option value="">Elegir tipo</option>
+                @for (type of documentTypes; track type[0]) {
+                  <option [value]="type[0]">{{ type[1] }}</option>
+                }
+              </select>
+            </div>
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <label class="field-label" for="cash-document-number">Número</label>
+              <input
+                #numberField
+                id="cash-document-number"
+                maxlength="30"
+                class="cash-input"
+                [value]="documentNumber()"
+                (input)="documentNumber.set(numberField.value)"
+              />
+            </div>
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <label class="field-label" for="cash-document-date">Fecha</label>
+              <app-date-field
+                inputId="cash-document-date"
+                label="la fecha del comprobante"
+                [max]="date() && date() !== 'invalid' ? date() : today()"
+                [alignEnd]="true"
+                [(value)]="documentDateText"
+                [invalid]="!!documentDateError()"
+                [disabled]="saving()"
+                [describedBy]="documentDateError() ? 'cash-document-date-error' : null"
+              />
+              @if (documentDateError()) {
+                <p
+                  id="cash-document-date-error"
+                  role="alert"
+                  class="flex items-start gap-1.5 text-xs text-danger"
+                >
+                  <svg lucideCircleX [size]="14" aria-hidden="true"></svg>{{ documentDateError() }}
+                </p>
+              }
+            </div>
+          </div>
+          @if (
+            hasDocument() && (!documentType() || !documentNumber().trim() || !documentDateText())
+          ) {
+            <p class="text-xs text-neutral-500">
+              Completá el tipo, el número y la fecha del comprobante.
+            </p>
+          }
+        </section>
+      }
+    </fieldset>
+    @if (error()) {
+      <p role="alert" class="flex items-start gap-2 text-sm text-danger">
+        <svg lucideCircleX [size]="16" aria-hidden="true" class="shrink-0"></svg>{{ error() }}
+      </p>
+    }
+    <div class="flex flex-wrap justify-end gap-3">
+      @if (!saving()) {
+        <a routerLink="/movimientos" [class]="secondaryButton">Cancelar</a>
+      }
+      <button type="submit" [class]="primaryButton" [disabled]="!canSubmit()">
+        {{ saving() ? 'Registrando…' : 'Confirmar registro' }}
+      </button>
+    </div>
+  </form>
+}

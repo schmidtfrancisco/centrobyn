@@ -18,6 +18,8 @@ import java.util.Map;
 @Component
 public class AccountingPeriods {
 
+    private static final int LOCK_NAMESPACE = 65;
+
     /** Bloqueada para lectura: el mes no cambia de estado hasta que termine la escritura. */
     private static final String IS_CLOSED = """
             SELECT is_closed FROM accounting_periods WHERE year = ? AND month = ? FOR SHARE
@@ -32,6 +34,10 @@ public class AccountingPeriods {
     /** Falla con {@code ACCOUNTING_PERIOD_CLOSED} si el mes está cerrado. Un mes sin registro está abierto. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void requireOpen(LocalDate date) {
+        // También reserva el mes si todavía no tiene fila. El cierre debe tomar
+        // pg_advisory_xact_lock con el mismo par de claves antes de insertar o actualizar.
+        jdbc.queryForList("SELECT pg_advisory_xact_lock_shared(?, ?)",
+                LOCK_NAMESPACE, date.getYear() * 12 + date.getMonthValue());
         boolean closed = jdbc.queryForList(IS_CLOSED, Boolean.class, date.getYear(), date.getMonthValue())
                 .contains(true);
         if (closed) {

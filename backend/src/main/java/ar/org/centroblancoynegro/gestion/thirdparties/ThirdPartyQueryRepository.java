@@ -33,8 +33,8 @@ public class ThirdPartyQueryRepository {
     }
 
     /** Página de terceros que coinciden con la búsqueda; el id desempata para no repetir ni saltear. */
-    public List<ThirdPartyListItem> find(String search, int page, int size) {
-        Filter filter = filter(search);
+    public List<ThirdPartyListItem> find(String search, int page, int size, boolean activeOnly) {
+        Filter filter = filter(search, activeOnly);
         List<Object> params = new ArrayList<>(filter.params());
         params.add(size);
         params.add((long) page * size);
@@ -47,8 +47,8 @@ public class ThirdPartyQueryRepository {
     }
 
     /** Cuántos terceros coinciden con la búsqueda. */
-    public long count(String search) {
-        Filter filter = filter(search);
+    public long count(String search, boolean activeOnly) {
+        Filter filter = filter(search, activeOnly);
         Long total = jdbc.queryForObject("SELECT count(*)" + FROM + filter.where(), Long.class,
                 filter.params().toArray());
         return total == null ? 0 : total;
@@ -61,9 +61,9 @@ public class ThirdPartyQueryRepository {
      * La razón social contiene el texto (sin distinguir mayúsculas ni tildes),
      * o el CUIT contiene los dígitos del texto sin sus guiones.
      */
-    private static Filter filter(String search) {
+    private static Filter filter(String search, boolean activeOnly) {
         if (search == null || search.isBlank()) {
-            return new Filter("", List.of());
+            return new Filter(activeOnly ? " WHERE tp.is_active" : "", List.of());
         }
         String text = search.strip().toLowerCase(Locale.ROOT);
         List<Object> params = new ArrayList<>();
@@ -76,6 +76,9 @@ public class ThirdPartyQueryRepository {
             params.add("%" + digits + "%");
         }
         where.append(")");
+        if (activeOnly) {
+            where.append(" AND tp.is_active");
+        }
         return new Filter(where.toString(), params);
     }
 

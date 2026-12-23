@@ -48,7 +48,7 @@ public class ThirdPartyService {
 
     /** Activos e inactivos, por razón social, de a 25, 50 o 100. */
     @Transactional(readOnly = true)
-    public ThirdPartyPage find(String search, int page, int size) {
+    public ThirdPartyPage find(String search, int page, int size, boolean activeOnly) {
         List<String> fields = new ArrayList<>();
         if (page < 0) {
             fields.add("page");
@@ -59,7 +59,8 @@ public class ThirdPartyService {
         if (!fields.isEmpty()) {
             throw new ApiException(ApiExceptionHandler.validationError(fields));
         }
-        return new ThirdPartyPage(queries.find(search, page, size), page, size, queries.count(search));
+        return new ThirdPartyPage(queries.find(search, page, size, activeOnly), page, size,
+                queries.count(search, activeOnly));
     }
 
     @Transactional(readOnly = true)

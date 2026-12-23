@@ -1,7 +1,6 @@
 import { Component, ElementRef, computed, input, output, signal, viewChild } from '@angular/core';
 import { LucideCheck, LucideChevronDown, LucideSearch } from '@lucide/angular';
-import { Account } from '../accounts/accounts.service';
-import { invalidIncomeReason } from '../accounts/income-account';
+import { Account, AccountType } from '../accounts/accounts.service';
 import { planAccountOptions } from '../financial-accounts/plan-account-options';
 
 /** Id de la opción «Sin asignar» (las cuentas reales empiezan en 1). */
@@ -25,10 +24,11 @@ const NONE = 0;
       #trigger
       type="button"
       aria-haspopup="listbox"
+      [disabled]="disabled()"
       [attr.aria-labelledby]="labelId()"
       [attr.aria-expanded]="open()"
       [attr.aria-invalid]="invalid() ? true : null"
-      class="flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md border bg-white px-3 text-left text-sm outline-none"
+      class="flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md border bg-white px-3 text-left text-sm outline-none disabled:cursor-default disabled:bg-neutral-50"
       [class]="
         invalid()
           ? 'border-danger'
@@ -57,7 +57,8 @@ const NONE = 0;
     @if (open()) {
       <div
         #panel
-        class="absolute inset-x-0 bottom-[calc(100%+4px)] z-50 flex flex-col rounded-lg border bg-white"
+        class="absolute inset-x-0 z-50 flex flex-col rounded-lg border bg-white"
+        [class]="openBelow() ? 'top-11' : 'bottom-[calc(100%+4px)]'"
       >
         <div class="relative border-b p-1">
           <svg
@@ -145,7 +146,7 @@ const NONE = 0;
                 {{
                   search().trim()
                     ? 'Ninguna cuenta coincide con la búsqueda.'
-                    : 'No hay cuentas de ingreso imputables y activas en el plan.'
+                    : emptyMessage()
                 }}
               </div>
             }
@@ -167,6 +168,11 @@ export class IncomeAccountSelect {
   readonly labelId = input.required<string>();
   /** En un formulario corto: una lista más baja, para que entre arriba del campo. */
   readonly compact = input(false);
+  readonly accountType = input<AccountType>('INCOME');
+  readonly allowNone = input(true);
+  readonly openBelow = input(false);
+  readonly emptyMessage = input('No hay cuentas de ingreso imputables y activas en el plan.');
+  readonly disabled = input(false);
 
   /** `null`: sin asignar. */
   readonly chosen = output<number | null>();
@@ -185,13 +191,13 @@ export class IncomeAccountSelect {
     planAccountOptions(
       this.accounts(),
       this.search(),
-      (account) => invalidIncomeReason(account) === null,
+      (account) => account.isActive && account.isPostable && account.accountType === this.accountType(),
     ),
   );
 
   /** «Sin asignar» se ofrece salvo que la búsqueda no coincida con ella. */
   protected readonly showNone = computed(() =>
-    'sin asignar'.includes(this.search().trim().toLowerCase()),
+    this.allowNone() && 'sin asignar'.includes(this.search().trim().toLowerCase()),
   );
 
   private readonly selectableIds = computed(() => [
@@ -207,7 +213,7 @@ export class IncomeAccountSelect {
       return;
     }
     this.search.set('');
-    this.activeId.set(this.selected()?.id ?? NONE);
+    this.activeId.set(this.selected()?.id ?? this.selectableIds()[0] ?? null);
     this.open.set(true);
     setTimeout(() => {
       this.panel()?.nativeElement.scrollIntoView?.({ block: 'nearest' });

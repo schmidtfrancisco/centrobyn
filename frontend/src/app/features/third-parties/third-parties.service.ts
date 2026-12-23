@@ -67,8 +67,11 @@ export class ThirdPartiesService {
   private readonly http = inject(HttpClient);
   private readonly url = '/api/third-parties';
 
-  list(search: string, page: number, size: PageSize): Promise<ThirdPartyPage> {
+  list(search: string, page: number, size: PageSize, activeOnly = false): Promise<ThirdPartyPage> {
     let params = new HttpParams().set('page', page).set('size', size);
+    if (activeOnly) {
+      params = params.set('activeOnly', true);
+    }
     if (search.trim()) {
       params = params.set('search', search.trim());
     }

@@ -685,7 +685,8 @@ class PaymentIntegrationTests {
             MockHttpSession session = login(role);
             mvc.perform(body(request).session(session)).andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("FORBIDDEN"));
-            mvc.perform(get("/api/payment-methods").session(session)).andExpect(status().isForbidden());
+            mvc.perform(get("/api/payment-methods").session(session))
+                    .andExpect(role.equals("ACCOUNTANT") ? status().isOk() : status().isForbidden());
         }
         assertThat(count("payments")).isEqualTo(before);
         mvc.perform(body(request).session(login("ADMIN"))).andExpect(status().isCreated());

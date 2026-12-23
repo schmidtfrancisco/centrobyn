@@ -34,8 +34,9 @@ public class ThirdPartyController {
     @GetMapping
     public ThirdPartyPage find(@RequestParam(required = false) String search,
                                @RequestParam(defaultValue = "0") int page,
-                               @RequestParam(defaultValue = "" + ThirdPartyService.DEFAULT_PAGE_SIZE) int size) {
-        return service.find(search, page, size);
+                               @RequestParam(defaultValue = "" + ThirdPartyService.DEFAULT_PAGE_SIZE) int size,
+                               @RequestParam(defaultValue = "false") boolean activeOnly) {
+        return service.find(search, page, size, activeOnly);
     }
 
     @GetMapping("/{id}")

@@ -1,4 +1,6 @@
 import {
+  LucideArrowDownLeft,
+  LucideArrowUpRight,
   LucideBadgeDollarSign,
   LucideBanknote,
   LucideBuilding2,
@@ -90,6 +92,8 @@ export const MENU: MenuSection[] = [
   {
     title: 'Tesorería',
     items: [
+      { label: 'Registrar pago', path: 'movimientos/nuevo-gasto', icon: LucideArrowUpRight },
+      { label: 'Registrar ingreso', path: 'movimientos/nuevo-ingreso', icon: LucideArrowDownLeft },
       { label: 'Movimientos', path: 'movimientos', icon: LucideScrollText },
       { label: 'Cheques', path: 'cheques', icon: LucideFileCheck },
       { label: 'Cuentas financieras', path: 'cuentas-financieras', icon: LucideLandmark },
@@ -152,6 +156,5 @@ export const SUBPAGES: {
     back: { path: '/profesores', label: 'Volver a profesores' },
   },
   { pattern: /^cargos\/emitir$/, breadcrumb: 'Cargos / Emitir cargos' },
-  { pattern: /^movimientos\/nuevo-gasto$/, breadcrumb: 'Movimientos / Registrar gasto' },
   { pattern: /^cobradores\/cartera$/, breadcrumb: 'Cobradores / Armar cartera' },
 ];

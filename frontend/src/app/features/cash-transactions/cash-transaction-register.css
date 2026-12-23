@@ -1,0 +1,19 @@
+@reference "../../../styles.css";
+
+.cash-input {
+  @apply h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm outline-none
+    placeholder:text-neutral-400 enabled:hover:border-neutral-300 focus:border-neutral-900
+    disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-400;
+}
+
+.cash-input.pl-7 {
+  @apply pl-7;
+}
+
+.cash-input.pr-9 {
+  @apply pr-9;
+}
+
+.cash-input.border-danger {
+  @apply border-danger;
+}

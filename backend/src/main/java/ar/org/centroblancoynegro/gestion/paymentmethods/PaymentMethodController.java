@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** Medios de pago, para elegir con cuál se cobra (US-51). Secretaría y administrador ({@code SecurityConfig}). */
+/** Medios de pago para cobros y movimientos de tesorería. */
 @RestController
 @RequestMapping(PaymentMethodController.PATH)
 public class PaymentMethodController {

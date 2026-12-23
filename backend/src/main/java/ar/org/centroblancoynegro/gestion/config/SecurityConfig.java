@@ -14,6 +14,7 @@ import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupControl
 import ar.org.centroblancoynegro.gestion.disciplines.DisciplineController;
 import ar.org.centroblancoynegro.gestion.enrollments.EnrollmentController;
 import ar.org.centroblancoynegro.gestion.familygroups.FamilyGroupController;
+import ar.org.centroblancoynegro.gestion.cashtransactions.CashTransactionController;
 import ar.org.centroblancoynegro.gestion.financialaccounts.FinancialAccountController;
 import ar.org.centroblancoynegro.gestion.membercategories.MemberCategoryController;
 import ar.org.centroblancoynegro.gestion.members.MemberController;
@@ -121,6 +122,7 @@ public class SecurityConfig {
         String charges = ChargeController.PATH;
         String payments = PaymentController.PATH;
         String paymentMethods = PaymentMethodController.PATH;
+        String cashTransactions = CashTransactionController.PATH;
         String incomeExpense = IncomeExpenseController.PATH;
         String incomeDetail = IncomeDetailController.PATH;
         String accountStatement = AccountStatementController.PATH;
@@ -178,7 +180,12 @@ public class SecurityConfig {
                         // Anular un cargo (US-46): secretaría y administrador.
                         .requestMatchers(charges, charges + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
-                        // Cobros y los medios con que se cobra (US-51): secretaría y administrador.
+                        // Movimientos manuales (US-68) y lectura de los medios de pago.
+                        .requestMatchers(HttpMethod.GET, paymentMethods)
+                                .hasAnyRole("ADMIN", "STAFF", "ACCOUNTANT")
+                        .requestMatchers(cashTransactions, cashTransactions + "/**")
+                                .hasAnyRole("ADMIN", "STAFF", "ACCOUNTANT")
+                        // Cobros de cargos (US-51): secretaría y administrador.
                         .requestMatchers(payments, payments + "/**", paymentMethods, paymentMethods + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
                         // Ingresos y egresos por cuenta (US-107), ingresos detallados (US-108) y

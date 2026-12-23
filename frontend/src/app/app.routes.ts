@@ -57,12 +57,22 @@ const featureRoutes: Routes = [
       import('./features/teachers/teacher-profile').then((m) => m.TeacherProfilePage),
   },
   {
-    // El registro de gastos es del módulo de tesorería; hasta entonces, el lugar provisorio.
-    // Recibe en `tercero` a quién se le paga (la ficha del profesor lo manda para el sueldo).
     path: 'movimientos/nuevo-gasto',
-    title: `Registrar gasto · ${APP_NAME}`,
-    data: { label: 'Registrar gasto' },
-    loadComponent: () => import('./features/coming-soon/coming-soon').then((m) => m.ComingSoon),
+    title: `Registrar pago · ${APP_NAME}`,
+    data: { direction: 'EXPENSE' },
+    loadComponent: () =>
+      import('./features/cash-transactions/cash-transaction-register').then(
+        (m) => m.CashTransactionRegister,
+      ),
+  },
+  {
+    path: 'movimientos/nuevo-ingreso',
+    title: `Registrar ingreso · ${APP_NAME}`,
+    data: { direction: 'INCOME' },
+    loadComponent: () =>
+      import('./features/cash-transactions/cash-transaction-register').then(
+        (m) => m.CashTransactionRegister,
+      ),
   },
   {
     path: 'facturacion',
