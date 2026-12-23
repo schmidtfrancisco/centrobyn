@@ -294,9 +294,13 @@
     }
     <div class="flex flex-wrap justify-end gap-3">
       @if (!saving()) {
-        <a routerLink="/movimientos" [class]="secondaryButton">Cancelar</a>
+        <a routerLink="/movimientos" [class]="secondaryButton">
+          <svg lucideX [size]="16" class="shrink-0" aria-hidden="true"></svg>
+          Cancelar
+        </a>
       }
       <button type="submit" [class]="primaryButton" [disabled]="!canSubmit()">
+        <svg lucideCheck [size]="16" class="shrink-0" aria-hidden="true"></svg>
         {{ saving() ? 'Registrando…' : 'Confirmar registro' }}
       </button>
     </div>

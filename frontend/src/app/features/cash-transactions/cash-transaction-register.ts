@@ -3,10 +3,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   LucideArrowDownLeft,
   LucideArrowUpRight,
+  LucideCheck,
   LucideCircleCheck,
   LucideCircleX,
   LucidePlus,
   LucideScrollText,
+  LucideX,
 } from '@lucide/angular';
 import { asProblem } from '../../core/api/api-problem';
 import { AuthService } from '../../core/auth/auth.service';
@@ -48,10 +50,12 @@ const DOCUMENT_TYPES = {
     RouterLink,
     LucideArrowDownLeft,
     LucideArrowUpRight,
+    LucideCheck,
     LucideCircleCheck,
     LucideCircleX,
     LucidePlus,
     LucideScrollText,
+    LucideX,
   ],
   templateUrl: './cash-transaction-register.html',
   styleUrl: './cash-transaction-register.css',
