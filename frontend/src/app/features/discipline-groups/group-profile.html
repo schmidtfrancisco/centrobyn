@@ -55,7 +55,7 @@
 @if (group(); as group) {
   <section
     aria-labelledby="ficha-nombre"
-    class="flex min-h-0 flex-1 basis-0 flex-col rounded-lg border bg-white"
+    class="relative flex min-h-0 flex-1 basis-0 flex-col rounded-lg border bg-white"
   >
     <!-- Encabezado de la ficha: el de tamaño reducido, en todas las solapas -->
     <div data-testid="compact-header" class="flex-none">
@@ -322,6 +322,17 @@
         }
       }
     </div>
+    @if (statusNotice(); as notice) {
+      <div class="pointer-events-none absolute inset-x-0 bottom-12 flex justify-center">
+        <div
+          role="status"
+          class="flex items-center gap-2 rounded-md border border-success-border bg-success-bg px-4 py-3 text-sm text-success"
+        >
+          <svg lucideCircleCheck [size]="16" aria-hidden="true"></svg>
+          {{ notice }}
+        </div>
+      </div>
+    }
   </section>
 
   @let openDialog = dialog();
@@ -343,6 +354,14 @@
       [group]="group"
       (activeCount)="updateOccupancy($event)"
       (ended)="enrollmentsEnded($event)"
+      (closed)="dialog.set(null)"
+    />
+  } @else if (openDialog === 'deactivate' || openDialog === 'reactivate') {
+    <app-group-status-dialog
+      [action]="openDialog"
+      [group]="group"
+      (saved)="statusChanged($event)"
+      (closeEnrollments)="dialog.set('close-enrollments')"
       (closed)="dialog.set(null)"
     />
   } @else if (openDialog) {

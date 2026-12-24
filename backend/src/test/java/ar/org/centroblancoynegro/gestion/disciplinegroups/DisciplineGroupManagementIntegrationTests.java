@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * US-19: crear y editar grupos. Corre contra la base de tests; cada test se
+ * US-19 y US-21: administrar grupos. Corre contra la base de tests; cada test se
  * deshace al terminar. El reloj queda fijo a las 22:00 del club, cuando en UTC
  * ya es el día siguiente.
  */
@@ -343,15 +343,7 @@ class DisciplineGroupManagementIntegrationTests {
         body.put("incomeAccountId", accountId);
         int id = idOf(create(body).andExpect(status().isCreated()));
         long enrollmentId = enroll(id, null);
-        Integer periodId = jdbc.queryForObject("""
-                INSERT INTO billing_periods (year, month, due_date) VALUES (2099, 9, DATE '2099-09-10') RETURNING id
-                """, Integer.class);
-        jdbc.update("""
-                INSERT INTO charges (billing_period_id, member_id, billed_to_person_id, charge_type, enrollment_id,
-                                     concept_id, description, amount, income_account_id)
-                SELECT ?, m.id, m.person_id, 'ACTIVITY', e.id, ?, 'Vóley Sub-14 - Septiembre', 9000, ?
-                FROM enrollments e JOIN members m ON m.id = e.member_id WHERE e.id = ?
-                """, periodId, concepts(id).getFirst().get("id"), accountId, enrollmentId);
+        issueCharge(id, enrollmentId);
 
         update(id, Map.of("name", "Sub-15", "incomeAccountId", insertAccount("9.1.2", "INCOME", true, true)))
                 .andExpect(status().isOk());
@@ -388,6 +380,92 @@ class DisciplineGroupManagementIntegrationTests {
         expectProblem(send(get(URL + "/" + Integer.MAX_VALUE), null), 404, "GROUP_NOT_FOUND");
     }
 
+    // ---- Desactivación y reactivación -------------------------------------
+
+    @Test
+    void deactivate_emptyGroup() throws Exception {
+        int id = insertGroup(volleyId, "Mayores");
+        changeStatus(id, "deactivate").andExpect(status().isOk())
+                .andExpect(jsonPath("$.isActive").value(false))
+                .andExpect(jsonPath("$.activeEnrollments").value(0));
+        expectProblem(changeStatus(id, "deactivate"), 409, "GROUP_ALREADY_INACTIVE")
+                .andExpect(jsonPath("$.details").doesNotExist());
+    }
+
+    @Test
+    void deactivate_countsOnlyCurrentEnrollments_includingScheduledEnds() throws Exception {
+        int id = insertGroup(volleyId, "Mayores");
+        enroll(id, null);
+        enroll(id, TODAY.plusDays(1));
+        enroll(id, TODAY);
+        enroll(id, TODAY.minusDays(1));
+
+        expectProblem(changeStatus(id, "deactivate"), 409, "GROUP_HAS_ACTIVE_ENROLLMENTS")
+                .andExpect(jsonPath("$.details.activeEnrollments").value(2));
+        send(get(URL + "/" + id), null).andExpect(jsonPath("$.isActive").value(true));
+    }
+
+    @Test
+    void deactivate_andReactivate_preserveClosedEnrollmentsAndGroupData() throws Exception {
+        Map<String, Object> body = body();
+        body.putAll(Map.of("price", 9000, "capacity", 10, "minAge", 12, "incomeAccountId", accountId));
+        int id = idOf(create(body).andExpect(status().isCreated()));
+        long enrollmentId = enroll(id, TODAY);
+        enroll(id, TODAY.minusDays(1));
+        issueCharge(id, enrollmentId);
+        jdbc.update("""
+                INSERT INTO group_schedules (discipline_group_id, weekday, start_time, end_time)
+                VALUES (?, 2, TIME '16:00', TIME '17:30')
+                """, id);
+        int teacher = jdbc.queryForObject("INSERT INTO teachers (person_id) VALUES (?) RETURNING id",
+                Integer.class, insertPerson("Profesor", "Vóley"));
+        jdbc.update("INSERT INTO group_teachers (discipline_group_id, teacher_id) VALUES (?, ?)", id, teacher);
+        var related = List.of("enrollments", "group_schedules", "group_teachers", "group_billing_months");
+        var before = related.stream().map(table -> groupRows(table, id)).toList();
+        var pricesBefore = prices(id);
+        var chargeBefore = jdbc.queryForMap("SELECT * FROM charges WHERE enrollment_id = ?", enrollmentId);
+        var original = send(get(URL + "/" + id), null).andReturn().getResponse().getContentAsString();
+
+        var deactivated = changeStatus(id, "deactivate").andExpect(status().isOk())
+                .andExpect(jsonPath("$.isActive").value(false))
+                .andExpect(jsonPath("$.activeEnrollments").value(0))
+                .andReturn().getResponse().getContentAsString();
+        send(get(URL + "/" + id), null).andExpect(content().json(deactivated));
+        assertThat(related.stream().map(table -> groupRows(table, id)).toList()).isEqualTo(before);
+        assertThat(prices(id)).isEqualTo(pricesBefore);
+        assertThat(jdbc.queryForMap("SELECT * FROM charges WHERE enrollment_id = ?", enrollmentId))
+                .isEqualTo(chargeBefore);
+
+        changeStatus(id, "reactivate").andExpect(status().isOk()).andExpect(content().json(original));
+        assertThat(related.stream().map(table -> groupRows(table, id)).toList()).isEqualTo(before);
+        assertThat(prices(id)).isEqualTo(pricesBefore);
+        expectProblem(changeStatus(id, "reactivate"), 409, "GROUP_ALREADY_ACTIVE");
+    }
+
+    @Test
+    void deactivate_isBlockedWhenAllEnrollmentsHaveScheduledEnds() throws Exception {
+        int id = insertGroup(volleyId, "Mayores");
+        enroll(id, TODAY.plusDays(1));
+
+        expectProblem(changeStatus(id, "deactivate"), 409, "GROUP_HAS_ACTIVE_ENROLLMENTS")
+                .andExpect(jsonPath("$.details.activeEnrollments").value(1));
+    }
+
+    @Test
+    void reactivate_underInactiveDiscipline_isRejected() throws Exception {
+        int id = insertGroup(insertDiscipline("Bochas", false), "Mayores");
+        changeStatus(id, "deactivate").andExpect(status().isOk());
+        expectProblem(changeStatus(id, "reactivate"), 409, "DISCIPLINE_INACTIVE")
+                .andExpect(jsonPath("$.details").doesNotExist());
+        send(get(URL + "/" + id), null).andExpect(jsonPath("$.isActive").value(false));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"deactivate", "reactivate"})
+    void changeStatus_groupNotFound(String action) throws Exception {
+        expectProblem(changeStatus(Integer.MAX_VALUE, action), 404, "GROUP_NOT_FOUND");
+    }
+
     // ---- Permisos --------------------------------------------------------
 
     @Test
@@ -398,10 +476,14 @@ class DisciplineGroupManagementIntegrationTests {
             expectProblem(create(body()), 403, "FORBIDDEN");
             expectProblem(update(id, Map.of("name", "Otro")), 403, "FORBIDDEN");
             expectProblem(send(get(URL + "/" + id), null), 403, "FORBIDDEN");
+            expectProblem(changeStatus(id, "deactivate"), 403, "FORBIDDEN");
+            expectProblem(changeStatus(id, "reactivate"), 403, "FORBIDDEN");
         }
         session = login("ADMIN");
         create(body()).andExpect(status().isCreated());
         update(id, Map.of("name", "Otro")).andExpect(status().isOk());
+        changeStatus(id, "deactivate").andExpect(status().isOk());
+        changeStatus(id, "reactivate").andExpect(status().isOk());
     }
 
     @Test
@@ -410,6 +492,8 @@ class DisciplineGroupManagementIntegrationTests {
         expectProblem(create(body()), 401, "UNAUTHENTICATED");
         expectProblem(update(1, Map.of("name", "Otro")), 401, "UNAUTHENTICATED");
         expectProblem(send(get(URL + "/1"), null), 401, "UNAUTHENTICATED");
+        expectProblem(changeStatus(1, "deactivate"), 401, "UNAUTHENTICATED");
+        expectProblem(changeStatus(1, "reactivate"), 401, "UNAUTHENTICATED");
     }
 
     // ---- Ayudas ----------------------------------------------------------
@@ -425,6 +509,26 @@ class DisciplineGroupManagementIntegrationTests {
 
     private ResultActions update(int id, Map<String, Object> body) throws Exception {
         return send(put(URL + "/" + id), body);
+    }
+
+    private ResultActions changeStatus(int id, String action) throws Exception {
+        return send(post(URL + "/" + id + "/" + action), null);
+    }
+
+    private List<Map<String, Object>> groupRows(String table, int id) {
+        return jdbc.queryForList("SELECT * FROM " + table + " WHERE discipline_group_id = ? ORDER BY 1, 2", id);
+    }
+
+    private void issueCharge(int groupId, long enrollmentId) {
+        Integer periodId = jdbc.queryForObject("""
+                INSERT INTO billing_periods (year, month, due_date) VALUES (2099, 9, DATE '2099-09-10') RETURNING id
+                """, Integer.class);
+        jdbc.update("""
+                INSERT INTO charges (billing_period_id, member_id, billed_to_person_id, charge_type, enrollment_id,
+                                     concept_id, description, amount, income_account_id)
+                SELECT ?, m.id, m.person_id, 'ACTIVITY', e.id, ?, 'Vóley Sub-14 - Septiembre', 9000, ?
+                FROM enrollments e JOIN members m ON m.id = e.member_id WHERE e.id = ?
+                """, periodId, concepts(groupId).getFirst().get("id"), accountId, enrollmentId);
     }
 
     private ResultActions send(MockHttpServletRequestBuilder request, Map<String, Object> body) throws Exception {

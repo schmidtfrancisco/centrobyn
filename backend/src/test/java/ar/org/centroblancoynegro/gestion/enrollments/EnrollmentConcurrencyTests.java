@@ -1,5 +1,6 @@
 package ar.org.centroblancoynegro.gestion.enrollments;
 
+import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupService;
 import ar.org.centroblancoynegro.gestion.enrollments.EnrollmentDtos.CreateEnrollmentRequest;
 import ar.org.centroblancoynegro.gestion.web.ApiException;
 import org.junit.jupiter.api.AfterEach;
@@ -28,6 +29,9 @@ class EnrollmentConcurrencyTests {
 
     @Autowired
     EnrollmentCreationService service;
+
+    @Autowired
+    DisciplineGroupService groups;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -86,6 +90,24 @@ class EnrollmentConcurrencyTests {
             return meanwhile(this::enroll);
         });
         assertThat(codeOf(second)).isEqualTo("GROUP_INACTIVE");
+    }
+
+    @Test
+    void enrolling_whileTheGroupIsBeingDeactivated_isRejected() throws Exception {
+        CompletableFuture<Throwable> enrollment = transaction.execute(status -> {
+            groups.deactivate(groupId);
+            return meanwhile(this::enroll);
+        });
+        assertThat(codeOf(enrollment)).isEqualTo("GROUP_INACTIVE");
+    }
+
+    @Test
+    void deactivating_whileAnEnrollmentIsBeingCreated_isRejected() throws Exception {
+        CompletableFuture<Throwable> deactivation = transaction.execute(status -> {
+            enroll();
+            return meanwhile(() -> groups.deactivate(groupId));
+        });
+        assertThat(codeOf(deactivation)).isEqualTo("GROUP_HAS_ACTIVE_ENROLLMENTS");
     }
 
     private void enroll() {

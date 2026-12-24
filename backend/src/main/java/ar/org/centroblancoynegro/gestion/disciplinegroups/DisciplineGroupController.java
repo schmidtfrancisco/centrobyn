@@ -48,6 +48,16 @@ public class DisciplineGroupController {
         return service.get(id);
     }
 
+    @PostMapping("/{id}/deactivate")
+    public DisciplineGroupResponse deactivate(@PathVariable Integer id) {
+        return service.deactivate(id);
+    }
+
+    @PostMapping("/{id}/reactivate")
+    public DisciplineGroupResponse reactivate(@PathVariable Integer id) {
+        return service.reactivate(id);
+    }
+
     @PostMapping
     public ResponseEntity<DisciplineGroupResponse> create(@RequestBody CreateDisciplineGroupRequest request) {
         DisciplineGroupResponse created = service.create(request);

@@ -79,6 +79,14 @@ public class DisciplineGroup {
         apply(data);
     }
 
+    public void deactivate() {
+        active = false;
+    }
+
+    public void reactivate() {
+        active = true;
+    }
+
     private void apply(Data data) {
         this.name = data.name();
         this.minAge = data.minAge();

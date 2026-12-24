@@ -21,14 +21,14 @@ export const PENDING_DIALOGS = {
   'assign-teacher': { title: 'Asignar profesor', icon: LucideLink },
   'add-schedule': { title: 'Agregar horario', icon: LucideCalendarClock },
   'billing-months': { title: 'Administrar meses de cobro', icon: LucideCalendar },
-  deactivate: { title: 'Desactivar grupo', icon: LucidePower },
-  reactivate: { title: 'Reactivar grupo', icon: LucideRotateCcw },
 } satisfies Record<string, { title: string; icon: LucideIcon }>;
 
 export type PendingDialogId = keyof typeof PENDING_DIALOGS;
 
 /** Los modales que se abren sobre la ficha. La edición (US-19) y la inscripción (US-29) ya existen. */
-export type GroupDialogId = PendingDialogId | 'edit' | 'enroll' | 'close-enrollments';
+export type GroupStatusAction = 'deactivate' | 'reactivate';
+export type GroupDialogId =
+  PendingDialogId | GroupStatusAction | 'edit' | 'enroll' | 'close-enrollments';
 
 /** Una tarjeta de la solapa de acciones. */
 export interface GroupAction {

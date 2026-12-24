@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -48,6 +48,7 @@ import { GroupEnrollmentEndDialog } from './group-enrollment-end-dialog';
 import { GroupEnrollments } from './group-enrollments';
 import { GENDERS, MONTHS } from './group-options';
 import { GroupPrices } from './group-prices';
+import { GroupStatusDialog } from './group-status-dialog';
 
 type Tab = 'data' | 'schedules' | 'teachers' | 'enrollments' | 'collections' | 'actions';
 
@@ -96,6 +97,7 @@ function occupancyOf({ activeEnrollments: enrolled, capacity }: DisciplineGroup)
     GroupEnrollmentEndDialog,
     GroupEnrollments,
     GroupPrices,
+    GroupStatusDialog,
     UnderConstruction,
     LucideCalendar,
     LucideCalendarClock,
@@ -133,6 +135,7 @@ export class GroupProfilePage {
   protected readonly tab = signal<Tab>('data');
   protected readonly dialog = signal<GroupDialogId | null>(null);
   protected readonly enrollmentNotice = signal<string | null>(null);
+  protected readonly statusNotice = signal<string | null>(null);
 
   private groupId = '';
   private lastLoad = 0;
@@ -204,6 +207,13 @@ export class GroupProfilePage {
   });
 
   constructor() {
+    effect((onCleanup) => {
+      if (this.statusNotice()) {
+        const timeout = setTimeout(() => this.statusNotice.set(null), 5000);
+        onCleanup(() => clearTimeout(timeout));
+      }
+    });
+
     inject(ActivatedRoute)
       .paramMap.pipe(takeUntilDestroyed())
       .subscribe((params) => {
@@ -211,6 +221,7 @@ export class GroupProfilePage {
         this.tab.set('data');
         this.dialog.set(null);
         this.enrollmentNotice.set(null);
+        this.statusNotice.set(null);
         void this.load();
       });
   }
@@ -283,6 +294,11 @@ export class GroupProfilePage {
   protected updated(group: DisciplineGroup): void {
     this.group.set(group);
     this.dialog.set(null);
+  }
+
+  protected statusChanged(group: DisciplineGroup): void {
+    this.updated(group);
+    this.statusNotice.set(group.isActive ? 'Grupo reactivado.' : 'Grupo desactivado.');
   }
 
   protected selectTab(tab: Tab): void {

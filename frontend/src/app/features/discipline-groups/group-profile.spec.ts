@@ -518,6 +518,87 @@ describe('GroupProfilePage', () => {
     expect(actionLabels()).toContain('Desactivar');
   });
 
+  describe('estado del grupo', () => {
+    const url = '/api/discipline-groups/7';
+
+    it('pide confirmar, desactiva y luego reactiva desde la misma ficha', async () => {
+      await render(group({ activeEnrollments: 0 }));
+      await openTab('Acciones');
+      await click(panel(), 'Desactivar');
+      expect(dialog()!.getAttribute('aria-label')).toBe('¿Desactivar Natación · Pre-competitivo?');
+      await click(dialog()!, 'Cancelar');
+      http.expectNone(`${url}/deactivate`);
+
+      await click(panel(), 'Desactivar');
+      await click(dialog()!, 'Desactivar grupo');
+      const deactivate = http.expectOne({ method: 'POST', url: `${url}/deactivate` });
+      expect(deactivate.request.body).toBeNull();
+      deactivate.flush(group({ isActive: false, activeEnrollments: 0 }));
+      await settle();
+      expect(dialog()).toBeNull();
+      expect(clean(header())).toContain('Inactivo');
+      expect(clean(el().querySelector('[role="status"]'))).toBe('Grupo desactivado.');
+      expect(actionLabels()).toContain('Reactivar');
+      expect(find(header(), 'Inscribir')).toBeUndefined();
+
+      await click(panel(), 'Reactivar');
+      expect(clean(dialog())).toContain('Las inscripciones cerradas siguen cerradas.');
+      await click(dialog()!, 'Reactivar grupo');
+      const reactivate = http.expectOne({ method: 'POST', url: `${url}/reactivate` });
+      expect(reactivate.request.body).toBeNull();
+      reactivate.flush(group({ activeEnrollments: 0 }));
+      await settle();
+      expect(dialog()).toBeNull();
+      expect(clean(header())).toContain('Activo');
+      expect(clean(el().querySelector('[role="status"]'))).toBe('Grupo reactivado.');
+      expect(actionLabels()).toContain('Desactivar');
+    });
+
+    it('muestra el recuento del servidor y abre el cierre en bloque sobre la ficha', async () => {
+      await render(group({ activeEnrollments: 0 }));
+      await openTab('Acciones');
+      await click(panel(), 'Desactivar');
+      await click(dialog()!, 'Desactivar grupo');
+      http
+        .expectOne(`${url}/deactivate`)
+        .flush(
+          { status: 409, code: 'GROUP_HAS_ACTIVE_ENROLLMENTS', details: { activeEnrollments: 4 } },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await settle();
+      expect(clean(dialog()!.querySelector('[role="alert"]'))).toContain(
+        '4 socios siguen inscriptos',
+      );
+      expect(clean(dialog())).toContain('bajas programadas');
+      expect(find(dialog()!, 'Desactivar grupo')).toBeUndefined();
+      await click(dialog()!, 'Cerrar inscripciones en bloque');
+      expect(dialog()!.getAttribute('aria-label')).toBe('Cerrar inscripciones en bloque');
+      await flushEnrollments();
+      expect(clean(header())).toContain('Activo');
+    });
+
+    it('explica el rechazo si la disciplina está inactiva', async () => {
+      await render(group({ isActive: false, discipline: { ...SWIMMING, isActive: false } }));
+      await openTab('Acciones');
+      await click(panel(), 'Reactivar');
+      await click(dialog()!, 'Reactivar grupo');
+      http
+        .expectOne(`${url}/reactivate`)
+        .flush(
+          { status: 409, code: 'DISCIPLINE_INACTIVE' },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await settle();
+      expect(clean(dialog()!.querySelector('[role="alert"]'))).toContain(
+        'la disciplina Natación está desactivada. Reactivá primero la disciplina.',
+      );
+      expect(find(dialog()!, 'Reactivar grupo')).toBeUndefined();
+      await click(dialog()!, 'Cerrar');
+      expect(dialog()).toBeNull();
+      expect(clean(header())).toContain('Inactivo');
+    });
+  });
+
   it('las acciones de otras historias abren su modal provisorio con el grupo cargado', async () => {
     await render(group());
     await click(panel(), 'Ver conceptos y precios');

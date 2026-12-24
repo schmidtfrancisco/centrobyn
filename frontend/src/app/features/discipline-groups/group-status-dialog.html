@@ -1,0 +1,73 @@
+@let button =
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-50';
+@let destructive =
+  ' border border-danger bg-white text-danger enabled:hover:bg-danger-bg enabled:active:bg-danger-border';
+
+<app-modal size="confirm" [title]="title()" [icon]="icon" [iconSize]="16" (closed)="close()">
+  @if (!blocker()) {
+    <p class="text-sm text-pretty text-neutral-700">
+      @if (deactivating()) {
+        No se va a poder inscribir a nadie en este grupo. Sus horarios, profesores, precios e
+        inscripciones cerradas quedan como están, y se puede reactivar cuando quieras.
+      } @else {
+        Se va a poder volver a inscribir socios. Las inscripciones cerradas siguen cerradas.
+      }
+    </p>
+  }
+  @if (blocker() ?? errorMessage(); as message) {
+    <div
+      role="alert"
+      class="flex gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+    >
+      <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+      <p class="text-pretty">{{ message }}</p>
+    </div>
+  }
+
+  <ng-container modal-footer>
+    <button
+      type="button"
+      [class]="
+        button +
+        ' shrink-0 border bg-white enabled:hover:border-neutral-300 enabled:hover:bg-neutral-100'
+      "
+      [disabled]="saving()"
+      (click)="close()"
+    >
+      <svg lucideX [size]="16" aria-hidden="true"></svg>
+      {{ disciplineInactive() ? 'Cerrar' : 'Cancelar' }}
+    </button>
+    @if (blockingEnrollments() !== null) {
+      <button
+        type="button"
+        [class]="button + destructive"
+        (click)="closeEnrollments.emit()"
+      >
+        <svg lucideClipboardX [size]="16" aria-hidden="true" class="flex-none"></svg>
+        Cerrar inscripciones en bloque
+      </button>
+    } @else if (!blocker()) {
+      <button
+        type="button"
+        [class]="
+          button +
+          (deactivating() ? destructive : ' bg-neutral-900 text-white enabled:hover:bg-neutral-700')
+        "
+        [disabled]="saving()"
+        (click)="confirm()"
+      >
+        @if (saving()) {
+          <svg
+            lucideLoaderCircle
+            [size]="16"
+            aria-hidden="true"
+            class="flex-none animate-spin"
+          ></svg>
+        } @else {
+          <svg lucidePower [size]="16" aria-hidden="true" class="flex-none"></svg>
+        }
+        {{ verb() }} grupo
+      </button>
+    }
+  </ng-container>
+</app-modal>

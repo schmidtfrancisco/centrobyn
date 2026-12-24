@@ -11,6 +11,7 @@ import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupDtos.Di
 import ar.org.centroblancoynegro.gestion.disciplinegroups.DisciplineGroupDtos.UpdateDisciplineGroupRequest;
 import ar.org.centroblancoynegro.gestion.disciplines.Discipline;
 import ar.org.centroblancoynegro.gestion.disciplines.DisciplineRepository;
+import ar.org.centroblancoynegro.gestion.enrollments.EnrollmentRepository;
 import ar.org.centroblancoynegro.gestion.web.ApiException;
 import ar.org.centroblancoynegro.gestion.web.ApiExceptionHandler;
 import ar.org.centroblancoynegro.gestion.web.ApiProblem;
@@ -65,6 +66,7 @@ public class DisciplineGroupService {
     private final DisciplineRepository disciplines;
     private final AccountRepository accounts;
     private final ClubSettingsRepository settings;
+    private final EnrollmentRepository enrollments;
     private final Clock clock;
 
     public DisciplineGroupService(DisciplineGroupQueryRepository queries,
@@ -73,6 +75,7 @@ public class DisciplineGroupService {
                                   DisciplineRepository disciplines,
                                   AccountRepository accounts,
                                   ClubSettingsRepository settings,
+                                  EnrollmentRepository enrollments,
                                   Clock clock) {
         this.queries = queries;
         this.groups = groups;
@@ -80,6 +83,7 @@ public class DisciplineGroupService {
         this.disciplines = disciplines;
         this.accounts = accounts;
         this.settings = settings;
+        this.enrollments = enrollments;
         this.clock = clock;
     }
 
@@ -155,6 +159,39 @@ public class DisciplineGroupService {
         checkAccount(data);
 
         group.update(data);
+        groups.flush();
+        return findResponse(id);
+    }
+
+    @Transactional
+    public DisciplineGroupResponse deactivate(Integer id) {
+        // El alta de una inscripción toma este mismo bloqueo antes de validar el grupo.
+        DisciplineGroup group = groups.findByIdForUpdate(id).orElseThrow(DisciplineGroupService::notFound);
+        if (!group.isActive()) {
+            throw new ApiException(ApiProblem.of(409, "El grupo ya está desactivado", "GROUP_ALREADY_INACTIVE"));
+        }
+        LocalDate today = today();
+        long activeEnrollments = enrollments.countActive(id, today);
+        if (activeEnrollments > 0) {
+            throw new ApiException(new ApiProblem(409, "El grupo tiene inscripciones activas",
+                    "GROUP_HAS_ACTIVE_ENROLLMENTS", Map.of("activeEnrollments", activeEnrollments)));
+        }
+        group.deactivate();
+        groups.flush();
+        return findResponse(id, today);
+    }
+
+    @Transactional
+    public DisciplineGroupResponse reactivate(Integer id) {
+        DisciplineGroup group = groups.findByIdForUpdate(id).orElseThrow(DisciplineGroupService::notFound);
+        if (group.isActive()) {
+            throw new ApiException(ApiProblem.of(409, "El grupo ya está activo", "GROUP_ALREADY_ACTIVE"));
+        }
+        Discipline discipline = disciplines.findByIdForUpdate(group.getDiscipline().getId()).orElseThrow();
+        if (!discipline.isActive()) {
+            throw new ApiException(ApiProblem.of(409, "La disciplina está desactivada", "DISCIPLINE_INACTIVE"));
+        }
+        group.reactivate();
         groups.flush();
         return findResponse(id);
     }
@@ -254,7 +291,11 @@ public class DisciplineGroupService {
     // ---- Respuesta -----------------------------------------------------------
 
     private DisciplineGroupResponse findResponse(Integer id) {
-        return queries.findById(id, today()).orElseThrow(DisciplineGroupService::notFound);
+        return findResponse(id, today());
+    }
+
+    private DisciplineGroupResponse findResponse(Integer id, LocalDate date) {
+        return queries.findById(id, date).orElseThrow(DisciplineGroupService::notFound);
     }
 
     private static ApiException notFound() {

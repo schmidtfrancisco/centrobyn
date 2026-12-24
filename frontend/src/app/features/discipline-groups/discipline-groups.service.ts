@@ -144,6 +144,14 @@ export class DisciplineGroupsService {
     return firstValueFrom(this.http.post<DisciplineGroup>(this.url, request));
   }
 
+  deactivate(id: number): Promise<DisciplineGroup> {
+    return firstValueFrom(this.http.post<DisciplineGroup>(`${this.url}/${id}/deactivate`, null));
+  }
+
+  reactivate(id: number): Promise<DisciplineGroup> {
+    return firstValueFrom(this.http.post<DisciplineGroup>(`${this.url}/${id}/reactivate`, null));
+  }
+
   update(id: number, request: UpdateDisciplineGroupRequest): Promise<DisciplineGroup> {
     return firstValueFrom(this.http.put<DisciplineGroup>(`${this.url}/${id}`, request));
   }
