@@ -21,7 +21,6 @@ export const PENDING_DIALOGS = {
   'assign-teacher': { title: 'Asignar profesor', icon: LucideLink },
   'add-schedule': { title: 'Agregar horario', icon: LucideCalendarClock },
   'billing-months': { title: 'Administrar meses de cobro', icon: LucideCalendar },
-  'close-enrollments': { title: 'Cerrar inscripciones en bloque', icon: LucideClipboardX },
   deactivate: { title: 'Desactivar grupo', icon: LucidePower },
   reactivate: { title: 'Reactivar grupo', icon: LucideRotateCcw },
 } satisfies Record<string, { title: string; icon: LucideIcon }>;
@@ -29,7 +28,7 @@ export const PENDING_DIALOGS = {
 export type PendingDialogId = keyof typeof PENDING_DIALOGS;
 
 /** Los modales que se abren sobre la ficha. La edición (US-19) y la inscripción (US-29) ya existen. */
-export type GroupDialogId = PendingDialogId | 'edit' | 'enroll';
+export type GroupDialogId = PendingDialogId | 'edit' | 'enroll' | 'close-enrollments';
 
 /** Una tarjeta de la solapa de acciones. */
 export interface GroupAction {
@@ -38,6 +37,7 @@ export interface GroupAction {
   icon: LucideIcon;
   hint: string;
   tone: ActionTone;
+  disabled?: boolean;
 }
 
 /** Un grupo está vigente si está activo y su disciplina también. */
@@ -98,23 +98,27 @@ export function groupActions(group: DisciplineGroup): GroupAction[] {
       tone: 'primary',
     });
   }
+  if (group.isActive || group.activeEnrollments > 0) {
+    actions.push({
+      dialog: 'close-enrollments',
+      label: 'Cerrar inscripciones en bloque',
+      icon: LucideClipboardX,
+      hint:
+        group.activeEnrollments > 0
+          ? 'Cierra varias inscripciones a la vez'
+          : 'No hay inscripciones activas',
+      tone: 'danger',
+      disabled: group.activeEnrollments === 0,
+    });
+  }
   if (group.isActive) {
-    actions.push(
-      {
-        dialog: 'close-enrollments',
-        label: 'Cerrar inscripciones en bloque',
-        icon: LucideClipboardX,
-        hint: 'Cierra todas las inscripciones del grupo',
-        tone: 'neutral',
-      },
-      {
-        dialog: 'deactivate',
-        label: 'Desactivar',
-        icon: LucidePower,
-        hint: 'Da de baja al grupo',
-        tone: 'danger',
-      },
-    );
+    actions.push({
+      dialog: 'deactivate',
+      label: 'Desactivar',
+      icon: LucidePower,
+      hint: 'Da de baja al grupo',
+      tone: 'danger',
+    });
   } else {
     actions.push({
       dialog: 'reactivate',

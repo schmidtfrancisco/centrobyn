@@ -50,6 +50,17 @@ export interface GroupEnrollment {
   member: { id: number; memberNumber: number; firstName: string; lastName: string };
 }
 
+export interface EndGroupEnrollmentsRequest {
+  endedOn: string;
+  enrollmentIds: number[];
+}
+
+export interface EndGroupEnrollmentsResult {
+  endedOn: string;
+  count: number;
+  enrollments: (GroupEnrollment & { endedOn: string })[];
+}
+
 /** Lo que se puede editar después del alta. */
 export interface UpdateDisciplineGroupRequest {
   name: string;
@@ -117,6 +128,15 @@ export class DisciplineGroupsService {
     const params = includeClosed ? new HttpParams().set('includeClosed', 'true') : undefined;
     return firstValueFrom(
       this.http.get<GroupEnrollment[]>(`${this.url}/${id}/enrollments`, { params }),
+    );
+  }
+
+  endEnrollments(
+    id: number,
+    request: EndGroupEnrollmentsRequest,
+  ): Promise<EndGroupEnrollmentsResult> {
+    return firstValueFrom(
+      this.http.post<EndGroupEnrollmentsResult>(`${this.url}/${id}/enrollments/end`, request),
     );
   }
 

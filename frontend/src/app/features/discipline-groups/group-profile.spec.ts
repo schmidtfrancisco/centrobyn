@@ -5,8 +5,8 @@ import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { BillableConcept } from '../billable-concepts/billable-concepts.service';
-import { todayIso } from '../../shared/format/date';
-import { DisciplineGroup } from './discipline-groups.service';
+import { formatDate, todayIso } from '../../shared/format/date';
+import { DisciplineGroup, GroupEnrollment } from './discipline-groups.service';
 import { EnrollmentFormDialog } from '../enrollments/enrollment-form-dialog';
 import { GroupProfilePage } from './group-profile';
 
@@ -337,6 +337,127 @@ describe('GroupProfilePage', () => {
     ]);
   });
 
+  describe('cierre en bloque', () => {
+    const url = '/api/discipline-groups/7/enrollments';
+    const label = 'Cerrar inscripciones en bloque';
+    const first: GroupEnrollment = {
+      id: 21,
+      enrolledOn: '2024-03-01',
+      endedOn: null,
+      isActive: true,
+      member: { id: 51, memberNumber: 978, firstName: 'Malena', lastName: 'Villalba' },
+    };
+    const scheduled: GroupEnrollment = {
+      id: 22,
+      enrolledOn: '2024-03-14',
+      endedOn: '2099-12-30',
+      isActive: true,
+      member: { id: 52, memberNumber: 987, firstName: 'Juana', lastName: 'Peralta' },
+    };
+
+    async function openEndDialog(): Promise<void> {
+      await render(group({ activeEnrollments: 2 }));
+      await openTab('Acciones');
+      await click(panel(), label);
+      http.expectOne(url).flush([first, scheduled]);
+      await settle();
+    }
+
+    it('propone hoy, elige todas y confirma solo las seleccionadas después de la vista previa', async () => {
+      await openEndDialog();
+      const dateField = dialog()!.querySelector<HTMLInputElement>('#group-enrollment-end-date')!;
+      const checkboxes = dialog()!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+      expect(dateField.value).toBe(formatDate(todayIso()));
+      expect(Array.from(checkboxes, (checkbox) => checkbox.checked)).toEqual([true, true, true]);
+      expect(clean(dialog())).toContain('Baja programada el 30/12/2099');
+      checkboxes[0].click();
+      await settle();
+      expect((find(dialog()!, 'Continuar') as HTMLButtonElement).disabled).toBe(true);
+      checkboxes[2].click();
+      await settle();
+      expect(checkboxes[0].indeterminate).toBe(true);
+      expect(clean(dialog())).toContain('Se van a cerrar 1 de 2 inscripciones');
+
+      await click(dialog()!, 'Continuar');
+      http.expectNone(url + '/end');
+      expect(clean(dialog())).toContain('Vas a cerrar 1 inscripción');
+      expect(clean(dialog())).toContain('Peralta, Juana');
+      expect(clean(dialog())).not.toContain('Villalba, Malena');
+      expect(clean(dialog())).toContain('se reemplaza por esta fecha');
+      await click(dialog()!, 'Cerrar inscripciones');
+      const request = http.expectOne({ method: 'POST', url: url + '/end' });
+      expect(request.request.body).toEqual({ endedOn: todayIso(), enrollmentIds: [scheduled.id] });
+      request.flush({
+        endedOn: todayIso(),
+        count: 1,
+        enrollments: [{ ...scheduled, endedOn: todayIso(), isActive: false }],
+      });
+      await settle();
+      http.expectOne(url).flush([first]);
+      await settle();
+      expect(dialog()).toBeNull();
+      expect(clean(panel())).toContain('Se cerró 1 inscripción.');
+      expect(clean(panel())).toContain('Villalba, Malena');
+      expect(clean(panel())).not.toContain('Peralta, Juana');
+      expect(squash(clean(header()))).toContain('Ocupación1/10');
+    });
+
+    it.each([
+      {
+        status: 400,
+        code: 'END_BEFORE_ENROLLMENT',
+        dates: { enrolledOn: '2024-03-01' },
+        action: 'Volver',
+      },
+      {
+        status: 409,
+        code: 'ENROLLMENT_ALREADY_ENDED',
+        dates: { endedOn: '2024-06-01' },
+        action: 'Cerrar',
+      },
+    ])(
+      'muestra las inscripciones de $code en el modal',
+      async ({ status, code, dates, action }) => {
+        await openEndDialog();
+        await click(dialog()!, 'Continuar');
+        await click(dialog()!, 'Cerrar inscripciones');
+        const request = http.expectOne({ method: 'POST', url: url + '/end' });
+        expect(request.request.body.enrollmentIds).toEqual([first.id, scheduled.id]);
+        request.flush(
+          {
+            status,
+            code,
+            details: { enrollments: [{ id: first.id, member: first.member, ...dates }] },
+          },
+          { status, statusText: code },
+        );
+        await settle();
+        const error = dialog()!.querySelector('[role="alert"]');
+        expect(clean(error)).toContain('Villalba, Malena');
+        expect(clean(error)).not.toContain('Peralta, Juana');
+        const confirm = find(dialog()!, 'Cerrar inscripciones') as HTMLButtonElement | undefined;
+        expect(confirm?.disabled ?? true).toBe(true);
+        await click(dialog()!, action);
+        if (action === 'Volver') {
+          expect(dialog()!.querySelectorAll('input[type="checkbox"]:checked')).toHaveLength(3);
+        } else {
+          expect(dialog()).toBeNull();
+        }
+      },
+    );
+
+    it('deshabilita la acción si el grupo no tiene inscripciones activas', async () => {
+      await render(group({ activeEnrollments: 0 }));
+      await openTab('Acciones');
+      const action = find(panel(), label) as HTMLButtonElement;
+      expect(action.disabled).toBe(true);
+      expect(clean(action)).toContain('No hay inscripciones activas');
+      action.click();
+      expect(dialog()).toBeNull();
+      http.expectNone(url);
+    });
+  });
+
   it('un grupo inactivo se ve completo, se puede reactivar y en ningún lado inscribir', async () => {
     await render(group({ isActive: false }));
     expect(clean(header())).toContain('Inactivo');
@@ -358,6 +479,7 @@ describe('GroupProfilePage', () => {
       'Asignar profesor',
       'Asignar cuenta contable',
       'Administrar meses de cobro',
+      'Cerrar inscripciones en bloque',
       'Reactivar',
     ]);
   });

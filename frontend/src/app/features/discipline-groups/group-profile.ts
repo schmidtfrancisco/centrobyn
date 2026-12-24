@@ -37,9 +37,14 @@ import { GroupCollectionsTab } from '../collections/group-collections';
 import { EnrollmentFormDialog } from '../enrollments/enrollment-form-dialog';
 import { formatAgeRange } from '../member-categories/age-range';
 import { DisciplineGroupFormDialog } from './discipline-group-form-dialog';
-import { DisciplineGroup, DisciplineGroupsService } from './discipline-groups.service';
+import {
+  DisciplineGroup,
+  DisciplineGroupsService,
+  EndGroupEnrollmentsResult,
+} from './discipline-groups.service';
 import { GroupActionDialog } from './group-action-dialog';
 import { GroupDialogId, groupActions, isCurrent } from './group-actions';
+import { GroupEnrollmentEndDialog } from './group-enrollment-end-dialog';
 import { GroupEnrollments } from './group-enrollments';
 import { GENDERS, MONTHS } from './group-options';
 import { GroupPrices } from './group-prices';
@@ -88,6 +93,7 @@ function occupancyOf({ activeEnrollments: enrolled, capacity }: DisciplineGroup)
     EnrollmentFormDialog,
     GroupActionDialog,
     GroupCollectionsTab,
+    GroupEnrollmentEndDialog,
     GroupEnrollments,
     GroupPrices,
     UnderConstruction,
@@ -126,6 +132,7 @@ export class GroupProfilePage {
   protected readonly group = signal<DisciplineGroup | null>(null);
   protected readonly tab = signal<Tab>('data');
   protected readonly dialog = signal<GroupDialogId | null>(null);
+  protected readonly enrollmentNotice = signal<string | null>(null);
 
   private groupId = '';
   private lastLoad = 0;
@@ -203,6 +210,7 @@ export class GroupProfilePage {
         this.groupId = params.get('id') ?? '';
         this.tab.set('data');
         this.dialog.set(null);
+        this.enrollmentNotice.set(null);
         void this.load();
       });
   }
@@ -240,6 +248,21 @@ export class GroupProfilePage {
   /** El total de la solapa Inscripciones y la ocupación son el mismo número: el último que llegó. */
   protected updateOccupancy(activeEnrollments: number): void {
     this.group.update((group) => group && { ...group, activeEnrollments });
+  }
+
+  protected enrollmentsEnded({ count: total, enrollments }: EndGroupEnrollmentsResult): void {
+    const notice = enrollments.some((enrollment) => enrollment.isActive)
+      ? count(
+          total,
+          'inscripción quedó con baja programada.',
+          'inscripciones quedaron con baja programada.',
+        )
+      : total === 1
+        ? 'Se cerró 1 inscripción.'
+        : `Se cerraron ${total} inscripciones.`;
+    this.enrollmentNotice.set(notice);
+    this.dialog.set(null);
+    this.selectTab('enrollments');
   }
 
   /** Se inscribió a alguien (US-29): cambian la ocupación y, si está a la vista, el listado. */

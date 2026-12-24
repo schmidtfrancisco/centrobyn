@@ -112,6 +112,19 @@ public final class EnrollmentDtos {
     public record EndEnrollmentRequest(LocalDate endedOn) {
     }
 
+    public record EndGroupEnrollmentsRequest(LocalDate endedOn, List<Long> enrollmentIds) {
+    }
+
+    public record EndGroupEnrollmentsResponse(LocalDate endedOn, int count,
+                                               List<GroupEnrollmentResponse> enrollments) {
+    }
+
+    public record EnrollmentAlreadyEnded(Long id, LocalDate endedOn, MemberSummary member) {
+    }
+
+    public record EndBeforeEnrollment(Long id, LocalDate enrolledOn, MemberSummary member) {
+    }
+
     /**
      * La inscripción con su fecha de baja (US-30).
      *

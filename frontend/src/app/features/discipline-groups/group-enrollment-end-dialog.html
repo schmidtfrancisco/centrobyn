@@ -1,0 +1,223 @@
+@let previewDate = confirmationDate();
+@let rejection = failure();
+@let button =
+  'inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+@let secondary = button + ' border border-neutral-200 bg-white enabled:hover:bg-neutral-100';
+@let checkbox =
+  'size-4 cursor-pointer rounded-xs accent-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+<app-modal
+  [size]="previewDate ? 'confirm' : 'wide'"
+  [title]="previewDate ? 'Confirmar cierre en bloque' : 'Cerrar inscripciones en bloque'"
+  [subtitle]="previewDate ? null : groupName()"
+  [icon]="icon"
+  (closed)="close()"
+>
+  @if (previewDate) {
+    @if (rejection) {
+      <div
+        role="alert"
+        class="rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+      >
+        <div class="flex items-start gap-2">
+          <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+          <p>{{ rejection.message }}</p>
+        </div>
+        @if (rejection.rows.length) {
+          <ul class="mt-2 list-disc pl-8">
+            @for (row of rejection.rows; track row.id) {
+              <li>
+                {{ formatPerson(row.member) }}
+                @if (row.enrolledOn ?? row.endedOn; as date) {
+                  ({{ formatDate(date) }})
+                }
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+    <p class="text-sm">
+      Vas a cerrar
+      <strong class="font-semibold"
+        >{{ selected().length }}
+        {{ selected().length === 1 ? 'inscripción' : 'inscripciones' }}</strong
+      >
+      de {{ groupName() }} con fecha
+      <strong class="font-semibold">{{ formatDate(previewDate) }}</strong
+      >.
+    </p>
+    <ul class="divide-y divide-neutral-100 rounded-lg border">
+      @for (row of selected(); track row.id) {
+        <li class="flex items-center justify-between gap-4 px-4 py-3 text-sm">
+          <span class="font-semibold">{{ formatPerson(row.member) }}</span>
+          <span class="whitespace-nowrap text-neutral-500"
+            >N° {{ memberNumberDigits(row.member.memberNumber) }}</span
+          >
+        </li>
+      }
+    </ul>
+    <p
+      class="flex items-start gap-2 rounded-lg border border-info-border bg-info-bg p-3 text-sm text-info"
+    >
+      <svg lucideInfo [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+      Los cargos pendientes de estos socios no se modifican.
+    </p>
+    @if (scheduledNotice(); as notice) {
+      <p class="rounded-lg border border-info-border bg-info-bg p-3 text-sm text-info">
+        {{ notice }}
+      </p>
+    }
+    @for (row of selected(); track row.id) {
+      @if (row.endedOn && row.endedOn !== previewDate) {
+        <p
+          class="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-bg p-3 text-sm text-warning"
+        >
+          <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+          La baja programada de {{ formatPerson(row.member) }} ({{ formatDate(row.endedOn) }}) se
+          reemplaza por esta fecha.
+        </p>
+      }
+    }
+  } @else {
+    @switch (status()) {
+      @case ('loading') {
+        <p
+          role="status"
+          class="flex items-center justify-center gap-2 py-6 text-sm text-neutral-500"
+        >
+          <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+          Cargando inscripciones…
+        </p>
+      }
+      @case ('error') {
+        <p role="alert" class="text-sm text-danger">
+          No pudimos cargar las inscripciones del grupo.
+        </p>
+      }
+      @case ('ready') {
+        @if (rows().length) {
+          <div class="flex flex-col items-start gap-1.5">
+            <label for="group-enrollment-end-date" class="field-label">Fecha de cierre</label>
+            <app-date-field
+              inputId="group-enrollment-end-date"
+              label="la fecha de cierre"
+              describedBy="group-enrollment-end-date-error"
+              [value]="date()"
+              [invalid]="!!dateError()"
+              (valueChange)="editDate($event)"
+            />
+            <div role="alert" class="contents">
+              <app-field-error errorId="group-enrollment-end-date-error" [message]="dateError()" />
+            </div>
+          </div>
+          @if (scheduledNotice(); as notice) {
+            <p
+              role="status"
+              class="rounded-lg border border-info-border bg-info-bg p-3 text-sm text-info"
+            >
+              {{ notice }}
+            </p>
+          }
+          <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-semibold">
+            <input
+              type="checkbox"
+              [class]="checkbox"
+              [checked]="allSelected()"
+              [indeterminate]="selectedIds().size > 0 && !allSelected()"
+              (change)="selectAll($event.target.checked)"
+            />
+            Elegir todas
+          </label>
+          <div class="overflow-hidden rounded-lg border">
+            <table class="w-full text-left text-sm">
+              <thead class="table-header border-b bg-neutral-100">
+                <tr>
+                  <th scope="col" class="w-10"><span class="sr-only">Selección</span></th>
+                  <th scope="col" class="py-3 pr-4">Socio</th>
+                  <th scope="col" class="py-3 pr-8 whitespace-nowrap">N° socio</th>
+                  <th scope="col" class="py-3 pr-4">Inscripción</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-neutral-100">
+                @for (row of rows(); track row.id) {
+                  <tr class="hover:bg-neutral-100">
+                    <td class="px-3 py-3">
+                      <input
+                        type="checkbox"
+                        [class]="checkbox"
+                        [attr.aria-label]="'Elegir a ' + formatPerson(row.member)"
+                        [checked]="selectedIds().has(row.id)"
+                        (change)="select(row.id, $event.target.checked)"
+                      />
+                    </td>
+                    <td class="py-3 pr-4">
+                      <div class="font-semibold">{{ formatPerson(row.member) }}</div>
+                      @if (row.endedOn) {
+                        <div class="text-xs text-warning">
+                          Baja programada el {{ formatDate(row.endedOn) }}
+                        </div>
+                      }
+                    </td>
+                    <td class="py-3 pr-8">{{ memberNumberDigits(row.member.memberNumber) }}</td>
+                    <td class="py-3 pr-4 whitespace-nowrap">{{ formatDate(row.enrolledOn) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p role="status" class="text-sm text-neutral-500">
+            Se van a cerrar {{ selectedIds().size }} de {{ rows().length }} inscripciones
+          </p>
+        } @else {
+          <p role="status" class="text-sm text-neutral-500">No hay inscripciones activas.</p>
+        }
+      }
+    }
+  }
+
+  <ng-container modal-footer>
+    @if (rejection?.action === 'reopen') {
+      <button type="button" [class]="secondary" (click)="close()">
+        <svg lucideX [size]="16" aria-hidden="true"></svg>
+        Cerrar
+      </button>
+    } @else if (previewDate) {
+      <button type="button" [class]="secondary" [disabled]="saving()" (click)="back()">
+        <svg lucideArrowLeft [size]="16" aria-hidden="true"></svg>
+        Volver
+      </button>
+      <button
+        type="button"
+        [class]="button + ' border border-danger bg-white text-danger enabled:hover:bg-danger-bg'"
+        [disabled]="saving() || rejection?.action === 'edit'"
+        (click)="confirm()"
+      >
+        @if (saving()) {
+          <svg lucideLoaderCircle [size]="16" aria-hidden="true" class="animate-spin"></svg>
+          Cerrando inscripciones…
+        } @else {
+          <svg lucideClipboardX [size]="16" aria-hidden="true"></svg>
+          Cerrar inscripciones
+        }
+      </button>
+    } @else {
+      <button type="button" [class]="secondary" (click)="close()">
+        <svg lucideX [size]="16" aria-hidden="true"></svg>
+        Cancelar
+      </button>
+      @if (status() === 'error') {
+        <button type="button" [class]="secondary" (click)="load()">Reintentar</button>
+      } @else {
+        <button
+          type="button"
+          [class]="button + ' bg-neutral-900 text-white enabled:hover:bg-neutral-700'"
+          [disabled]="selectedIds().size === 0"
+          (click)="preview()"
+        >
+          Continuar
+          <svg lucideArrowRight [size]="16" aria-hidden="true"></svg>
+        </button>
+      }
+    }
+  </ng-container>
+</app-modal>

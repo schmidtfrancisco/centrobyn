@@ -5,10 +5,13 @@ import ar.org.centroblancoynegro.gestion.enrollments.EnrollmentDtos.GroupReferen
 import ar.org.centroblancoynegro.gestion.enrollments.EnrollmentDtos.MemberSummary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Date;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -41,9 +44,8 @@ public class EnrollmentRepository {
             VALUES (?, ?, ?, ?) RETURNING id
             """;
 
-    /** Bloquea solo la inscripción: dos bajas a la vez van de a una. */
-    private static final String BY_ID_FOR_UPDATE = """
-            SELECT e.enrolled_on, e.ended_on,
+    private static final String ENROLLMENT_SELECT = """
+            SELECT e.id, e.enrolled_on, e.ended_on,
                    m.id AS member_id, m.member_number, p.first_name, p.last_name,
                    g.id AS group_id, g.name AS group_name,
                    d.id AS discipline_id, d.name AS discipline_name
@@ -52,7 +54,18 @@ public class EnrollmentRepository {
             JOIN people p ON p.id = m.person_id
             JOIN discipline_groups g ON g.id = e.discipline_group_id
             JOIN disciplines d ON d.id = g.discipline_id
+            """;
+
+    /** Bloquea solo la inscripción: dos bajas a la vez van de a una. */
+    private static final String BY_ID_FOR_UPDATE = ENROLLMENT_SELECT + """
             WHERE e.id = ?
+            FOR UPDATE OF e
+            """;
+
+    /** El orden de bloqueo es el mismo para cierres en bloque que se superponen. */
+    private static final String BY_GROUP_AND_IDS_FOR_UPDATE = ENROLLMENT_SELECT + """
+            WHERE e.discipline_group_id = :groupId AND e.id IN (:ids)
+            ORDER BY e.id
             FOR UPDATE OF e
             """;
 
@@ -64,6 +77,7 @@ public class EnrollmentRepository {
     };
 
     private static final RowMapper<Enrollment> ENROLLMENT = (rs, row) -> new Enrollment(
+            rs.getLong("id"),
             PERIOD.mapRow(rs, row),
             new MemberSummary(rs.getInt("member_id"), rs.getInt("member_number"), rs.getString("first_name"),
                     rs.getString("last_name")),
@@ -71,9 +85,11 @@ public class EnrollmentRepository {
                     new DisciplineReference(rs.getInt("discipline_id"), rs.getString("discipline_name"))));
 
     private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate namedJdbc;
 
-    public EnrollmentRepository(JdbcTemplate jdbc) {
+    public EnrollmentRepository(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc) {
         this.jdbc = jdbc;
+        this.namedJdbc = namedJdbc;
     }
 
     /** La vigente del socio en el grupo, aunque tenga la baja programada. */
@@ -107,12 +123,16 @@ public class EnrollmentRepository {
         return jdbc.query(BY_ID_FOR_UPDATE, ENROLLMENT, id).stream().findFirst();
     }
 
+    public List<Enrollment> findGroupEnrollmentsForUpdate(int groupId, List<Long> ids) {
+        return namedJdbc.query(BY_GROUP_AND_IDS_FOR_UPDATE, Map.of("groupId", groupId, "ids", ids), ENROLLMENT);
+    }
+
     /** La baja es llenar la fecha: la fila nunca se borra, porque generó cargos. */
     public void end(long id, LocalDate endedOn) {
         jdbc.update(END, Date.valueOf(endedOn), id);
     }
 
-    public record Enrollment(Period period, MemberSummary member, GroupReference group) {
+    public record Enrollment(long id, Period period, MemberSummary member, GroupReference group) {
     }
 
     /** @param endedOn {@code null} si no tiene fecha de baja */

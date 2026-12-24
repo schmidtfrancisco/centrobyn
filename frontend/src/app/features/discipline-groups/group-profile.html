@@ -266,6 +266,15 @@
           />
         }
         @case ('enrollments') {
+          @if (enrollmentNotice(); as notice) {
+            <div
+              role="status"
+              class="mb-4 flex items-center gap-2 rounded-lg border border-success-border bg-success-bg p-3 text-sm text-success"
+            >
+              <svg lucideCircleCheck [size]="16" aria-hidden="true" class="flex-none"></svg>
+              {{ notice }}
+            </div>
+          }
           <app-group-enrollments
             [group]="group"
             (enroll)="dialog.set('enroll')"
@@ -282,11 +291,12 @@
               <button
                 type="button"
                 [class]="
-                  'flex min-w-0 cursor-pointer items-center gap-4 rounded-lg border p-4 text-left ' +
+                  'flex min-w-0 items-center gap-4 rounded-lg border p-4 text-left enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ' +
                   focusRing +
                   ' ' +
                   classes.card
                 "
+                [disabled]="action.disabled"
                 (click)="dialog.set(action.dialog)"
               >
                 <span
@@ -326,6 +336,13 @@
     <app-enrollment-form-dialog
       [group]="group"
       (enrolled)="enrolled()"
+      (closed)="dialog.set(null)"
+    />
+  } @else if (openDialog === 'close-enrollments') {
+    <app-group-enrollment-end-dialog
+      [group]="group"
+      (activeCount)="updateOccupancy($event)"
+      (ended)="enrollmentsEnded($event)"
       (closed)="dialog.set(null)"
     />
   } @else if (openDialog) {

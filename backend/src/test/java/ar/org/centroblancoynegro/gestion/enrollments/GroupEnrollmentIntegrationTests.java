@@ -27,6 +27,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -202,6 +203,113 @@ class GroupEnrollmentIntegrationTests {
         enrollments(staff, "").andExpect(status().isOk()).andExpect(jsonPath("$[*].id", contains((int) own)));
     }
 
+    @Test
+    void bulkEndClosesAllSelectedAndPreservesRowsMembersAndCharges() throws Exception {
+        LocalDate start = TODAY.minusMonths(2);
+        int juana = insertMember(990001, "Juana", "Peralta");
+        long first = enroll(juana, start, null);
+        long second = enroll(insertMember(990002, "Malena", "Villalba"), start, TODAY.plusDays(3));
+        long charge = insertPendingCharge(juana, first);
+        var chargeBefore = jdbc.queryForMap("SELECT * FROM charges WHERE id = ?", charge);
+        var memberBefore = jdbc.queryForMap("SELECT * FROM members WHERE id = ?", juana);
+
+        bulkEnd(staff, groupId, TODAY, first, second)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.endedOn").value(TODAY.toString()))
+                .andExpect(jsonPath("$.count").value(2))
+                .andExpect(jsonPath("$.enrollments[*].enrolledOn", contains(start.toString(), start.toString())))
+                .andExpect(jsonPath("$.enrollments[*].isActive", contains(false, false)))
+                .andExpect(jsonPath("$.enrollments[0].member.id").value(juana));
+        enrollments(staff, "").andExpect(jsonPath("$", hasSize(0)));
+        enrollments(staff, "?includeClosed")
+                .andExpect(jsonPath("$[*].id", contains((int) first, (int) second)))
+                .andExpect(jsonPath("$[*].endedOn", contains(TODAY.toString(), TODAY.toString())));
+        assertThat(jdbc.queryForMap("SELECT * FROM charges WHERE id = ?", charge)).isEqualTo(chargeBefore);
+        assertThat(jdbc.queryForMap("SELECT * FROM members WHERE id = ?", juana)).isEqualTo(memberBefore);
+    }
+
+    @Test
+    void bulkEndSchedulesOnlyTheSelectedEnrollmentAndKeepsItInCapacity() throws Exception {
+        LocalDate start = TODAY.minusDays(1);
+        long selected = enroll(insertMember(990001, "Juana", "Peralta"), start, TODAY.plusDays(3));
+        long unselected = enroll(insertMember(990002, "Malena", "Villalba"), start, null);
+        enrollments(staff, "").andExpect(jsonPath("$", hasSize(2)));
+        long newcomer = enroll(insertMember(990003, "Diego", "Ávalos"), TODAY, null);
+
+        bulkEnd(login("ADMIN"), groupId, TODAY.plusDays(1), selected)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(1))
+                .andExpect(jsonPath("$.enrollments[0].id").value(selected))
+                .andExpect(jsonPath("$.enrollments[0].isActive").value(true));
+        assertThat(endedOn(selected)).isEqualTo(TODAY.plusDays(1));
+        assertThat(endedOn(unselected)).isNull();
+        assertThat(endedOn(newcomer)).isNull();
+        send(get("/api/discipline-groups/" + groupId), staff)
+                .andExpect(jsonPath("$.activeEnrollments").value(3));
+    }
+
+    @Test
+    void bulkEndRejectsAllWhenSomeAlreadyEnded() throws Exception {
+        LocalDate start = TODAY.minusDays(4);
+        long active = enroll(insertMember(990001, "Juana", "Peralta"), start, null);
+        long first = enroll(insertMember(990002, "Malena", "Villalba"), start, TODAY);
+        long second = enroll(insertMember(990003, "Diego", "Ávalos"), start, TODAY.minusDays(1));
+
+        expectProblem(bulkEnd(staff, groupId, TODAY, active, first, second), 409, "ENROLLMENT_ALREADY_ENDED")
+                .andExpect(jsonPath("$.details.enrollments[*].id", contains((int) first, (int) second)))
+                .andExpect(jsonPath("$.details.enrollments[*].endedOn",
+                        contains(TODAY.toString(), TODAY.minusDays(1).toString())))
+                .andExpect(jsonPath("$.details.enrollments[*].member.memberNumber", contains(990002, 990003)));
+        assertThat(endedOn(active)).isNull();
+    }
+
+    @Test
+    void bulkEndRejectsAllWhenTheDatePrecedesSomeEnrollments() throws Exception {
+        long older = enroll(insertMember(990001, "Juana", "Peralta"), TODAY.minusDays(3), null);
+        long first = enroll(insertMember(990002, "Malena", "Villalba"), TODAY.minusDays(1), null);
+        long second = enroll(insertMember(990003, "Diego", "Ávalos"), TODAY, null);
+
+        expectProblem(bulkEnd(staff, groupId, TODAY.minusDays(2), older, first, second),
+                400, "END_BEFORE_ENROLLMENT")
+                .andExpect(jsonPath("$.details.enrollments[*].id", contains((int) first, (int) second)))
+                .andExpect(jsonPath("$.details.enrollments[*].enrolledOn",
+                        contains(TODAY.minusDays(1).toString(), TODAY.toString())))
+                .andExpect(jsonPath("$.details.enrollments[*].member.memberNumber", contains(990002, 990003)));
+        assertThat(endedOn(older)).isNull();
+        assertThat(endedOn(first)).isNull();
+        assertThat(endedOn(second)).isNull();
+    }
+
+    @Test
+    void bulkEndValidatesTheDateAndTheIds() throws Exception {
+        int juana = insertMember(990001, "Juana", "Peralta");
+        long own = enroll(juana, TODAY, null);
+        long other = enroll(juana, insertGroup("Escuela juvenil"), TODAY, null);
+
+        expectProblem(bulkEnd(staff, groupId, "{\"endedOn\":\"2026-02-30\",\"enrollmentIds\":[1]}"),
+                400, "VALIDATION_ERROR").andExpect(jsonPath("$.details.fields", contains("endedOn")));
+        expectProblem(bulkEnd(staff, groupId, "{}"), 400, "VALIDATION_ERROR")
+                .andExpect(jsonPath("$.details.fields", contains("endedOn", "enrollmentIds")));
+        expectProblem(bulkEnd(staff, groupId, TODAY), 400, "VALIDATION_ERROR")
+                .andExpect(jsonPath("$.details.fields", contains("enrollmentIds")));
+        expectProblem(bulkEnd(staff, groupId, TODAY, own, own), 400, "VALIDATION_ERROR")
+                .andExpect(jsonPath("$.details.fields", contains("enrollmentIds")));
+        expectProblem(bulkEnd(staff, groupId, TODAY, own, other), 400, "VALIDATION_ERROR")
+                .andExpect(jsonPath("$.details.fields", contains("enrollmentIds")));
+        expectProblem(bulkEnd(staff, Integer.MAX_VALUE, TODAY, own), 404, "GROUP_NOT_FOUND");
+        assertThat(endedOn(own)).isNull();
+        assertThat(endedOn(other)).isNull();
+    }
+
+    @Test
+    void bulkEndRequiresSessionAndAWriteRole() throws Exception {
+        long id = enroll(insertMember(990001, "Juana", "Peralta"), TODAY, null);
+
+        expectProblem(bulkEnd(null, groupId, TODAY, id), 401, "UNAUTHENTICATED");
+        expectProblem(bulkEnd(login("ACCOUNTANT"), groupId, TODAY, id), 403, "FORBIDDEN");
+        assertThat(endedOn(id)).isNull();
+    }
+
     // ---- Errores -----------------------------------------------------------
 
     @Test
@@ -241,6 +349,40 @@ class GroupEnrollmentIntegrationTests {
 
     private ResultActions enrollments(MockHttpSession session, String query) throws Exception {
         return send(get(url(groupId) + query), session);
+    }
+
+    private ResultActions bulkEnd(MockHttpSession session, int groupId, LocalDate date, Long... ids) throws Exception {
+        return bulkEnd(session, groupId,
+                "{\"endedOn\":\"%s\",\"enrollmentIds\":%s}".formatted(date, java.util.Arrays.toString(ids)));
+    }
+
+    private ResultActions bulkEnd(MockHttpSession session, int groupId, String body) throws Exception {
+        Cookie xsrf = mvc.perform(get("/api/auth/me")).andReturn().getResponse().getCookie("XSRF-TOKEN");
+        var request = post(url(groupId) + "/end").cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON).content(body);
+        return mvc.perform(session == null ? request : request.session(session));
+    }
+
+    private LocalDate endedOn(long id) {
+        return jdbc.queryForObject("SELECT ended_on FROM enrollments WHERE id = ?",
+                (rs, row) -> rs.getObject(1, LocalDate.class), id);
+    }
+
+    private long insertPendingCharge(int memberId, long enrollmentId) {
+        int conceptId = jdbc.queryForObject("""
+                INSERT INTO billable_concepts (charge_type, discipline_group_id, is_default)
+                VALUES ('ACTIVITY', ?, true) RETURNING id
+                """, Integer.class, groupId);
+        int periodId = jdbc.queryForObject("""
+                INSERT INTO billing_periods (year, month, due_date) VALUES (2090, 10, DATE '2090-10-15') RETURNING id
+                """, Integer.class);
+        return jdbc.queryForObject("""
+                INSERT INTO charges (billing_period_id, member_id, billed_to_person_id, charge_type, concept_id,
+                                     enrollment_id, description, amount, income_account_id, due_date)
+                VALUES (?, ?, (SELECT person_id FROM members WHERE id = ?), 'ACTIVITY', ?, ?, 'Natación', 8500,
+                        (SELECT id FROM accounts WHERE account_type = 'INCOME' AND is_postable ORDER BY id LIMIT 1),
+                        DATE '2090-10-15') RETURNING id
+                """, Long.class, periodId, memberId, memberId, conceptId, enrollmentId);
     }
 
     private ResultActions send(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
