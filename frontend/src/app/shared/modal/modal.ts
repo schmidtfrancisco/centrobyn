@@ -36,7 +36,10 @@ import { LucideDynamicIcon, LucideX, type LucideIcon } from '@lucide/angular';
         @if (subtitle(); as subtitle) {
           <div class="flex min-w-0 flex-1 flex-col gap-0.5 pt-1">
             <h3 class="text-xl font-semibold">{{ title() }}</h3>
-            <p class="text-sm text-pretty text-neutral-500">{{ subtitle }}</p>
+            <p class="flex items-center gap-2 text-sm text-pretty text-neutral-500">
+              <ng-content select="[modal-subtitle-icon]" />
+              <span>{{ subtitle }}</span>
+            </p>
           </div>
         } @else {
           <h3 class="flex-1 text-xl font-semibold">{{ title() }}</h3>

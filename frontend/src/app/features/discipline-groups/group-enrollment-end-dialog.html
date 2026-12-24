@@ -12,6 +12,11 @@
   [icon]="icon"
   (closed)="close()"
 >
+  <app-discipline-icon
+    modal-subtitle-icon
+    [icon]="group().discipline.icon"
+    [color]="group().discipline.colorHex"
+  />
   @if (previewDate) {
     @if (rejection) {
       <div
@@ -19,7 +24,7 @@
         class="rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
       >
         <div class="flex items-start gap-2">
-          <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+          <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
           <p>{{ rejection.message }}</p>
         </div>
         @if (rejection.rows.length) {
@@ -46,7 +51,7 @@
       <strong class="font-semibold">{{ formatDate(previewDate) }}</strong
       >.
     </p>
-    <ul class="divide-y divide-neutral-100 rounded-lg border">
+    <ul class="flex-none divide-y divide-neutral-100 rounded-lg border">
       @for (row of selected(); track row.id) {
         <li class="flex items-center justify-between gap-4 px-4 py-3 text-sm">
           <span class="font-semibold">{{ formatPerson(row.member) }}</span>
@@ -63,9 +68,10 @@
       Los cargos pendientes de estos socios no se modifican.
     </p>
     @if (scheduledNotice(); as notice) {
-      <p class="rounded-lg border border-info-border bg-info-bg p-3 text-sm text-info">
-        {{ notice }}
-      </p>
+      <ng-container
+        [ngTemplateOutlet]="scheduledBanner"
+        [ngTemplateOutletContext]="{ $implicit: notice }"
+      />
     }
     @for (row of selected(); track row.id) {
       @if (row.endedOn && row.endedOn !== previewDate) {
@@ -90,7 +96,11 @@
         </p>
       }
       @case ('error') {
-        <p role="alert" class="text-sm text-danger">
+        <p
+          role="alert"
+          class="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger"
+        >
+          <svg lucideCircleX [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
           No pudimos cargar las inscripciones del grupo.
         </p>
       }
@@ -111,12 +121,10 @@
             </div>
           </div>
           @if (scheduledNotice(); as notice) {
-            <p
-              role="status"
-              class="rounded-lg border border-info-border bg-info-bg p-3 text-sm text-info"
-            >
-              {{ notice }}
-            </p>
+            <ng-container
+              [ngTemplateOutlet]="scheduledBanner"
+              [ngTemplateOutletContext]="{ $implicit: notice }"
+            />
           }
           <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-semibold">
             <input
@@ -128,7 +136,7 @@
             />
             Elegir todas
           </label>
-          <div class="overflow-hidden rounded-lg border">
+          <div class="flex-none overflow-hidden rounded-lg border">
             <table class="w-full text-left text-sm">
               <thead class="table-header border-b bg-neutral-100">
                 <tr>
@@ -151,12 +159,12 @@
                       />
                     </td>
                     <td class="py-3 pr-4">
-                      <div class="font-semibold">{{ formatPerson(row.member) }}</div>
-                      @if (row.endedOn) {
-                        <div class="text-xs text-warning">
-                          Baja programada el {{ formatDate(row.endedOn) }}
-                        </div>
-                      }
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-semibold">{{ formatPerson(row.member) }}</span>
+                        @if (row.endedOn; as endedOn) {
+                          <app-scheduled-enrollment-end-badge [endedOn]="endedOn" />
+                        }
+                      </div>
                     </td>
                     <td class="py-3 pr-8">{{ memberNumberDigits(row.member.memberNumber) }}</td>
                     <td class="py-3 pr-4 whitespace-nowrap">{{ formatDate(row.enrolledOn) }}</td>
@@ -221,3 +229,13 @@
     }
   </ng-container>
 </app-modal>
+
+<ng-template #scheduledBanner let-notice>
+  <p
+    role="status"
+    class="flex items-start gap-2 rounded-lg border border-info-border bg-info-bg p-3 text-sm text-info"
+  >
+    <svg lucideInfo [size]="16" aria-hidden="true" class="mt-0.5 flex-none"></svg>
+    {{ notice }}
+  </p>
+</ng-template>

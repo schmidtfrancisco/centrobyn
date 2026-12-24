@@ -17,6 +17,7 @@ import {
   GroupEnrollment,
 } from './discipline-groups.service';
 import { isCurrent } from './group-actions';
+import { ScheduledEnrollmentEndBadge } from './scheduled-enrollment-end-badge';
 
 /**
  * Solapa Inscripciones de la ficha del grupo (US-32): los inscriptos vigentes
@@ -29,6 +30,7 @@ import { isCurrent } from './group-actions';
   imports: [
     RouterLink,
     EnrollmentEndDialog,
+    ScheduledEnrollmentEndBadge,
     LucideCircleMinus,
     LucideClipboardList,
     LucideClipboardX,
@@ -165,6 +167,8 @@ import { isCurrent } from './group-actions';
                       <svg lucideCircleMinus [size]="14" aria-hidden="true"></svg>
                       Cerrada
                     </span>
+                  } @else if (enrollment.endedOn; as endedOn) {
+                    <app-scheduled-enrollment-end-badge [endedOn]="endedOn" />
                   }
                 </div>
                 <div role="cell" class="flex items-center justify-end gap-3">

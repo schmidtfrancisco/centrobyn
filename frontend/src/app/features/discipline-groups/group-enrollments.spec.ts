@@ -138,9 +138,10 @@ describe('GroupEnrollments', () => {
     expect(cells()).toHaveLength(2);
   });
 
-  it('una baja programada sigue entre los activos y cuenta en el total', async () => {
+  it('una baja programada muestra su fecha, sigue entre los activos y cuenta en el total', async () => {
     await render([enrollment(1, TOMAS, '2026-04-27', '2099-12-31', true)]);
-    expect(cells()).toEqual(['Domínguez, Tomás | 1042 | 27/04/2026']);
+    expect(cells()).toEqual(['Domínguez, Tomás | 1042 | 27/04/2026 Baja programada el 31/12/2099']);
+    expect(rows()[0].querySelector('.bg-warning-bg svg')).toBeTruthy();
     expect(menuButton(rows()[0])).toBeTruthy();
     expect(counts).toEqual([1]);
   });

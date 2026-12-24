@@ -1,7 +1,9 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import {
   LucideArrowLeft,
   LucideArrowRight,
+  LucideCircleX,
   LucideClipboardX,
   LucideInfo,
   LucideLoaderCircle,
@@ -10,6 +12,7 @@ import {
 } from '@lucide/angular';
 import { asProblem } from '../../core/api/api-problem';
 import { DateField } from '../../shared/date-field/date-field';
+import { DisciplineIcon } from '../../shared/discipline-icon/discipline-icon';
 import { FieldError } from '../../shared/field-error/field-error';
 import { formatDate, parseDate, todayIso } from '../../shared/format/date';
 import { formatPerson, memberNumberDigits } from '../../shared/format/person';
@@ -20,6 +23,7 @@ import {
   EndGroupEnrollmentsResult,
   GroupEnrollment,
 } from './discipline-groups.service';
+import { ScheduledEnrollmentEndBadge } from './scheduled-enrollment-end-badge';
 
 type RejectedEnrollment = Pick<GroupEnrollment, 'id' | 'member'> &
   Partial<Pick<GroupEnrollment, 'endedOn' | 'enrolledOn'>>;
@@ -28,10 +32,14 @@ type RejectedEnrollment = Pick<GroupEnrollment, 'id' | 'member'> &
   selector: 'app-group-enrollment-end-dialog',
   imports: [
     DateField,
+    DisciplineIcon,
     FieldError,
     Modal,
+    NgTemplateOutlet,
+    ScheduledEnrollmentEndBadge,
     LucideArrowLeft,
     LucideArrowRight,
+    LucideCircleX,
     LucideClipboardX,
     LucideInfo,
     LucideLoaderCircle,

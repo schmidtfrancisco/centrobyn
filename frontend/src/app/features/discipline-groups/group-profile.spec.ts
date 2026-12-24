@@ -369,7 +369,12 @@ describe('GroupProfilePage', () => {
       const checkboxes = dialog()!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
       expect(dateField.value).toBe(formatDate(todayIso()));
       expect(Array.from(checkboxes, (checkbox) => checkbox.checked)).toEqual([true, true, true]);
-      expect(clean(dialog())).toContain('Baja programada el 30/12/2099');
+      const subtitleIcon = dialog()!.querySelector('p app-discipline-icon');
+      expect(subtitleIcon?.querySelector('svg')).toBeTruthy();
+      expect(clean(subtitleIcon?.parentElement ?? null)).toBe('Natación · Pre-competitivo');
+      const scheduledBadge = dialog()!.querySelector('td .bg-warning-bg');
+      expect(clean(scheduledBadge)).toBe('Baja programada el 30/12/2099');
+      expect(scheduledBadge?.querySelector('svg')).toBeTruthy();
       checkboxes[0].click();
       await settle();
       expect((find(dialog()!, 'Continuar') as HTMLButtonElement).disabled).toBe(true);
@@ -400,6 +405,22 @@ describe('GroupProfilePage', () => {
       expect(clean(panel())).toContain('Villalba, Malena');
       expect(clean(panel())).not.toContain('Peralta, Juana');
       expect(squash(clean(header()))).toContain('Ocupación1/10');
+    });
+
+    it('muestra el aviso informativo de baja programada al elegir la fecha y al confirmar', async () => {
+      await openEndDialog();
+      const dateField = dialog()!.querySelector<HTMLInputElement>('#group-enrollment-end-date')!;
+      dateField.value = '01/01/2099';
+      dateField.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle();
+
+      const scheduledNotice = () => dialog()!.querySelector('[role="status"].bg-info-bg');
+      expect(clean(scheduledNotice())).toContain('cuentan en el cupo hasta el 31/12/2098');
+      expect(scheduledNotice()?.querySelector('svg[lucideInfo]')).toBeTruthy();
+
+      await click(dialog()!, 'Continuar');
+      expect(clean(scheduledNotice())).toContain('cuentan en el cupo hasta el 31/12/2098');
+      expect(scheduledNotice()?.querySelector('svg[lucideInfo]')).toBeTruthy();
     });
 
     it.each([
@@ -433,6 +454,7 @@ describe('GroupProfilePage', () => {
         );
         await settle();
         const error = dialog()!.querySelector('[role="alert"]');
+        expect(error?.querySelector('svg[lucideCircleX]')).toBeTruthy();
         expect(clean(error)).toContain('Villalba, Malena');
         expect(clean(error)).not.toContain('Peralta, Juana');
         const confirm = find(dialog()!, 'Cerrar inscripciones') as HTMLButtonElement | undefined;
