@@ -92,6 +92,11 @@ const featureRoutes: Routes = [
     loadComponent: () => import('./features/charges/charge-issue').then((m) => m.ChargeIssue),
   },
   {
+    path: 'cobros',
+    title: `Cobros · ${APP_NAME}`,
+    loadComponent: () => import('./features/payments/payments').then((m) => m.Payments),
+  },
+  {
     // Con `?socio=` (desde la ficha) el socio viene elegido.
     path: 'cobros/nuevo',
     title: `Registrar cobro · ${APP_NAME}`,

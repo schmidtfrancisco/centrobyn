@@ -31,32 +31,36 @@
             }
           }
           @for (item of section.items; track item.path) {
-            <a
-              [routerLink]="'/' + item.path"
-              routerLinkActive
-              #link="routerLinkActive"
-              [routerLinkActiveOptions]="{ exact: item.path === '' || item.path === 'movimientos' }"
-              ariaCurrentWhenActive="page"
-              class="flex items-center gap-3 px-3 py-1.5 text-sm"
-              [class]="
-                (collapsed() ? 'justify-center ' : '') +
-                (link.isActive
-                  ? 'font-semibold text-neutral-900 shadow-indicator'
-                  : 'text-neutral-700 hover:text-neutral-900')
-              "
-              [attr.title]="collapsed() ? item.label : null"
-              [attr.aria-label]="collapsed() ? item.label : null"
-            >
-              <svg
-                [lucideIcon]="item.icon"
-                [size]="16"
-                [strokeWidth]="1.75"
-                class="flex-none"
-              ></svg>
-              @if (!collapsed()) {
-                {{ item.label }}
-              }
-            </a>
+            @if (item.path !== 'cobros/nuevo' || canRegisterPayment()) {
+              <a
+                [routerLink]="'/' + item.path"
+                routerLinkActive
+                #link="routerLinkActive"
+                [routerLinkActiveOptions]="{
+                  exact: item.path === '' || item.path === 'movimientos' || item.path === 'cobros',
+                }"
+                ariaCurrentWhenActive="page"
+                class="flex items-center gap-3 px-3 py-1.5 text-sm"
+                [class]="
+                  (collapsed() ? 'justify-center ' : '') +
+                  (link.isActive
+                    ? 'font-semibold text-neutral-900 shadow-indicator'
+                    : 'text-neutral-700 hover:text-neutral-900')
+                "
+                [attr.title]="collapsed() ? item.label : null"
+                [attr.aria-label]="collapsed() ? item.label : null"
+              >
+                <svg
+                  [lucideIcon]="item.icon"
+                  [size]="16"
+                  [strokeWidth]="1.75"
+                  class="flex-none"
+                ></svg>
+                @if (!collapsed()) {
+                  {{ item.label }}
+                }
+              </a>
+            }
           }
         </div>
       }

@@ -81,7 +81,7 @@ export const MENU: MenuSection[] = [
     title: 'Cobranza',
     items: [
       { label: 'Registrar cobro', path: 'cobros/nuevo', icon: LucideBanknote },
-      { label: 'Cobros', path: 'pagos', icon: LucideReceipt },
+      { label: 'Cobros', path: 'cobros', icon: LucideReceipt },
       { label: 'Morosos', path: 'morosos', icon: LucideTriangleAlert },
       { label: 'Cobradores', path: 'cobradores', icon: LucideUserCheck },
       { label: 'Seguimiento', path: 'seguimiento-de-cobradores', icon: LucideClipboardCheck },

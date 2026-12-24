@@ -2,6 +2,10 @@ package ar.org.centroblancoynegro.gestion.payments;
 
 import ar.org.centroblancoynegro.gestion.config.ClockConfig;
 import jakarta.servlet.http.Cookie;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,6 +29,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.time.Clock;
@@ -697,6 +702,106 @@ class PaymentIntegrationTests {
         mvc.perform(body(Map.of())).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
         mvc.perform(get("/api/payment-methods")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void findsPayerAndCoveredMemberOnceAndPreservesCancelledCharges() throws Exception {
+        long first = charge(march, "Primer cargo", "40.25");
+        long second = charge(april, "Segundo cargo", "59.75");
+        long active = Long.parseLong(send(request(first, second)).andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader("Location").substring((URL + "/").length()));
+        long cancelled = jdbc.queryForObject("""
+                INSERT INTO payments (receipt_number, payment_method_id, financial_account_id, paid_on,
+                                      total_amount, status, cancelled_on, cancelled_reason, cancelled_by_user_id)
+                VALUES ('C-999999', ?, ?, ?, 31.50, 'CANCELLED', ?, 'Cobro duplicado', ?)
+                RETURNING id
+                """, Long.class, cashMethod, cashAccount, TODAY, TODAY, staffUserId);
+        jdbc.update("INSERT INTO cancelled_payment_charges (payment_id, charge_id, amount) VALUES (?, ?, 31.50)",
+                cancelled, first);
+        jdbc.update("UPDATE people SET document_number = '39286721' WHERE id = ?", memberPersonId);
+
+        mvc.perform(get(URL).session(staff).param("search", "39.286.721")
+                        .param("paymentMethodIds", cashMethod + "," + checkMethod)
+                        .param("financialAccountIds", cashAccount + "," + checkAccount))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items[0].id").value(cancelled))
+                .andExpect(jsonPath("$.items[0].matchedBy").value("CHARGES"))
+                .andExpect(jsonPath("$.items[0].total").value(31.5))
+                .andExpect(jsonPath("$.items[0].cancellation.cancelledBy.id").value(staffUserId))
+                .andExpect(jsonPath("$.items[1].id").value(active))
+                .andExpect(jsonPath("$.items[1].matchedBy").value("BOTH"))
+                .andExpect(jsonPath("$.items[1].members.length()").value(1))
+                .andExpect(jsonPath("$.totals.amount").value(100))
+                .andExpect(jsonPath("$.totals.byPaymentMethod[0].amount").value(100))
+                .andExpect(jsonPath("$.totals.byFinancialAccount[0].amount").value(100));
+
+        mvc.perform(get(URL + "/{id}", cancelled).session(staff))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.receiptNumber").value("C-999999"))
+                .andExpect(jsonPath("$.charges[0].description").value("Primer cargo"))
+                .andExpect(jsonPath("$.charges[0].amount").value(31.5))
+                .andExpect(jsonPath("$.cancellation.reason").value("Cobro duplicado"));
+        mvc.perform(get(URL).session(staff).param("search", "999999").param("status", "CANCELLED"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(cancelled))
+                .andExpect(jsonPath("$.totals.amount").value(0));
+
+        MockHttpSession accountant = login("ACCOUNTANT");
+        byte[] file = mvc.perform(get(URL + "/export").session(accountant).param("format", "xlsx")
+                        .param("search", "dominguez"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(file))) {
+            var sheet = workbook.getSheet("Cobros");
+            assertThat(sheet.getLastRowNum()).isEqualTo(2);
+            assertThat(sheet.getRow(1).getCell(6).getStringCellValue()).isEqualTo("Anulado");
+            assertThat(sheet.getRow(1).getCell(9).getCellType()).isEqualTo(CellType.NUMERIC);
+            assertThat(sheet.getRow(1).getCell(9).getNumericCellValue()).isEqualTo(31.5);
+        }
+        byte[] pdf = mvc.perform(get(URL + "/export").session(accountant).param("format", "pdf")
+                        .param("search", "dominguez"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var document = Loader.loadPDF(pdf)) {
+            assertThat(new PDFTextStripper().getText(document))
+                    .contains("Cobros", "C-999999", "Anulado", "Total cobrado", "$100");
+        }
+        assertThat(chargeRow(first)).containsEntry("status", "PAID").containsEntry("payment_id", active);
+    }
+
+    @Test
+    void paginatesOnlyTheRowsAndFiltersOnTheBusinessDate() throws Exception {
+        jdbc.update("""
+                INSERT INTO payments (receipt_number, payment_method_id, financial_account_id, paid_on, total_amount)
+                SELECT 'C-' || (999990 + n), ?, ?, ?, 2.50 FROM generate_series(1, 26) n
+                """, cashMethod, cashAccount, TODAY);
+        mvc.perform(get(URL).session(staff).param("paymentMethodIds", String.valueOf(cashMethod)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(25))
+                .andExpect(jsonPath("$.items[0].receiptNumber").value("C-1000016"))
+                .andExpect(jsonPath("$.total").value(26)).andExpect(jsonPath("$.totals.amount").value(65));
+        mvc.perform(get(URL).session(staff).param("paymentMethodIds", String.valueOf(cashMethod)).param("page", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].receiptNumber").value("C-999991"))
+                .andExpect(jsonPath("$.totals.amount").value(65));
+        mvc.perform(get(URL).session(staff).param("paymentMethodIds", String.valueOf(cashMethod))
+                        .param("from", TODAY.plusDays(1).toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
+    void queryEndpointsValidateFiltersAndRequireAReadRole() throws Exception {
+        mvc.perform(get(URL)).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        MockHttpSession teacher = login("TEACHER");
+        for (String path : List.of(URL, URL + "/export", URL + "/1")) {
+            mvc.perform(get(path).session(teacher)).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
+        mvc.perform(get(URL).session(staff).param("size", "42").param("from", "2026-02-30"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.details.fields", hasItems("size", "from")));
+        mvc.perform(get(URL).session(staff).param("status", "PAID"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.details.fields", hasItem("status")));
+        mvc.perform(get(URL + "/export").session(staff).param("format", "csv"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.details.fields", hasItem("format")));
+        mvc.perform(get(URL + "/0").session(staff)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("PAYMENT_NOT_FOUND"));
     }
 
     // ---- Auxiliares --------------------------------------------------------

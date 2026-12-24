@@ -41,6 +41,9 @@ export class Shell {
 
   protected readonly menu = MENU;
   protected readonly user = this.auth.user;
+  protected readonly canRegisterPayment = computed(() =>
+    this.user()?.roles.some((role) => role === 'ADMIN' || role === 'STAFF'),
+  );
   protected readonly collapseIcon = LucidePanelLeftClose;
   protected readonly expandIcon = LucidePanelLeftOpen;
 

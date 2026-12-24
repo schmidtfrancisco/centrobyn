@@ -185,6 +185,9 @@ public class SecurityConfig {
                                 .hasAnyRole("ADMIN", "STAFF", "ACCOUNTANT")
                         .requestMatchers(cashTransactions, cashTransactions + "/**")
                                 .hasAnyRole("ADMIN", "STAFF", "ACCOUNTANT")
+                        // Consulta de cobros (US-54): también la ve el contador.
+                        .requestMatchers(HttpMethod.GET, payments, payments + "/**")
+                                .hasAnyRole("ADMIN", "STAFF", "ACCOUNTANT")
                         // Cobros de cargos (US-51): secretaría y administrador.
                         .requestMatchers(payments, payments + "/**", paymentMethods, paymentMethods + "/**")
                                 .hasAnyRole("ADMIN", "STAFF")
