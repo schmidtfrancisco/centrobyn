@@ -5,6 +5,7 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -66,6 +67,7 @@ class MemberChargeIntegrationTests {
     }
 
     private static final String PASSWORD = "Prueba2026";
+    private static final String ACCOUNT_STATUS = "/api/members/{id}/account-status";
 
     @Autowired
     MockMvc mvc;
@@ -106,6 +108,81 @@ class MemberChargeIntegrationTests {
         staff = login("STAFF");
         memberPersonId = insertPerson("Socio", "US-47", LocalDate.of(1980, 5, 5));
         memberId = insertMember(memberPersonId, null);
+    }
+
+    // ---- Situación de cuenta -----------------------------------------------
+
+    @ParameterizedTest
+    @CsvSource({"-1, UP_TO_DATE", "0, UP_TO_DATE", "1, GRACE", "10, GRACE", "11, DELINQUENT"})
+    void accountStatus_classifiesPendingChargeUsingTheClubDate(int days, String expectedStatus) throws Exception {
+        jdbc.update("UPDATE club_settings SET grace_period_days = 10");
+        LocalDate dueDate = TODAY.minusDays(days);
+        int periodId = period(2091, 1, TODAY.minusDays(40));
+        charge(periodId, "Vencimiento propio", "11500.75", dueDate);
+
+        mvc.perform(get(ACCOUNT_STATUS, memberId).session(staff))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"status":"%s","daysOverdue":%d,"oldestDueDate":%s,"gracePeriodDays":10}
+                        """.formatted(expectedStatus, Math.max(0, days),
+                        days > 0 ? "\"" + dueDate + "\"" : "null"), JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void accountStatus_usesOldestPendingDueDateAndCurrentGracePeriodForInactiveMember() throws Exception {
+        jdbc.update("UPDATE club_settings SET grace_period_days = 0");
+        int inactive = insertMember(insertPerson("Socio dado de baja", "US-62", null), TODAY.minusMonths(1));
+        LocalDate dueDate = TODAY.minusDays(5);
+        int oldPeriod = period(2091, 1, dueDate);
+        int earlierPeriod = period(2091, 2, TODAY.minusDays(40));
+        int nextPeriod = period(2091, 3, TODAY.plusDays(5));
+        insertCharge(inactive, memberPersonId, oldPeriod, "Pendiente anterior", "110.50", null);
+        insertCharge(inactive, memberPersonId, nextPeriod, "Pendiente futuro", "80.00", null);
+        paid(insertCharge(inactive, memberPersonId, earlierPeriod, "Pagado", "30.00", null), TODAY);
+        cancel(insertCharge(inactive, memberPersonId, earlierPeriod, "Anulado", "60.00", null), TODAY, "Error");
+        charge(earlierPeriod, "De otro socio", "500.00", null);
+
+        var request = get(ACCOUNT_STATUS, inactive).session(staff);
+        mvc.perform(request)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DELINQUENT"))
+                .andExpect(jsonPath("$.daysOverdue").value(5))
+                .andExpect(jsonPath("$.oldestDueDate").value(dueDate.toString()));
+
+        jdbc.update("UPDATE club_settings SET grace_period_days = 5");
+        mvc.perform(request)
+                .andExpect(jsonPath("$.status").value("GRACE"))
+                .andExpect(jsonPath("$.daysOverdue").value(5));
+    }
+
+    @Test
+    void accountStatus_adminCanReadMemberWithoutCharges() throws Exception {
+        mvc.perform(get(ACCOUNT_STATUS, memberId).session(login("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP_TO_DATE"))
+                .andExpect(jsonPath("$.daysOverdue").value(0))
+                .andExpect(jsonPath("$.oldestDueDate").value((Object) null));
+    }
+
+    @Test
+    void accountStatus_unknownMemberReturnsProblemDetails() throws Exception {
+        mvc.perform(get(ACCOUNT_STATUS, Integer.MAX_VALUE).session(staff))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.code").value("MEMBER_NOT_FOUND"))
+                .andExpect(jsonPath("$.details").doesNotExist());
+    }
+
+    @Test
+    void accountStatus_requiresAuthorizedSession() throws Exception {
+        mvc.perform(get(ACCOUNT_STATUS, memberId))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get(ACCOUNT_STATUS, memberId).session(login("ACCOUNTANT")))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     // ---- Pendientes --------------------------------------------------------

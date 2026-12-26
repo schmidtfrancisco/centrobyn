@@ -11,9 +11,11 @@ import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Los cargos de un socio ({@code charges.member_id}), no los que quedan a su
@@ -55,6 +57,16 @@ public class MemberChargeQueryRepository {
               AND c.status IN ('PAID', 'CANCELLED')
             """;
 
+    private static final String OLDEST_OVERDUE_DATES = """
+            SELECT c.member_id, MIN(COALESCE(c.due_date, bp.due_date)) AS oldest_due_date
+            FROM charges c
+            JOIN billing_periods bp ON bp.id = c.billing_period_id
+            WHERE c.member_id IN (:memberIds)
+              AND c.status = 'PENDING'
+              AND COALESCE(c.due_date, bp.due_date) < :today
+            GROUP BY c.member_id
+            """;
+
     private static final String MEMBER = """
             SELECT p.id AS person_id, p.first_name, p.last_name, p.birth_date
             FROM members m
@@ -84,6 +96,16 @@ public class MemberChargeQueryRepository {
                 rs.getBigDecimal("amount"),
                 rs.getDate("due_date").toLocalDate(),
                 rs.getBoolean("in_debit")));
+    }
+
+    Map<Integer, LocalDate> oldestOverdueDates(Set<Integer> memberIds, LocalDate today) {
+        return jdbc.query(OLDEST_OVERDUE_DATES, Map.of("memberIds", memberIds, "today", today), rs -> {
+            Map<Integer, LocalDate> dates = new HashMap<>();
+            while (rs.next()) {
+                dates.put(rs.getInt("member_id"), rs.getObject("oldest_due_date", LocalDate.class));
+            }
+            return dates;
+        });
     }
 
     public List<HistoryCharge> history(int memberId, boolean ascending, int page, int size) {

@@ -1,5 +1,7 @@
 package ar.org.centroblancoynegro.gestion.members;
 
+import ar.org.centroblancoynegro.gestion.charges.MemberAccountService;
+import ar.org.centroblancoynegro.gestion.charges.MemberAccountService.AccountStatus;
 import ar.org.centroblancoynegro.gestion.auth.AuthenticatedUser;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.EnrollmentFeeResponse;
 import ar.org.centroblancoynegro.gestion.members.MemberDtos.MemberPage;
@@ -31,13 +33,15 @@ public class MemberController {
 
     private final MemberRegistrationService service;
     private final MemberProfileService profiles;
+    private final MemberAccountService accounts;
     private final MemberListService list;
     private final MemberExportService exports;
 
-    public MemberController(MemberRegistrationService service, MemberProfileService profiles,
+    public MemberController(MemberRegistrationService service, MemberProfileService profiles, MemberAccountService accounts,
                             MemberListService list, MemberExportService exports) {
         this.service = service;
         this.profiles = profiles;
+        this.accounts = accounts;
         this.list = list;
         this.exports = exports;
     }
@@ -77,6 +81,11 @@ public class MemberController {
     @GetMapping("/{id}")
     public MemberProfileResponse profile(@PathVariable Integer id) {
         return profiles.profile(id);
+    }
+
+    @GetMapping("/{memberId}/account-status")
+    public AccountStatus accountStatus(@PathVariable Integer memberId) {
+        return accounts.statusForMember(memberId);
     }
 
     /** El número que el alta propone: el siguiente al más alto registrado. */

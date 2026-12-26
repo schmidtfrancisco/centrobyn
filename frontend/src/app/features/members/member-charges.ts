@@ -6,6 +6,9 @@ import {
   LucideChevronLeft,
   LucideChevronRight,
   LucideCircleCheck,
+  LucideCircleX,
+  LucideClock,
+  LucideDynamicIcon,
   LucideFilePlus,
   LucideHistory,
   LucideHourglass,
@@ -15,7 +18,7 @@ import {
   LucideRotateCcw,
   LucideUserRound,
 } from '@lucide/angular';
-import { formatDate } from '../../shared/format/date';
+import { formatDate, todayIso } from '../../shared/format/date';
 import { formatMoney } from '../../shared/format/money';
 import { formatPerson } from '../../shared/format/person';
 import { CancellingCharge, ChargeCancelDialog } from '../charges/charge-cancel-dialog';
@@ -30,10 +33,38 @@ import {
   PendingCharge,
   PendingCharges,
 } from './member-charges.service';
-import { MemberProfile } from './members.service';
+import { MemberAccountStatus, MemberProfile } from './members.service';
 
 type LoadStatus = 'loading' | 'ready' | 'error';
 type PageLink = number | 'gap';
+
+export const MEMBER_ACCOUNT_STYLES = {
+  UP_TO_DATE: {
+    label: 'Al día',
+    icon: LucideCircleCheck,
+    text: 'text-success',
+    panel: 'border-success-border bg-success-bg text-success',
+    badge: 'border-success-border',
+  },
+  GRACE: {
+    label: 'En tolerancia',
+    icon: LucideClock,
+    text: 'text-warning',
+    panel: 'border-warning-border bg-warning-bg text-warning',
+    badge: 'border-warning-border',
+  },
+  DELINQUENT: {
+    label: 'Moroso',
+    icon: LucideCircleX,
+    text: 'text-danger',
+    panel: 'border-danger-border bg-danger-bg text-danger',
+    badge: 'border-danger-border',
+  },
+} satisfies Record<MemberAccountStatus['status'], object>;
+
+export function daysLabel(days: number): string {
+  return days === 1 ? '1 día' : `${days} días`;
+}
 
 /** `{ year: 2026, month: 9 }` → `09/2026`. */
 export function formatPeriod(period: ChargePeriod): string {
@@ -59,6 +90,7 @@ export function formatPeriod(period: ChargePeriod): string {
     LucideChevronLeft,
     LucideChevronRight,
     LucideCircleCheck,
+    LucideDynamicIcon,
     LucideFilePlus,
     LucideHistory,
     LucideHourglass,
@@ -82,6 +114,51 @@ export function formatPeriod(period: ChargePeriod): string {
     @let pageButton =
       'inline-flex h-8 min-w-8 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3 text-sm font-semibold enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 ' +
       focusRing;
+
+    @if (accountSummary(); as summary) {
+      <section
+        aria-label="Situación de cuenta"
+        class="flex flex-col gap-1.5 rounded-lg border px-6 py-4 tabular-nums"
+        [class]="summary.style.panel"
+      >
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold"
+                [class]="summary.style.badge">
+            <svg [lucideIcon]="summary.style.icon" [size]="14" aria-hidden="true"></svg>
+            {{ summary.style.label }}
+          </span>
+          <span class="text-xl font-semibold">
+            {{ summary.noPending ? 'Sin cargos pendientes' : summary.days + ' de atraso' }}
+          </span>
+        </div>
+        <p class="text-sm text-pretty">
+          @if (pendingItems().length) {
+            Debe {{ formatMoney(totalDue()) }} ·
+          }
+          @if (summary.oldestDueDate; as dueDate) {
+            cargo pendiente más viejo vencido el {{ formatDate(dueDate) }} · tolerancia vigente:
+            {{ summary.grace }}
+          } @else if (summary.nextDueDate; as nextDate) {
+            @if (summary.dueToday) {
+              el cargo pendiente más viejo vence hoy, {{ formatDate(nextDate) }}
+            } @else {
+              ningún cargo pendiente venció todavía · próximo vencimiento: {{ formatDate(nextDate) }}
+            }
+          } @else {
+            No figura atraso ni mora.
+          }
+        </p>
+      </section>
+    } @else if (account() === 'error') {
+      <div class="flex flex-wrap items-center gap-3 text-sm" role="alert">
+        No pudimos cargar la situación de cuenta.
+        <button type="button" [class]="secondaryButton" (click)="refreshAccount.emit()">
+          Reintentar
+        </button>
+      </div>
+    } @else {
+      <p role="status" class="text-sm text-neutral-500">Cargando la situación de cuenta…</p>
+    }
 
     <!-- A quién se le reclaman los cargos de un menor -->
     @if (billedTo(); as billedTo) {
@@ -517,13 +594,34 @@ export class MemberCharges implements OnInit {
   private readonly api = inject(MemberChargesService);
 
   readonly member = input.required<MemberProfile>();
+  readonly account = input<MemberAccountStatus | 'loading' | 'error'>('loading');
   /** Emitir cargos es de US-48: la ficha lleva a su pantalla con el socio cargado. */
   readonly issue = output<void>();
+  readonly refreshAccount = output<void>();
 
   protected readonly formatDate = formatDate;
   protected readonly formatMoney = formatMoney;
   protected readonly formatPeriod = formatPeriod;
   protected readonly formatPerson = formatPerson;
+  protected readonly accountSummary = computed(() => {
+    const account = this.account();
+    if (account === 'loading' || account === 'error') {
+      return null;
+    }
+    const nextDueDate = this.pendingItems().reduce<string | null>(
+      (oldest, { dueDate }) => oldest === null || dueDate < oldest ? dueDate : oldest,
+      null,
+    );
+    return {
+      style: MEMBER_ACCOUNT_STYLES[account.status],
+      days: daysLabel(account.daysOverdue),
+      noPending: account.status === 'UP_TO_DATE' && this.pendingStatus() === 'ready' && !nextDueDate,
+      oldestDueDate: account.oldestDueDate,
+      nextDueDate,
+      dueToday: nextDueDate === todayIso(),
+      grace: daysLabel(account.gracePeriodDays),
+    };
+  });
 
   protected readonly pendingStatus = signal<LoadStatus>('loading');
   private readonly pending = signal<PendingCharges | null>(null);
@@ -624,6 +722,7 @@ export class MemberCharges implements OnInit {
 
   /** Un cargo dejó de estar pendiente: se actualizan las dos listas. */
   protected reload(): void {
+    this.refreshAccount.emit();
     void this.loadPending();
     if (this.showHistory()) {
       void this.loadHistory();

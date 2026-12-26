@@ -6,8 +6,9 @@ import { By } from '@angular/platform-browser';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { ageOn, todayIso } from '../../shared/format/date';
 import { EnrollmentFormDialog } from '../enrollments/enrollment-form-dialog';
+import { PendingCharge } from './member-charges.service';
 import { MemberProfilePage } from './member-profile';
-import { MemberProfile } from './members.service';
+import { MemberAccountStatus, MemberProfile } from './members.service';
 import { MemberEnrollment } from './member-enrollments.service';
 
 const PERSON: MemberProfile['person'] = {
@@ -38,6 +39,12 @@ function profile(overrides: Partial<MemberProfile> = {}): MemberProfile {
 }
 
 const INACTIVE = profile({ status: 'INACTIVE', leftOn: '2026-06-30' });
+const UP_TO_DATE: MemberAccountStatus = {
+  status: 'UP_TO_DATE',
+  daysOverdue: 0,
+  oldestDueDate: null,
+  gracePeriodDays: 10,
+};
 
 const GROUP: NonNullable<MemberProfile['familyGroup']> = {
   id: 7,
@@ -84,12 +91,18 @@ describe('MemberProfilePage', () => {
   async function render(
     member: MemberProfile,
     enrollments: MemberEnrollment[] = [],
+    account = UP_TO_DATE,
   ): Promise<void> {
     await open();
     http.expectOne('/api/members/5').flush(member);
     await settle();
     flushActiveEnrollments(member.id, enrollments);
+    flushAccount(member.id, account);
     await settle();
+  }
+
+  function flushAccount(memberId: number, account = UP_TO_DATE): void {
+    http.expectOne(`/api/members/${memberId}/account-status`).flush(account);
   }
 
   /** Con la ficha, se piden las inscripciones vigentes para el resumen del encabezado. */
@@ -134,6 +147,7 @@ describe('MemberProfilePage', () => {
     http.expectOne('/api/members/5').flush(profile());
     await settle();
     flushActiveEnrollments(5);
+    flushAccount(5);
     await settle();
 
     expect(tabs().find((tab) => tab.getAttribute('aria-selected') === 'true')?.textContent)
@@ -141,7 +155,7 @@ describe('MemberProfilePage', () => {
     expect(find(panel(), 'Cambiar categoría')).toBeTruthy();
   });
 
-  async function openTab(label: string): Promise<void> {
+  async function openTab(label: string, items: PendingCharge[] = []): Promise<void> {
     tabs()
       .find((tab) => clean(tab) === label)!
       .click();
@@ -152,7 +166,8 @@ describe('MemberProfilePage', () => {
     }
     // La de cuotas y pagos, sus cargos pendientes (US-47).
     for (const request of http.match((r) => r.url.endsWith('/charges/pending'))) {
-      request.flush({ items: [], totalDue: 0, billedTo: null, suggestedPayer: null });
+      const totalDue = items.reduce((total, item) => total + item.amount, 0);
+      request.flush({ items, totalDue, billedTo: null, suggestedPayer: null });
     }
     await settle();
   }
@@ -324,6 +339,7 @@ describe('MemberProfilePage', () => {
       .flush(profile({ id: 8, person: { ...PERSON, firstName: 'Lucía Belén' } }));
     await settle();
     flushActiveEnrollments(8);
+    flushAccount(8);
     await settle();
     expect(clean(header())).toContain('Sosa, Lucía Belén');
     expect(tabs()[0].getAttribute('aria-selected')).toBe('true');
@@ -435,8 +451,69 @@ describe('MemberProfilePage', () => {
     http.expectOne('/api/members/5').flush(profile());
     await settle();
     flushActiveEnrollments(5);
+    flushAccount(5);
     await settle();
     expect(clean(header())).toContain('Sosa, Marcelo Fabián');
+  });
+
+  describe('situación de cuenta', () => {
+    const pending = (dueDate: string): PendingCharge => ({
+      id: 1,
+      period: { year: 2026, month: 9 },
+      description: 'Cuota social',
+      dueDate,
+      amount: 11500,
+      inDebit: false,
+    });
+
+    it.each([
+      ['UP_TO_DATE', 0, null, 'Al día', 'text-success', 'Sin cargos pendientes'],
+      ['GRACE', 1, '2026-09-23', 'En tolerancia · 1 día', 'text-warning', '1 día de atraso'],
+      ['DELINQUENT', 11, '2026-09-13', 'Moroso · 11 días', 'text-danger', '11 días de atraso'],
+    ] as const)('muestra %s en ambos encabezados y en la solapa', async (
+      status, daysOverdue, oldestDueDate, cardText, color, detail,
+    ) => {
+      await render(profile(), [], { status, daysOverdue, oldestDueDate, gracePeriodDays: 10 });
+
+      for (const root of [header(), compactHeader()]) {
+        const card = Array.from(root.querySelectorAll('div'))
+          .find((label) => clean(label) === 'Cuenta')?.nextElementSibling;
+        expect(clean(card ?? null)).toBe(cardText);
+        expect(card?.className).toContain(color);
+      }
+
+      await openTab('Cuotas y pagos', oldestDueDate ? [pending(oldestDueDate)] : []);
+      const account = panel().querySelector('[aria-label="Situación de cuenta"]');
+      expect(clean(account)).toContain(detail);
+      if (oldestDueDate) {
+        expect(clean(account)).toContain('Debe $11.500');
+        expect(clean(account)).toContain(`vencido el ${oldestDueDate.slice(-2)}/09/2026`);
+        expect(clean(account)).toContain('tolerancia vigente: 10 días');
+      }
+    });
+
+    it('muestra el vencimiento de hoy con los datos de cargos pendientes', async () => {
+      await render(profile());
+      await openTab('Cuotas y pagos', [pending(todayIso())]);
+      const account = panel().querySelector('[aria-label="Situación de cuenta"]');
+      expect(clean(account)).toContain('Al día');
+      expect(clean(account)).toContain('0 días de atraso');
+      expect(clean(account)).toContain('Debe $11.500 · el cargo pendiente más viejo vence hoy');
+    });
+
+    it('permite reintentar la situación de cuenta si falla su consulta', async () => {
+      await open();
+      http.expectOne('/api/members/5').flush(profile());
+      await settle();
+      flushActiveEnrollments(5);
+      http.expectOne('/api/members/5/account-status').flush(null, { status: 500, statusText: 'Error' });
+      await openTab('Cuotas y pagos');
+      expect(clean(panel())).toContain('No pudimos cargar la situación de cuenta.');
+      find(panel(), 'Reintentar')!.click();
+      flushAccount(5);
+      await settle();
+      expect(clean(panel().querySelector('[aria-label="Situación de cuenta"]'))).toContain('Al día');
+    });
   });
 
   describe('resumen de actividades', () => {
@@ -477,6 +554,7 @@ describe('MemberProfilePage', () => {
       await open();
       http.expectOne('/api/members/5').flush(profile());
       await settle();
+      flushAccount(5);
       expect(clean(summaryCard())).toBe('Cargando…');
       http
         .expectOne('/api/members/5/enrollments')

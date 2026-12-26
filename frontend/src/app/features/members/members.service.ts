@@ -122,6 +122,13 @@ export interface CreatedMember {
   familyGroup: { id: number; name: string } | null;
 }
 
+export interface MemberAccountStatus {
+  status: 'UP_TO_DATE' | 'GRACE' | 'DELINQUENT';
+  daysOverdue: number;
+  oldestDueDate: string | null;
+  gracePeriodDays: number;
+}
+
 /** Ficha del socio (`GET /api/members/{id}`). Las fechas van como `AAAA-MM-DD`. */
 export interface MemberProfile {
   id: number;
@@ -231,6 +238,12 @@ export class MembersService {
   /** Falla con `MEMBER_NOT_FOUND` si el socio no existe. */
   profile(id: string): Promise<MemberProfile> {
     return firstValueFrom(this.http.get<MemberProfile>(`/api/members/${encodeURIComponent(id)}`));
+  }
+
+  accountStatus(memberId: number): Promise<MemberAccountStatus> {
+    return firstValueFrom(
+      this.http.get<MemberAccountStatus>(`/api/members/${memberId}/account-status`),
+    );
   }
 
   register(request: MemberRequest): Promise<CreatedMember> {

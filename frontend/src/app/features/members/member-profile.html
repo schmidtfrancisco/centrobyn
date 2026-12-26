@@ -102,7 +102,6 @@
             <ng-container [ngTemplateOutlet]="mainActions" />
           </div>
         </div>
-        <!-- La situación de cuenta y el último pago son de otras historias. -->
         <div class="grid grid-cols-3 gap-4 px-8 pt-(--fit-cards-top) short:px-6">
           @for (card of summary(); track card.label) {
             <div class="flex items-center gap-4 rounded-lg border bg-white p-(--fit-card-pad)">
@@ -116,7 +115,7 @@
                     card.tone === 'pending'
                       ? 'text-sm text-neutral-500'
                       : 'truncate text-base font-semibold ' +
-                        (card.tone === 'empty' ? 'text-neutral-400' : 'text-neutral-900')
+                        (card.color ?? (card.tone === 'empty' ? 'text-neutral-400' : 'text-neutral-900'))
                   "
                 >
                   {{ card.text }}
@@ -173,7 +172,7 @@
                           card.tone === 'pending'
                             ? 'text-sm text-neutral-500'
                             : 'text-sm font-semibold ' +
-                              (card.tone === 'empty' ? 'text-neutral-400' : 'text-neutral-900')
+                              (card.color ?? (card.tone === 'empty' ? 'text-neutral-400' : 'text-neutral-900'))
                         "
                       >
                         {{ card.text }}
@@ -333,7 +332,12 @@
           />
         }
         @case ('billing') {
-          <app-member-charges [member]="member" (issue)="issueCharges(member.id)" />
+          <app-member-charges
+            [member]="member"
+            [account]="account()"
+            (issue)="issueCharges(member.id)"
+            (refreshAccount)="refreshAccount(member.id)"
+          />
         }
         @case ('actions') {
           <div class="grid flex-none auto-rows-fr grid-cols-3 gap-4">

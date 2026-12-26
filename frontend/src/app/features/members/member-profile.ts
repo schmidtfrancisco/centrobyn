@@ -42,11 +42,11 @@ import { PersonalDatum, personalData } from '../../shared/profile/personal-data'
 import { EnrollmentFormDialog } from '../enrollments/enrollment-form-dialog';
 import { MemberActionDialog } from './member-action-dialog';
 import { MemberActivities } from './member-activities';
-import { MemberCharges } from './member-charges';
+import { daysLabel, MEMBER_ACCOUNT_STYLES, MemberCharges } from './member-charges';
 import { MemberGuardians } from './member-guardians';
 import { MemberDialogId, memberActions } from './member-actions';
 import { MemberEnrollmentsService } from './member-enrollments.service';
-import { MemberProfile, MembersService } from './members.service';
+import { MemberAccountStatus, MemberProfile, MembersService } from './members.service';
 
 type SummaryTone = 'value' | 'empty' | 'pending';
 
@@ -105,6 +105,7 @@ export class MemberProfilePage {
     'loading',
   );
   protected readonly member = signal<MemberProfile | null>(null);
+  protected readonly account = signal<MemberAccountStatus | 'loading' | 'error'>('loading');
   protected readonly tab = signal<Tab>('data');
   /** El encabezado completo va en Datos y Acciones; en el resto de las solapas, el achicado. */
   protected readonly compact = computed(() => this.tab() !== 'data' && this.tab() !== 'actions');
@@ -114,6 +115,7 @@ export class MemberProfilePage {
 
   private memberId = '';
   private lastLoad = 0;
+  private lastAccountRefresh = 0;
 
   protected readonly formatDate = formatDate;
   protected readonly formatPerson = formatPerson;
@@ -125,13 +127,35 @@ export class MemberProfilePage {
 
   /** `value`: un dato; `empty`: no hay nada que mostrar; `pending`: no se puede mostrar. */
   protected readonly summary = computed(() => {
-    const cards: { label: string; icon: LucideIcon; text: string; tone: SummaryTone }[] = [
+    const cards: {
+      label: string;
+      icon: LucideIcon;
+      text: string;
+      tone: SummaryTone;
+      color?: string;
+    }[] = [
       { label: 'Actividades', icon: LucideTrophy, ...this.activitiesSummary() },
-      { label: 'Cuenta', icon: LucideWallet, text: 'Todavía no disponible', tone: 'pending' },
+      { label: 'Cuenta', icon: LucideWallet, ...this.accountSummary() },
       { label: 'Último pago', icon: LucideReceipt, text: 'Todavía no disponible', tone: 'pending' },
     ];
     return cards;
   });
+
+  private accountSummary(): { text: string; tone: SummaryTone; color?: string } {
+    const account = this.account();
+    if (account === 'loading') {
+      return { text: 'Cargando…', tone: 'pending' };
+    }
+    if (account === 'error') {
+      return { text: 'No se pudo cargar', tone: 'pending' };
+    }
+    const { label, text: color } = MEMBER_ACCOUNT_STYLES[account.status];
+    return {
+      text: account.daysOverdue ? `${label} · ${daysLabel(account.daysOverdue)}` : label,
+      tone: 'value',
+      color,
+    };
+  }
 
   private activitiesSummary(): { text: string; tone: SummaryTone } {
     const count = this.activeEnrollments();
@@ -193,6 +217,7 @@ export class MemberProfilePage {
     const load = ++this.lastLoad;
     this.status.set('loading');
     this.member.set(null);
+    this.account.set('loading');
     this.activeEnrollments.set('loading');
     try {
       const member = await this.api.profile(this.memberId);
@@ -200,6 +225,7 @@ export class MemberProfilePage {
         this.member.set(member);
         this.status.set('ready');
         void this.loadActiveEnrollments(load, member.id);
+        void this.refreshAccount(member.id);
       }
     } catch (error) {
       if (load === this.lastLoad) {
@@ -230,6 +256,22 @@ export class MemberProfilePage {
   /** Emitir cargos (US-48) tiene pantalla propia, con el socio ya elegido. */
   protected issueCharges(memberId: number): void {
     void this.router.navigate(['/cargos/emitir'], { queryParams: { socio: memberId } });
+  }
+
+  protected async refreshAccount(memberId: number): Promise<void> {
+    const load = this.lastLoad;
+    const refresh = ++this.lastAccountRefresh;
+    this.account.set('loading');
+    try {
+      const account = await this.api.accountStatus(memberId);
+      if (load === this.lastLoad && refresh === this.lastAccountRefresh) {
+        this.account.set(account);
+      }
+    } catch {
+      if (load === this.lastLoad && refresh === this.lastAccountRefresh) {
+        this.account.set('error');
+      }
+    }
   }
 
   private failure(error: unknown): 'error' | 'not-found' | 'forbidden' {
