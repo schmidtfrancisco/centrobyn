@@ -33,7 +33,7 @@
         </app-export-menu>
         @if (canWrite()) {
           <a routerLink="/cobros/nuevo" [class]="primary + ' cursor-pointer'">
-            <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+            <svg lucideBanknote [size]="16" aria-hidden="true"></svg>
             Registrar cobro
           </a>
         }
@@ -224,15 +224,17 @@
       <button type="button" [class]="button" (click)="reload.set(reload() + 1)">Reintentar</button>
     </div>
   } @else if (result(); as data) {
-    <div class="overflow-x-auto rounded-lg border bg-white lg:overflow-visible">
+    <div class="overflow-x-auto rounded-lg border bg-white xl:overflow-visible">
       <table
-        class="w-full min-w-[680px] table-fixed border-separate border-spacing-0 text-left text-sm lg:min-w-0"
+        class="w-full min-w-[850px] table-fixed border-separate border-spacing-0 text-left text-sm"
       >
         <thead class="table-header bg-neutral-100">
           <tr class="*:border-b *:px-3">
             <th scope="col" class="h-10 w-25 rounded-tl-lg xl:w-30">N° recibo</th>
             <th scope="col" class="w-24 xl:w-30">Fecha</th>
-            <th scope="col">A nombre de</th>
+            <th scope="col">Socios cubiertos</th>
+            <th scope="col">Pagador</th>
+            <th scope="col" class="w-28 xl:w-32">Medio</th>
             <th scope="col" class="w-28 text-right xl:w-35">Total</th>
             <th scope="col" class="w-32 xl:w-36">Estado</th>
             <th scope="col" class="w-13 rounded-tr-lg"><span class="sr-only">Acciones</span></th>
@@ -257,6 +259,18 @@
               </td>
               <td class="whitespace-nowrap text-neutral-700">{{ formatDate(item.paidOn) }}</td>
               <td>
+                <div class="flex flex-col items-start gap-1">
+                  @for (member of item.members; track member.id) {
+                    <span>{{ member.name }}</span>
+                  } @empty {
+                    <span class="text-neutral-500">—</span>
+                  }
+                  @if (item.matchedBy === 'CHARGES' || item.matchedBy === 'BOTH') {
+                    <app-payment-badge kind="CHARGES" />
+                  }
+                </div>
+              </td>
+              <td>
                 <div class="flex flex-wrap items-center gap-1.5">
                   @if (item.payer; as payer) {
                     <span>{{ payer.name }}</span>
@@ -266,28 +280,9 @@
                   @if (item.matchedBy === 'PAYER' || item.matchedBy === 'BOTH') {
                     <app-payment-badge kind="PAYER" />
                   }
-                  @if (item.matchedBy === 'CHARGES' || item.matchedBy === 'BOTH') {
-                    <app-payment-badge kind="CHARGES" />
-                  }
                 </div>
-                <div class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-neutral-500">
-                  <span
-                    ><span class="font-semibold">Medio:</span> {{ item.paymentMethod.name }}</span
-                  >
-                  <span
-                    ><span class="font-semibold">Cuenta:</span>
-                    {{ item.financialAccount.name }}</span
-                  >
-                </div>
-                @if (item.members.length) {
-                  <div class="mt-0.5 text-xs text-neutral-500">
-                    <span class="font-semibold">Socios cubiertos:</span>
-                    @for (member of item.members; track member.id) {
-                      {{ member.name }}{{ $last ? '' : '; ' }}
-                    }
-                  </div>
-                }
               </td>
+              <td>{{ item.paymentMethod.name }}</td>
               <td class="text-right font-semibold">{{ formatMoney(item.total) }}</td>
               <td>
                 <app-payment-badge [kind]="item.status" />
@@ -304,23 +299,36 @@
                 }
               </td>
               <td>
-                <div class="relative" data-payment-row-actions (click)="$event.stopPropagation()">
+                <div
+                  class="relative flex justify-end"
+                  data-payment-row-actions
+                  (click)="$event.stopPropagation()"
+                >
                   <button
                     type="button"
-                    class="flex size-8 cursor-pointer items-center justify-center rounded-md hover:bg-neutral-100 focus-visible:outline-2"
+                    aria-haspopup="menu"
+                    class="flex size-7 cursor-pointer items-center justify-center rounded-md border text-sm font-semibold hover:border-neutral-200 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+                    [class]="
+                      rowMenu() === item.id
+                        ? 'border-neutral-200 bg-neutral-100 text-neutral-900'
+                        : 'border-transparent text-neutral-500'
+                    "
                     [attr.aria-label]="'Acciones para ' + item.receiptNumber"
                     [attr.aria-expanded]="rowMenu() === item.id"
                     (click)="rowMenu.set(rowMenu() === item.id ? null : item.id)"
                   >
-                    <svg lucideEllipsis [size]="18" aria-hidden="true"></svg>
+                    ···
                   </button>
                   @if (rowMenu() === item.id) {
                     <div
                       appMenuPlacement
+                      role="menu"
+                      [attr.aria-label]="'Acciones para ' + item.receiptNumber"
                       class="absolute top-[calc(100%+4px)] right-0 z-10 flex w-50 flex-col rounded-lg border bg-white p-1"
                     >
                       <button
                         type="button"
+                        role="menuitem"
                         class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-neutral-100"
                         (click)="open(item, true)"
                       >
@@ -331,6 +339,7 @@
                         <div class="my-1 border-t"></div>
                         <button
                           type="button"
+                          role="menuitem"
                           disabled
                           class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-danger opacity-50"
                           title="Anulación pendiente de implementación"
@@ -346,7 +355,7 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="6" class="px-6 py-16">
+              <td colspan="8" class="px-6 py-16">
                 <div class="flex flex-col items-center gap-4 text-center">
                   <p class="text-neutral-500">Ningún cobro coincide con los filtros aplicados.</p>
                   <button type="button" [class]="button" (click)="resetFilters()">
