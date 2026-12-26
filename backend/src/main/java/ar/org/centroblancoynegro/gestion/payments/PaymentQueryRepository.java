@@ -116,10 +116,15 @@ class PaymentQueryRepository {
                 (rs, row) -> new Charge(rs.getLong("id"), member(rs),
                         rs.getString("description"), rs.getBigDecimal("amount")));
         List<Check> checks = jdbc.query("""
-                SELECT check_number, bank_name FROM checks WHERE payment_id = :id ORDER BY id
-                """, params, (rs, row) -> new Check(rs.getString("check_number"), rs.getString("bank_name")));
+                SELECT check_number, bank_name, amount FROM checks WHERE payment_id = :id ORDER BY id
+                """, params, (rs, row) -> new Check(rs.getString("check_number"), rs.getString("bank_name"),
+                rs.getBigDecimal("amount")));
         Item item = withMembers(items.getFirst(), charges.stream().map(Charge::member).distinct().toList());
-        return new Detail(item, charges, checks);
+        Integer payerMemberId = item.payer() == null ? null : jdbc.query("""
+                SELECT id FROM members WHERE person_id = :personId
+                """, Map.of("personId", item.payer().id()), (rs, row) -> rs.getInt("id")).stream()
+                .findFirst().orElse(null);
+        return new Detail(item, charges, checks, payerMemberId);
     }
 
     Summary summarize(PaymentSearch filter) {

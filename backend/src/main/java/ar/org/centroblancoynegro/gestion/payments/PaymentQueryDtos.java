@@ -29,8 +29,8 @@ final class PaymentQueryDtos {
                 NamedReference payer, NamedReference paymentMethod, NamedReference financialAccount,
                 List<Member> members, Match matchedBy, Cancellation cancellation) {}
     record Charge(long id, Member member, String description, BigDecimal amount) {}
-    record Check(String number, String bank) {}
-    record Detail(@JsonUnwrapped Item item, List<Charge> charges, List<Check> checks) {}
+    record Check(String number, String bank, BigDecimal amount) {}
+    record Detail(@JsonUnwrapped Item item, List<Charge> charges, List<Check> checks, Integer payerMemberId) {}
     record Breakdown(int id, String name, BigDecimal amount) {}
     record Totals(BigDecimal amount, List<Breakdown> byPaymentMethod, List<Breakdown> byFinancialAccount) {}
     record Page(List<Item> items, int page, int size, long total, Totals totals) {}

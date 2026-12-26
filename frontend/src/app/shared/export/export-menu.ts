@@ -1,8 +1,9 @@
-import { Component, ElementRef, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
 import {
   LucideChevronDown,
   LucideChevronUp,
   LucideDownload,
+  LucideDynamicIcon,
   LucideFileSpreadsheet,
   LucideFileText,
   LucideLoaderCircle,
@@ -20,8 +21,7 @@ import { EXPORT_LABELS, ExportFormat } from './export-file';
     LucideChevronDown,
     LucideChevronUp,
     LucideDownload,
-    LucideFileSpreadsheet,
-    LucideFileText,
+    LucideDynamicIcon,
     LucideLoaderCircle,
   ],
   host: {
@@ -62,32 +62,26 @@ import { EXPORT_LABELS, ExportFormat } from './export-file';
         class="absolute top-[calc(100%+4px)] right-0 z-20 flex w-[260px] flex-col rounded-lg border bg-white p-1 shadow-[0_4px_12px_rgba(23,23,23,0.08)]"
       >
         <div class="px-3 py-2 text-xs leading-4 text-neutral-500"><ng-content /></div>
-        <button
-          type="button"
-          role="menuitem"
-          [class]="item"
-          [disabled]="!available()"
-          (click)="choose('pdf')"
-        >
-          <svg lucideFileText [size]="16" aria-hidden="true" class="flex-none"></svg>
-          <span class="flex flex-col gap-0.5">
-            <span class="font-semibold">PDF</span>
-            <span class="text-xs text-neutral-500">Para imprimir o compartir</span>
-          </span>
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          [class]="item"
-          [disabled]="!available()"
-          (click)="choose('xlsx')"
-        >
-          <svg lucideFileSpreadsheet [size]="16" aria-hidden="true" class="flex-none"></svg>
-          <span class="flex flex-col gap-0.5">
-            <span class="font-semibold">Excel</span>
-            <span class="text-xs text-neutral-500">Para trabajar los datos (.xlsx)</span>
-          </span>
-        </button>
+        @for (format of formats(); track format) {
+          <button
+            type="button"
+            role="menuitem"
+            [class]="item"
+            [disabled]="!available()"
+            (click)="choose(format)"
+          >
+            <svg
+              [lucideIcon]="options[format].icon"
+              [size]="16"
+              aria-hidden="true"
+              class="flex-none"
+            ></svg>
+            <span class="flex flex-col gap-0.5">
+              <span class="font-semibold">{{ labels[format] }}</span>
+              <span class="text-xs text-neutral-500">{{ options[format].description }}</span>
+            </span>
+          </button>
+        }
       </div>
     }
   `,
@@ -96,6 +90,13 @@ export class ExportMenu {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly labels = EXPORT_LABELS;
+  protected readonly options = {
+    pdf: { icon: LucideFileText, description: 'Para imprimir o compartir' },
+    xlsx: { icon: LucideFileSpreadsheet, description: 'Para trabajar los datos (.xlsx)' },
+  };
+  protected readonly formats = computed<readonly ExportFormat[]>(() =>
+    this.excelFirst() ? ['xlsx', 'pdf'] : ['pdf', 'xlsx'],
+  );
 
   /** El formato que se está generando; mientras tanto no se puede pedir otro. */
   readonly exporting = input<ExportFormat | null>(null);
@@ -103,6 +104,7 @@ export class ExportMenu {
   readonly disabled = input(false);
   /** Hay algo para exportar; si no, el menú se abre pero las opciones no se pueden elegir. */
   readonly available = input(true);
+  readonly excelFirst = input(false);
 
   readonly chosen = output<ExportFormat>();
 

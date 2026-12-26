@@ -44,7 +44,8 @@ export interface ListedPayment {
 
 export interface PaymentDetail extends ListedPayment {
   charges: { id: number; member: CoveredMember; description: string; amount: number }[];
-  checks: { number: string; bank: string }[];
+  checks: { number: string; bank: string; amount: number }[];
+  payerMemberId: number | null;
 }
 
 interface Breakdown extends NamedPaymentReference {

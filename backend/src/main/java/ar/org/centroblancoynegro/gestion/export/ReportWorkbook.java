@@ -1,6 +1,7 @@
 package ar.org.centroblancoynegro.gestion.export;
 
 import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.ss.usermodel.IgnoredErrorType;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFCell;
@@ -41,13 +42,50 @@ public final class ReportWorkbook implements AutoCloseable {
 
     /** Una hoja, con los encabezados en la fila 1. */
     public Sheet sheet(String name, List<String> headers, int[] widths) {
+        return sheet(name, headers, widths, List.of());
+    }
+
+    /** Una hoja con el encabezado del documento encima de las columnas. */
+    public Sheet sheet(String name, List<String> headers, int[] widths, List<String> heading) {
         XSSFSheet sheet = workbook.createSheet(uniqueName(name));
-        XSSFRow header = sheet.createRow(0);
+        CellStyle strong = null;
+        CellStyle amount = null;
+        if (!heading.isEmpty()) {
+            strong = emphasis();
+            for (int i = 0; i < heading.size(); i++) {
+                if (heading.get(i).isEmpty()) {
+                    continue;
+                }
+                XSSFCell cell = sheet.createRow(i).createCell(0);
+                cell.setCellValue(heading.get(i));
+                if (i < 2) {
+                    cell.setCellStyle(strong);
+                }
+                if (headers.size() > 1) {
+                    sheet.addMergedRegion(new CellRangeAddress(i, i, 0, headers.size() - 1));
+                }
+            }
+            amount = workbook.createCellStyle();
+            amount.setDataFormat(workbook.createDataFormat().getFormat("#,##0.00"));
+        }
+        XSSFRow header = sheet.createRow(heading.size());
         for (int i = 0; i < headers.size(); i++) {
             sheet.setColumnWidth(i, widths[i] * 256);
-            header.createCell(i).setCellValue(headers.get(i));
+            XSSFCell cell = header.createCell(i);
+            cell.setCellValue(headers.get(i));
+            if (strong != null) {
+                cell.setCellStyle(strong);
+            }
         }
-        return new Sheet(sheet);
+        return new Sheet(sheet, heading.size() + 1, strong, amount);
+    }
+
+    private CellStyle emphasis() {
+        var font = workbook.createFont();
+        font.setBold(true);
+        CellStyle strong = workbook.createCellStyle();
+        strong.setFont(font);
+        return strong;
     }
 
     public byte[] toBytes() {
@@ -101,11 +139,17 @@ public final class ReportWorkbook implements AutoCloseable {
     public final class Sheet {
 
         private final XSSFSheet sheet;
+        private final int firstDataRow;
+        private final CellStyle strong;
+        private final CellStyle amount;
         private final Set<Integer> codeColumns = new HashSet<>();
         private XSSFRow row;
 
-        private Sheet(XSSFSheet sheet) {
+        private Sheet(XSSFSheet sheet, int firstDataRow, CellStyle strong, CellStyle amount) {
             this.sheet = sheet;
+            this.firstDataRow = firstDataRow;
+            this.strong = strong;
+            this.amount = amount;
         }
 
         /** Empieza la fila siguiente. */
@@ -122,6 +166,25 @@ public final class ReportWorkbook implements AutoCloseable {
             return this;
         }
 
+        public Sheet strongText(int column, String value) {
+            text(column, value);
+            row.getCell(column).setCellStyle(strong == null ? emphasis() : strong);
+            return this;
+        }
+
+        public Sheet alignHeadersRight(int... columns) {
+            XSSFRow header = sheet.getRow(firstDataRow - 1);
+            CellStyle aligned = workbook.createCellStyle();
+            if (strong != null) {
+                aligned.cloneStyleFrom(strong);
+            }
+            aligned.setAlignment(HorizontalAlignment.RIGHT);
+            for (int column : columns) {
+                header.getCell(column).setCellStyle(aligned);
+            }
+            return this;
+        }
+
         /** Un texto que puede parecer número (un recibo «004522»): queda como texto, con sus ceros. */
         public Sheet code(int column, String value) {
             codeColumns.add(column);
@@ -132,7 +195,20 @@ public final class ReportWorkbook implements AutoCloseable {
             XSSFCell cell = row.createCell(column);
             if (value != null) {
                 cell.setCellValue(value.doubleValue());
+                if (amount != null) {
+                    cell.setCellStyle(amount);
+                }
             }
+            return this;
+        }
+
+        public Sheet strongNumber(int column, BigDecimal value) {
+            number(column, value);
+            CellStyle emphasized = emphasis();
+            if (amount != null) {
+                emphasized.setDataFormat(amount.getDataFormat());
+            }
+            row.getCell(column).setCellStyle(emphasized);
             return this;
         }
 
@@ -148,11 +224,11 @@ public final class ReportWorkbook implements AutoCloseable {
         /** Los códigos son texto a propósito: que Excel no los marque como error. */
         public void finish() {
             int last = sheet.getLastRowNum();
-            if (last < 1) {
+            if (last < firstDataRow) {
                 return;
             }
             for (int column : codeColumns) {
-                sheet.addIgnoredErrors(new CellRangeAddress(1, last, column, column),
+                sheet.addIgnoredErrors(new CellRangeAddress(firstDataRow, last, column, column),
                         IgnoredErrorType.NUMBER_STORED_AS_TEXT);
             }
         }

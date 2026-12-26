@@ -393,6 +393,12 @@ class PaymentIntegrationTests {
                 .andExpect(jsonPath("$.check.id").isNumber());
 
         Object paymentId = payment().get("id");
+        mvc.perform(get(URL + "/{id}", paymentId).session(staff))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payerMemberId").value(memberId))
+                .andExpect(jsonPath("$.checks[0].number").value("4417823"))
+                .andExpect(jsonPath("$.checks[0].bank").value("Banco Nación"))
+                .andExpect(jsonPath("$.checks[0].amount").value(8500.50));
         assertThat(jdbc.queryForMap("""
                 SELECT direction::text, status::text, check_number, bank_name, amount, issue_date, due_date, is_electronic,
                        issuer_name, issuer_tax_id, received_cash_transaction_id, spent_cash_transaction_id,
@@ -750,17 +756,35 @@ class PaymentIntegrationTests {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(file))) {
             var sheet = workbook.getSheet("Cobros");
-            assertThat(sheet.getLastRowNum()).isEqualTo(2);
-            assertThat(sheet.getRow(1).getCell(6).getStringCellValue()).isEqualTo("Anulado");
-            assertThat(sheet.getRow(1).getCell(9).getCellType()).isEqualTo(CellType.NUMERIC);
-            assertThat(sheet.getRow(1).getCell(9).getNumericCellValue()).isEqualTo(31.5);
+            assertThat(workbook.getNumberOfSheets()).isEqualTo(1);
+            assertThat(sheet.getRow(0).getCell(0).getStringCellValue()).isNotBlank();
+            assertThat(sheet.getRow(1).getCell(0).getStringCellValue()).isEqualTo("Cobros");
+            assertThat(sheet.getRow(2).getCell(0).getStringCellValue()).contains("Emitido el 09/10/2026, 23:30");
+            assertThat(sheet.getRow(3).getCell(0).getStringCellValue())
+                    .contains("Desde 01/10/2026", "Hasta 31/10/2026", "Buscar dominguez");
+            assertThat(sheet.getRow(5).getCell(0).getStringCellValue()).isEqualTo("N° de recibo");
+            assertThat(sheet.getRow(6).getCell(6).getStringCellValue()).isEqualTo("Anulado");
+            assertThat(sheet.getRow(6).getCell(7).getCellType()).isEqualTo(CellType.NUMERIC);
+            assertThat(sheet.getRow(6).getCell(7).getNumericCellValue()).isEqualTo(31.5);
+            assertThat(sheet.getRow(6).getCell(7).getCellStyle().getDataFormatString()).isEqualTo("#,##0.00");
+            assertThat(sheet.getRow(9).getCell(6).getStringCellValue()).isEqualTo("Total cobrado");
+            assertThat(sheet.getRow(9).getCell(7).getNumericCellValue()).isEqualTo(100);
+            assertThat(sheet.getRow(11).getCell(6).getStringCellValue()).isEqualTo("Por medio");
+            assertThat(sheet.getRow(14).getCell(6).getStringCellValue()).isEqualTo("Por cuenta");
         }
         byte[] pdf = mvc.perform(get(URL + "/export").session(accountant).param("format", "pdf")
                         .param("search", "dominguez"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         try (var document = Loader.loadPDF(pdf)) {
             assertThat(new PDFTextStripper().getText(document))
-                    .contains("Cobros", "C-999999", "Anulado", "Total cobrado", "$100");
+                    .contains("Cobros", "Emitido el 09/10/2026, 23:30", "2 cobros · 1 anulado", "C-999999",
+                            "Anulado", "Total cobrado", "$100", "POR MEDIO", "POR CUENTA",
+                            "Los cobros anulados no suman.");
+            for (var fontName : document.getPage(0).getResources().getFontNames()) {
+                var font = document.getPage(0).getResources().getFont(fontName);
+                assertThat(font.getName()).contains("Inter");
+                assertThat(font.isEmbedded()).isTrue();
+            }
         }
         assertThat(chargeRow(first)).containsEntry("status", "PAID").containsEntry("payment_id", active);
     }

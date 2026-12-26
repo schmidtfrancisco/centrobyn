@@ -1,36 +1,84 @@
 @let button =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-white px-4 text-sm font-semibold enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:opacity-50';
-@let field =
-  'h-10 rounded-md border bg-white px-3 text-sm focus:border-neutral-900 focus:outline-none';
-@let label = 'text-xs font-semibold text-neutral-500';
+  'inline-flex h-10 items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white px-4 text-sm font-semibold whitespace-nowrap enabled:cursor-pointer enabled:hover:border-neutral-900 enabled:hover:bg-neutral-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2';
+@let primary =
+  'inline-flex h-10 items-center justify-center gap-2 rounded-md border border-neutral-900 bg-neutral-900 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-neutral-700 enabled:cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+@let navigation =
+  'inline-flex h-8 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3 text-sm font-semibold enabled:cursor-pointer enabled:hover:bg-neutral-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2';
 
-<header class="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
-  <div class="flex items-center gap-3">
-    <span class="flex size-11 items-center justify-center rounded-full bg-neutral-100">
-      <svg lucideReceipt [size]="24" aria-hidden="true"></svg>
-    </span>
-    <h1 class="text-3xl font-semibold tracking-title">Cobros</h1>
-  </div>
-  @if (canRead()) {
-    <div class="flex flex-wrap items-center gap-2">
-      <app-export-menu
-        [disabled]="loading() || !result()?.total || filters() !== applied()"
-        [available]="!loading() && !!result()?.total && filters() === applied()"
-        [exporting]="exporting.exporting()"
-        (chosen)="export($event)"
-      >
-        Exporta los {{ result()?.total }} cobros que coinciden con los filtros aplicados.
-      </app-export-menu>
-      @if (canWrite()) {
-        <a
-          routerLink="/cobros/nuevo"
-          class="inline-flex h-10 items-center gap-2 rounded-md bg-neutral-900 px-4 text-sm font-semibold text-white hover:bg-neutral-700"
-        >
-          <svg lucidePlus [size]="16" aria-hidden="true"></svg>
-          Registrar cobro
-        </a>
-      }
+<header class="flex flex-col gap-6 border-b pb-6 short:gap-4 short:pb-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-neutral-100">
+        <svg lucideReceipt [size]="24" aria-hidden="true"></svg>
+      </span>
+      <h1 class="text-3xl font-semibold tracking-title short:text-2xl">Cobros</h1>
     </div>
+    @if (canRead()) {
+      <div class="flex flex-wrap items-center gap-2">
+        <app-export-menu
+          [disabled]="!canExport()"
+          [available]="canExport()"
+          [excelFirst]="true"
+          [exporting]="exporting.exporting()"
+          (chosen)="export($event)"
+        >
+          <span class="flex items-start gap-2">
+            <svg lucideInfo [size]="16" aria-hidden="true" class="shrink-0"></svg>
+            <span
+              >Exporta los
+              <strong class="font-semibold text-neutral-900">{{ result()?.total }}</strong> cobros
+              que coinciden con los filtros aplicados.</span
+            >
+          </span>
+        </app-export-menu>
+        @if (canWrite()) {
+          <a routerLink="/cobros/nuevo" [class]="primary + ' cursor-pointer'">
+            <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+            Registrar cobro
+          </a>
+        }
+      </div>
+    }
+  </div>
+  @if (result(); as data) {
+    <section aria-label="Totales" class="flex flex-wrap items-stretch gap-x-8 gap-y-4">
+      <div class="flex items-start gap-3">
+        <span
+          class="flex size-9 shrink-0 items-center justify-center rounded-full bg-success-bg text-success"
+        >
+          <svg lucideCircleDollarSign [size]="20" aria-hidden="true"></svg>
+        </span>
+        <div class="flex flex-col gap-0.5">
+          <div class="text-xs font-semibold text-neutral-500">Total cobrado</div>
+          <div class="text-2xl font-semibold tracking-title">
+            {{ formatMoney(data.totals.amount) }}
+          </div>
+          @if (data.totals.byFinancialAccount.length) {
+            <div class="text-xs text-neutral-500">
+              Por cuenta:
+              @for (account of data.totals.byFinancialAccount; track account.id) {
+                {{ account.name }} {{ formatMoney(account.amount) }}{{ $last ? '' : ' · ' }}
+              }
+            </div>
+          }
+        </div>
+      </div>
+      @for (method of data.totals.byPaymentMethod; track method.id) {
+        <div class="flex items-start gap-3 border-l pl-8">
+          <span
+            class="flex size-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-600"
+          >
+            <svg [lucideIcon]="methodIcon(method.id)" [size]="20" aria-hidden="true"></svg>
+          </span>
+          <div class="flex flex-col gap-0.5">
+            <div class="text-xs font-semibold text-neutral-500">{{ method.name }}</div>
+            <div class="text-2xl font-semibold tracking-title">
+              {{ formatMoney(method.amount) }}
+            </div>
+          </div>
+        </div>
+      }
+    </section>
   }
 </header>
 
@@ -39,41 +87,6 @@
     No tenés permiso para consultar los cobros.
   </p>
 } @else {
-  @if (result(); as data) {
-    <section
-      aria-label="Totales"
-      class="flex flex-wrap items-start gap-x-8 gap-y-4 rounded-lg border bg-white p-4"
-    >
-      <div class="flex items-start gap-3">
-        <span
-          class="flex size-9 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-800"
-        >
-          <svg lucideWallet [size]="18" aria-hidden="true"></svg>
-        </span>
-        <div>
-          <div [class]="label">Total cobrado</div>
-          <div class="text-xl font-semibold tabular-nums">
-            {{ formatMoney(data.totals.amount) }}
-          </div>
-          <div class="text-xs text-neutral-600">
-            Por cuenta:
-            @for (account of data.totals.byFinancialAccount; track account.id) {
-              {{ account.name }} {{ formatMoney(account.amount) }}{{ $last ? '' : ' · ' }}
-            } @empty {
-              —
-            }
-          </div>
-        </div>
-      </div>
-      @for (method of data.totals.byPaymentMethod; track method.id) {
-        <div class="border-l pl-5">
-          <div [class]="label">{{ method.name }}</div>
-          <div class="text-sm font-semibold tabular-nums">{{ formatMoney(method.amount) }}</div>
-        </div>
-      }
-    </section>
-  }
-
   @if (exporting.failure(); as failure) {
     <app-export-alert
       [failure]="failure"
@@ -82,10 +95,10 @@
     />
   }
 
-  <form class="flex flex-col gap-3 rounded-lg border bg-white p-4" (ngSubmit)="applyFilters()">
+  <form class="flex flex-col gap-3" (submit)="$event.preventDefault(); applyFilters()">
     <div class="flex flex-wrap items-end gap-3">
       <div class="flex min-w-56 flex-1 flex-col gap-1.5">
-        <label [class]="label" for="payments-search">Buscar</label>
+        <label class="text-xs font-semibold text-neutral-500" for="payments-search">Buscar</label>
         <div class="relative">
           <svg
             lucideSearch
@@ -94,38 +107,39 @@
             aria-hidden="true"
           ></svg>
           <input
+            #search
             id="payments-search"
-            name="search"
             type="search"
-            placeholder="Recibo, nombre, apellido o documento"
-            [class]="field + ' w-full pl-9'"
-            [ngModel]="filters().search"
-            (ngModelChange)="changeFilter('search', $event)"
+            autocomplete="off"
+            placeholder="Buscar por N° de recibo, nombre, apellido o documento…"
+            class="h-10 w-full rounded-md border border-neutral-300 bg-white pr-3 pl-9 text-sm outline-none focus:border-neutral-900"
+            [value]="filters().search"
+            (input)="changeFilter('search', search.value)"
           />
         </div>
       </div>
-      <label class="flex flex-col gap-1.5">
-        <span [class]="label">Desde</span>
-        <input
-          type="date"
-          name="from"
-          [class]="field"
-          [ngModel]="filters().from"
-          (ngModelChange)="changeFilter('from', $event)"
-          [attr.aria-invalid]="invalidRange()"
+      <div class="flex w-[170px] flex-col gap-1.5">
+        <label class="text-xs font-semibold text-neutral-500" for="payments-from">Desde</label>
+        <app-date-field
+          inputId="payments-from"
+          label="la fecha desde"
+          [value]="filters().from"
+          [invalid]="invalidFrom() || invalidRange()"
+          [describedBy]="invalidFrom() || invalidRange() ? 'payments-date-error' : null"
+          (valueChange)="changeFilter('from', $event)"
         />
-      </label>
-      <label class="flex flex-col gap-1.5">
-        <span [class]="label">Hasta</span>
-        <input
-          type="date"
-          name="to"
-          [class]="field"
-          [ngModel]="filters().to"
-          (ngModelChange)="changeFilter('to', $event)"
-          [attr.aria-invalid]="invalidRange()"
+      </div>
+      <div class="flex w-[170px] flex-col gap-1.5">
+        <label class="text-xs font-semibold text-neutral-500" for="payments-to">Hasta</label>
+        <app-date-field
+          inputId="payments-to"
+          label="la fecha hasta"
+          [value]="filters().to"
+          [invalid]="invalidTo() || invalidRange()"
+          [describedBy]="invalidTo() || invalidRange() ? 'payments-date-error' : null"
+          (valueChange)="changeFilter('to', $event)"
         />
-      </label>
+      </div>
       <button
         type="button"
         [class]="button"
@@ -135,64 +149,71 @@
       >
         <svg lucideSlidersHorizontal [size]="16" aria-hidden="true"></svg>
         Más filtros
-        @let count =
-          filters().paymentMethodIds.length +
-          filters().financialAccountIds.length +
-          (filters().status ? 1 : 0);
-        @if (count) {
-          <span class="rounded-full bg-neutral-900 px-1.5 text-xs text-white">{{ count }}</span>
+        @if (filterCount(); as count) {
+          <span
+            class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-900 px-1.5 text-xs text-white"
+            >{{ count }}</span
+          >
+        }
+        @if (moreFilters()) {
+          <svg lucideChevronUp [size]="16" aria-hidden="true" class="text-neutral-500"></svg>
+        } @else {
+          <svg lucideChevronDown [size]="16" aria-hidden="true" class="text-neutral-500"></svg>
         }
       </button>
       <button
         type="button"
-        class="h-10 cursor-pointer px-2 text-sm font-semibold hover:underline"
+        class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md px-4 text-sm font-semibold whitespace-nowrap hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2"
         (click)="resetFilters()"
       >
+        <svg lucideFunnelX [size]="16" aria-hidden="true"></svg>
         Limpiar filtros
       </button>
     </div>
-    @if (invalidRange()) {
-      <p role="alert" class="text-sm text-danger">
-        La fecha desde tiene que ser anterior o igual a la fecha hasta.
+    @if (invalidFrom() || invalidTo() || invalidRange()) {
+      <p id="payments-date-error" role="alert" class="text-sm text-danger">
+        {{
+          invalidFrom() || invalidTo()
+            ? 'Ingresá una fecha válida en formato DD/MM/AAAA.'
+            : 'La fecha desde tiene que ser anterior o igual a la fecha hasta.'
+        }}
       </p>
     }
-    <div id="payments-more-filters" [hidden]="!moreFilters()">
-      <div class="flex flex-wrap items-end gap-3 border-t pt-3">
+    @if (moreFilters()) {
+      <div id="payments-more-filters" class="flex flex-wrap gap-3">
         <app-payment-filter-select
+          class="w-[220px]"
           label="Medio de pago"
+          [multiple]="true"
           [options]="methods()"
           [selected]="filters().paymentMethodIds"
           (changed)="changeFilter('paymentMethodIds', $event)"
         />
         <app-payment-filter-select
+          class="w-[220px]"
           label="Cuenta"
+          [multiple]="true"
           [options]="accounts()"
           [selected]="filters().financialAccountIds"
           (changed)="changeFilter('financialAccountIds', $event)"
         />
-        <label class="flex items-center gap-2">
-          <span [class]="label">Estado</span>
-          <select
-            name="status"
-            [class]="field"
-            [ngModel]="filters().status"
-            (ngModelChange)="changeFilter('status', $event)"
-          >
-            <option value="">Todos</option>
-            <option value="ACTIVE">Vigentes</option>
-            <option value="CANCELLED">Anulados</option>
-          </select>
-        </label>
+        <app-payment-filter-select
+          class="w-[220px]"
+          label="Estado"
+          [options]="statusOptions"
+          [selected]="[filters().status]"
+          (changed)="changeFilter('status', $event[0])"
+        />
       </div>
       @if (optionsError()) {
-        <p role="alert" class="mt-2 text-sm text-danger">
+        <p role="alert" class="text-sm text-danger">
           No pudimos cargar todos los medios y cuentas.
           <button type="button" class="cursor-pointer underline" (click)="loadOptions()">
             Reintentar
           </button>
         </p>
       }
-    </div>
+    }
   </form>
 
   @if (loading()) {
@@ -203,169 +224,193 @@
       <button type="button" [class]="button" (click)="reload.set(reload() + 1)">Reintentar</button>
     </div>
   } @else if (result(); as data) {
-    @if (!data.total) {
-      <div class="rounded-lg border bg-white p-12 text-center">
-        <p class="font-semibold">No hay cobros con esa búsqueda</p>
-        <p class="mt-1 text-sm text-neutral-500">Probá con otro período o cambiá los filtros.</p>
-      </div>
-    } @else {
-      <div class="overflow-x-auto rounded-lg border bg-white">
-        <table class="w-full min-w-[880px] border-collapse text-left text-sm">
-          <thead class="bg-neutral-50 text-xs text-neutral-600">
-            <tr class="border-b *:px-3 *:py-3">
-              <th scope="col">N° recibo</th>
-              <th scope="col">Fecha</th>
-              <th scope="col">A nombre de</th>
-              <th scope="col">Socios cubiertos</th>
-              <th scope="col">Medio de pago</th>
-              <th scope="col">Cuenta</th>
-              <th scope="col" class="text-right">Total</th>
-              <th scope="col">Estado</th>
-              <th scope="col"><span class="sr-only">Acciones</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (item of data.items; track item.id) {
-              <tr
-                class="cursor-pointer border-b align-top last:border-0 hover:bg-neutral-50 *:px-3 *:py-3"
-                [class.text-neutral-500]="item.status === 'CANCELLED'"
-                (click)="open(item)"
-              >
-                <td class="font-semibold whitespace-nowrap tabular-nums">
-                  <button
-                    type="button"
-                    class="cursor-pointer hover:underline"
-                    [attr.aria-label]="'Ver recibo ' + item.receiptNumber"
-                    (click)="$event.stopPropagation(); open(item)"
-                  >
-                    {{ item.receiptNumber }}
-                  </button>
-                </td>
-                <td class="whitespace-nowrap tabular-nums">{{ formatDate(item.paidOn) }}</td>
-                <td>
-                  {{ item.payer?.name ?? '—' }}
-                  @if (item.matchedBy; as match) {
-                    <span class="mt-1 block text-xs font-semibold text-neutral-600">{{
-                      matchLabels[match]
-                    }}</span>
-                  }
-                </td>
-                <td>
-                  @for (member of item.members; track member.id) {
-                    <div>
-                      {{ member.name }}
-                      <span class="text-xs whitespace-nowrap text-neutral-500">{{
-                        formatMemberNumber(member.memberNumber)
-                      }}</span>
-                    </div>
-                  } @empty {
-                    —
-                  }
-                </td>
-                <td>{{ item.paymentMethod.name }}</td>
-                <td>{{ item.financialAccount.name }}</td>
-                <td class="text-right font-semibold whitespace-nowrap tabular-nums">
-                  {{ formatMoney(item.total) }}
-                </td>
-                <td>
-                  @if (item.cancellation; as cancellation) {
-                    <span
-                      class="inline-flex rounded-md border bg-neutral-100 px-2 py-0.5 text-xs font-semibold"
-                      >Anulado</span
-                    >
-                    <div class="mt-1 text-xs">
-                      <div>{{ formatDate(cancellation.cancelledOn) }}</div>
-                      @if (cancellation.reason) {
-                        <div>{{ cancellation.reason }}</div>
-                      }
-                      @if (cancellation.cancelledBy) {
-                        <div>{{ cancellation.cancelledBy.name }}</div>
-                      }
-                    </div>
+    <div class="overflow-x-auto rounded-lg border bg-white lg:overflow-visible">
+      <table
+        class="w-full min-w-[680px] table-fixed border-separate border-spacing-0 text-left text-sm lg:min-w-0"
+      >
+        <thead class="table-header bg-neutral-100">
+          <tr class="*:border-b *:px-3">
+            <th scope="col" class="h-10 w-25 rounded-tl-lg xl:w-30">N° recibo</th>
+            <th scope="col" class="w-24 xl:w-30">Fecha</th>
+            <th scope="col">A nombre de</th>
+            <th scope="col" class="w-28 text-right xl:w-35">Total</th>
+            <th scope="col" class="w-32 xl:w-36">Estado</th>
+            <th scope="col" class="w-13 rounded-tr-lg"><span class="sr-only">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of data.items; track item.id; let last = $last) {
+            <tr
+              class="cursor-pointer align-middle hover:bg-neutral-50 *:px-3 *:py-2"
+              [class]="last ? '' : '*:border-b *:border-neutral-100'"
+              (click)="open(item)"
+            >
+              <td class="h-11 font-semibold break-all">
+                <button
+                  type="button"
+                  class="cursor-pointer text-left hover:underline"
+                  [attr.aria-label]="'Ver cobro ' + item.receiptNumber"
+                  (click)="$event.stopPropagation(); open(item)"
+                >
+                  {{ item.receiptNumber }}
+                </button>
+              </td>
+              <td class="whitespace-nowrap text-neutral-700">{{ formatDate(item.paidOn) }}</td>
+              <td>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  @if (item.payer; as payer) {
+                    <span>{{ payer.name }}</span>
                   } @else {
-                    <span
-                      class="inline-flex rounded-md border border-green-200 bg-green-50 px-2 py-0.5 text-xs font-semibold text-green-800"
-                      >Vigente</span
-                    >
+                    <span class="text-neutral-500">Sin pagador</span>
                   }
-                </td>
-                <td class="text-right">
+                  @if (item.matchedBy === 'PAYER' || item.matchedBy === 'BOTH') {
+                    <app-payment-badge kind="PAYER" />
+                  }
+                  @if (item.matchedBy === 'CHARGES' || item.matchedBy === 'BOTH') {
+                    <app-payment-badge kind="CHARGES" />
+                  }
+                </div>
+                <div class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-neutral-500">
+                  <span
+                    ><span class="font-semibold">Medio:</span> {{ item.paymentMethod.name }}</span
+                  >
+                  <span
+                    ><span class="font-semibold">Cuenta:</span>
+                    {{ item.financialAccount.name }}</span
+                  >
+                </div>
+                @if (item.members.length) {
+                  <div class="mt-0.5 text-xs text-neutral-500">
+                    <span class="font-semibold">Socios cubiertos:</span>
+                    @for (member of item.members; track member.id) {
+                      {{ member.name }}{{ $last ? '' : '; ' }}
+                    }
+                  </div>
+                }
+              </td>
+              <td class="text-right font-semibold">{{ formatMoney(item.total) }}</td>
+              <td>
+                <app-payment-badge [kind]="item.status" />
+                @if (item.cancellation; as cancellation) {
+                  <div class="mt-1 text-xs text-neutral-500">
+                    <div>{{ formatDate(cancellation.cancelledOn) }}</div>
+                    @if (cancellation.reason) {
+                      <div>{{ cancellation.reason }}</div>
+                    }
+                    @if (cancellation.cancelledBy) {
+                      <div>{{ cancellation.cancelledBy.name }}</div>
+                    }
+                  </div>
+                }
+              </td>
+              <td>
+                <div class="relative" data-payment-row-actions (click)="$event.stopPropagation()">
                   <button
                     type="button"
-                    class="inline-flex cursor-pointer rounded p-1 hover:bg-neutral-200"
+                    class="flex size-8 cursor-pointer items-center justify-center rounded-md hover:bg-neutral-100 focus-visible:outline-2"
                     [attr.aria-label]="'Acciones para ' + item.receiptNumber"
                     [attr.aria-expanded]="rowMenu() === item.id"
-                    (click)="
-                      $event.stopPropagation(); rowMenu.set(rowMenu() === item.id ? null : item.id)
-                    "
-                    (keydown.escape)="rowMenu.set(null)"
+                    (click)="rowMenu.set(rowMenu() === item.id ? null : item.id)"
                   >
-                    <svg lucideEllipsis [size]="16" aria-hidden="true"></svg>
+                    <svg lucideEllipsis [size]="18" aria-hidden="true"></svg>
                   </button>
                   @if (rowMenu() === item.id) {
                     <div
-                      class="flex min-w-28 flex-col items-start gap-1 rounded-md border bg-white p-1 text-left"
+                      appMenuPlacement
+                      class="absolute top-[calc(100%+4px)] right-0 z-10 flex w-50 flex-col rounded-lg border bg-white p-1"
                     >
                       <button
                         type="button"
-                        class="w-full cursor-pointer rounded px-2 py-1 text-left hover:bg-neutral-100"
-                        (click)="$event.stopPropagation(); open(item)"
+                        class="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-neutral-100"
+                        (click)="open(item, true)"
                       >
+                        <svg lucideReceipt [size]="16" aria-hidden="true"></svg>
                         Ver recibo
                       </button>
                       @if (canWrite() && item.status === 'ACTIVE') {
+                        <div class="my-1 border-t"></div>
                         <button
                           type="button"
                           disabled
-                          class="px-2 py-1 text-neutral-500"
+                          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-danger opacity-50"
                           title="Anulación pendiente de implementación"
                         >
+                          <svg lucideBan [size]="16" aria-hidden="true"></svg>
                           Anular
                         </button>
                       }
                     </div>
                   }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="px-6 py-16">
+                <div class="flex flex-col items-center gap-4 text-center">
+                  <p class="text-neutral-500">Ningún cobro coincide con los filtros aplicados.</p>
+                  <button type="button" [class]="button" (click)="resetFilters()">
+                    Limpiar filtros
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (data.total) {
       <nav
         aria-label="Paginación de cobros"
-        class="flex flex-wrap items-center justify-between gap-3 text-sm"
+        class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t pt-4"
       >
-        <p aria-live="polite" class="text-neutral-600">
-          Mostrando
-          <strong
-            >{{ data.page * data.size + 1 }}–{{ data.page * data.size + data.items.length }}</strong
-          >
-          de <strong>{{ data.total }}</strong> cobros
-        </p>
-        <div class="flex flex-wrap items-center gap-2">
-          <label class="flex items-center gap-2">
-            Por página
-            <select [class]="field" [ngModel]="size()" (ngModelChange)="changeSize($event)">
-              @for (option of [25, 50, 100]; track option) {
-                <option [ngValue]="option">{{ option }}</option>
-              }
-            </select>
-          </label>
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <p aria-live="polite" class="text-neutral-500">
+            Mostrando
+            <strong class="font-semibold text-neutral-900"
+              >{{ data.page * data.size + 1 }}–{{
+                data.page * data.size + data.items.length
+              }}</strong
+            >
+            de <strong class="font-semibold text-neutral-900">{{ data.total }}</strong> cobros
+          </p>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-neutral-500">Por página</span>
+            <app-payment-filter-select
+              class="w-[70px]"
+              label="Por página"
+              [compact]="true"
+              [options]="pageSizes"
+              [selected]="[size()]"
+              (changed)="changeSize($event[0])"
+            />
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1">
           <button
             type="button"
-            [class]="button"
+            [class]="navigation"
             [disabled]="data.page === 0"
             (click)="page.set(data.page - 1)"
           >
+            <svg lucideChevronLeft [size]="16" aria-hidden="true"></svg>
             Anterior
           </button>
+          <span
+            aria-current="page"
+            [attr.aria-label]="'Página ' + (data.page + 1)"
+            class="inline-flex h-8 min-w-8 items-center justify-center rounded-md bg-neutral-900 px-2 font-semibold text-white"
+          >
+            {{ data.page + 1 }}
+          </span>
           <button
             type="button"
-            [class]="button"
+            [class]="navigation"
             [disabled]="(data.page + 1) * data.size >= data.total"
             (click)="page.set(data.page + 1)"
           >
             Siguiente
+            <svg lucideChevronRight [size]="16" aria-hidden="true"></svg>
           </button>
         </div>
       </nav>
@@ -375,65 +420,63 @@
 
 @if (selected(); as item) {
   <app-modal
-    title="Ver cobro"
+    [title]="receiptView() ? 'Ver recibo' : 'Ver cobro'"
     [subtitle]="'Recibo N° ' + item.receiptNumber"
     [icon]="receiptIcon"
-    size="wide"
+    [roomyHeader]="true"
     (closed)="selected.set(null)"
   >
     @if (detailError()) {
       <p role="alert" class="text-sm text-danger">{{ detailError() }}</p>
     } @else if (detail(); as payment) {
-      <dl
-        class="grid grid-cols-[minmax(100px,1fr)_2fr] gap-x-4 gap-y-2 text-sm [&_dt]:font-semibold [&_dt]:text-neutral-600"
-      >
+      @if (receiptView()) {
+        <div class="flex flex-col items-center gap-2 border-b pb-4 text-center">
+          <img src="logo.png" alt="" class="size-10" />
+          <span class="text-13 font-semibold">Centro Blanco y Negro</span>
+          <span class="text-xl font-semibold">Recibo N° {{ payment.receiptNumber }}</span>
+        </div>
+      }
+      @let dataGrid =
+        'grid grid-cols-[minmax(98px,168px)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-3 text-sm [&_dt]:data-label';
+      @let section = 'flex flex-col gap-3 border-t pt-4';
+      <dl [class]="dataGrid">
         <dt>N° de recibo</dt>
         <dd>{{ payment.receiptNumber }}</dd>
         <dt>Fecha</dt>
         <dd>{{ formatDate(payment.paidOn) }}</dd>
         <dt>A nombre de</dt>
-        <dd>{{ payment.payer?.name ?? '—' }}</dd>
+        <dd>{{ payment.payer?.name ?? 'Sin pagador' }}</dd>
         <dt>Total</dt>
-        <dd class="font-semibold">{{ formatMoney(payment.total) }}</dd>
-        <dt>Medio de pago</dt>
-        <dd>{{ payment.paymentMethod.name }}</dd>
-        <dt>Cuenta</dt>
-        <dd>{{ payment.financialAccount.name }}</dd>
+        <dd>{{ formatMoney(payment.total) }}</dd>
         <dt>Estado</dt>
-        <dd>{{ payment.status === 'ACTIVE' ? 'Vigente' : 'Anulado' }}</dd>
+        <dd><app-payment-badge [kind]="payment.status" /></dd>
       </dl>
-      @if (payment.checks.length) {
-        <section class="rounded-md border p-3">
-          <h4 class="mb-2 text-sm font-semibold">Cheques</h4>
-          @for (check of payment.checks; track $index) {
-            <p class="text-sm">N° {{ check.number }} · {{ check.bank }}</p>
-          }
-        </section>
-      }
-      <section>
-        <h4 class="mb-2 text-sm font-semibold">Socios y cargos cubiertos</h4>
-        @for (member of payment.members; track member.id) {
-          <div class="mb-2 rounded-md border px-3 py-2 text-sm">
-            <div class="font-semibold">
-              {{ member.name }} · {{ formatMemberNumber(member.memberNumber) }}
-            </div>
-            @for (charge of payment.charges; track charge.id) {
-              @if (charge.member.id === member.id) {
-                <div class="flex justify-between gap-3 border-t py-1.5 first:mt-1">
-                  <span>{{ charge.description }}</span>
-                  <span class="shrink-0 tabular-nums">{{ formatMoney(charge.amount) }}</span>
+      <section [class]="section">
+        <h4 class="subsection-title">Cómo se cobró</h4>
+        <dl [class]="dataGrid">
+          <dt>Medio de pago</dt>
+          <dd>{{ payment.paymentMethod.name }}</dd>
+          <dt>Cuenta financiera</dt>
+          <dd>{{ payment.financialAccount.name }}</dd>
+          @if (payment.checks.length) {
+            <dt>{{ payment.checks.length === 1 ? 'Cheque' : 'Cheques' }}</dt>
+            <dd class="flex flex-col gap-1">
+              @for (check of payment.checks; track $index) {
+                <div class="flex flex-wrap justify-between gap-x-3">
+                  <span>N° {{ check.number }} · {{ check.bank }}</span>
+                  @if (check.amount != null) {
+                    <span>{{ formatMoney(check.amount) }}</span>
+                  }
                 </div>
               }
-            }
-          </div>
-        } @empty {
-          <p class="text-sm text-neutral-500">Sin cargos asociados.</p>
-        }
+            </dd>
+          }
+        </dl>
       </section>
       @if (payment.cancellation; as cancellation) {
-        <section class="rounded-md border bg-neutral-50 p-3">
-          <h4 class="mb-2 text-sm font-semibold">Anulación</h4>
-          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm [&_dt]:font-semibold">
+        <section [class]="section">
+          <h4 class="subsection-title">Anulación</h4>
+          <dl [class]="dataGrid">
             <dt>Fecha</dt>
             <dd>{{ formatDate(cancellation.cancelledOn) }}</dd>
             <dt>Motivo</dt>
@@ -443,9 +486,58 @@
           </dl>
         </section>
       }
+      <section [class]="section">
+        <h4 class="subsection-title">Socios cubiertos</h4>
+        @if (payment.members.length) {
+          <dl [class]="dataGrid" [class.text-neutral-500]="payment.status === 'CANCELLED'">
+            @for (member of payment.members; track member.id) {
+              <dt>{{ formatMemberNumber(member.memberNumber) }}</dt>
+              <dd class="flex min-w-0 flex-col gap-1.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  @if (payment.status === 'CANCELLED') {
+                    <span class="font-semibold">{{ member.name }}</span>
+                  } @else {
+                    <a
+                      [routerLink]="['/socios', member.id]"
+                      class="font-semibold hover:underline"
+                      >{{ member.name }}</a
+                    >
+                  }
+                  @if (payment.payerMemberId === member.id) {
+                    <app-payment-badge kind="PAYER" [muted]="payment.status === 'CANCELLED'" />
+                  }
+                </div>
+                @for (charge of chargesByMember().get(member.id); track charge.id) {
+                  <div class="flex justify-between gap-4 text-13">
+                    <span>{{ charge.description }}</span>
+                    <span class="shrink-0">{{ formatMoney(charge.amount) }}</span>
+                  </div>
+                }
+              </dd>
+            }
+          </dl>
+        } @else {
+          <p class="text-sm text-neutral-500">Sin cargos asociados.</p>
+        }
+      </section>
     } @else {
       <p role="status" class="text-sm text-neutral-500">Cargando detalle…</p>
     }
-    <button modal-footer type="button" [class]="button" (click)="selected.set(null)">Cerrar</button>
+    <button modal-footer type="button" [class]="button" (click)="selected.set(null)">
+      <svg lucideX [size]="16" aria-hidden="true"></svg>
+      Cerrar
+    </button>
+    @if (!receiptView()) {
+      <button
+        modal-footer
+        type="button"
+        [class]="primary"
+        [disabled]="!detail()"
+        (click)="receiptView.set(true)"
+      >
+        <svg lucideReceipt [size]="16" aria-hidden="true"></svg>
+        Ver recibo
+      </button>
+    }
   </app-modal>
 }

@@ -1,25 +1,41 @@
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
+  LucideArrowLeftRight,
+  LucideBan,
+  LucideBanknote,
+  LucideChevronDown,
+  LucideChevronLeft,
+  LucideChevronRight,
+  LucideChevronUp,
+  LucideCircleDollarSign,
+  LucideCreditCard,
+  LucideDynamicIcon,
   LucideEllipsis,
+  LucideFunnelX,
+  LucideInfo,
   LucidePlus,
   LucideReceipt,
   LucideSearch,
   LucideSlidersHorizontal,
-  LucideWallet,
+  LucideRepeat,
+  LucideX,
+  type LucideIcon,
 } from '@lucide/angular';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemCode } from '../../core/api/api-problem';
+import { DateField } from '../../shared/date-field/date-field';
 import { ExportAlert } from '../../shared/export/export-alert';
 import { ExportFormat } from '../../shared/export/export-file';
 import { ExportMenu } from '../../shared/export/export-menu';
 import { ExportRunner } from '../../shared/export/export-runner';
-import { formatDate, todayIso, toIso } from '../../shared/format/date';
+import { formatDate, parseDate, todayIso, toIso } from '../../shared/format/date';
 import { formatMoney } from '../../shared/format/money';
 import { formatMemberNumber } from '../../shared/format/person';
+import { MenuPlacement } from '../../shared/menu/menu-placement';
 import { Modal } from '../../shared/modal/modal';
 import { FinancialAccountsService } from '../financial-accounts/financial-accounts.service';
+import { PaymentBadge } from './payment-badge';
 import { PaymentFilterSelect } from './payment-filter-select';
 import {
   ListedPayment,
@@ -29,14 +45,20 @@ import {
   PaymentPage,
   PaymentQueryService,
 } from './payment-query.service';
-import { PaymentsService } from './payments.service';
+import { PaymentMethod, PaymentsService } from './payments.service';
+
+const METHOD_ICONS = new Map<string, LucideIcon>([
+  ['CASH', LucideBanknote],
+  ['TRANSFER', LucideArrowLeftRight],
+  ['DEBIT', LucideRepeat],
+]);
 
 function defaultFilters(): PaymentFilters {
   const [year, month] = todayIso().split('-').map(Number);
   const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
   return {
-    from: toIso(year, month, 1),
-    to: toIso(year, month, last),
+    from: formatDate(toIso(year, month, 1)),
+    to: formatDate(toIso(year, month, last)),
     search: '',
     paymentMethodIds: [],
     financialAccountIds: [],
@@ -44,24 +66,43 @@ function defaultFilters(): PaymentFilters {
   };
 }
 
+function queryFilters(filters: PaymentFilters): PaymentFilters {
+  return { ...filters, from: parseDate(filters.from) ?? '', to: parseDate(filters.to) ?? '' };
+}
+
 @Component({
   selector: 'app-payments',
   imports: [
-    FormsModule,
+    DateField,
     RouterLink,
     ExportAlert,
     ExportMenu,
     Modal,
+    MenuPlacement,
+    PaymentBadge,
     PaymentFilterSelect,
+    LucideBan,
+    LucideChevronDown,
+    LucideChevronLeft,
+    LucideChevronRight,
+    LucideChevronUp,
+    LucideCircleDollarSign,
+    LucideDynamicIcon,
     LucideEllipsis,
+    LucideFunnelX,
+    LucideInfo,
     LucidePlus,
     LucideReceipt,
     LucideSearch,
     LucideSlidersHorizontal,
-    LucideWallet,
+    LucideX,
   ],
   templateUrl: './payments.html',
-  host: { class: 'flex min-w-0 flex-1 flex-col gap-5' },
+  host: {
+    class: 'flex min-w-0 flex-1 flex-col gap-6 short:gap-4',
+    '(document:mousedown)': 'closeRowMenuOutside($event)',
+    '(document:keydown.escape)': 'rowMenu.set(null)',
+  },
 })
 export class Payments {
   private readonly api = inject(PaymentQueryService);
@@ -74,11 +115,12 @@ export class Payments {
   protected readonly formatDate = formatDate;
   protected readonly formatMoney = formatMoney;
   protected readonly formatMemberNumber = formatMemberNumber;
-  protected readonly matchLabels = {
-    PAYER: 'A su nombre',
-    CHARGES: 'Cubre sus cargos',
-    BOTH: 'A su nombre y cubre sus cargos',
-  };
+  protected readonly statusOptions: { id: PaymentFilters['status']; name: string }[] = [
+    { id: '', name: 'Todos' },
+    { id: 'ACTIVE', name: 'Vigentes' },
+    { id: 'CANCELLED', name: 'Anulados' },
+  ];
+  protected readonly pageSizes = [25, 50, 100].map((id) => ({ id, name: String(id) }));
 
   protected readonly canRead = computed(() =>
     this.auth
@@ -96,12 +138,13 @@ export class Payments {
   protected readonly result = signal<PaymentPage | null>(null);
   protected readonly loading = signal(true);
   protected readonly listError = signal('');
-  protected readonly methods = signal<NamedPaymentReference[]>([]);
+  protected readonly methods = signal<PaymentMethod[]>([]);
   protected readonly accounts = signal<NamedPaymentReference[]>([]);
   protected readonly optionsError = signal(false);
   protected readonly moreFilters = signal(false);
   protected readonly rowMenu = signal<number | null>(null);
   protected readonly selected = signal<ListedPayment | null>(null);
+  protected readonly receiptView = signal(false);
   protected readonly detail = signal<PaymentDetail | null>(null);
   protected readonly detailError = signal('');
   protected readonly exporting = new ExportRunner((code) =>
@@ -109,9 +152,38 @@ export class Payments {
       ? { message: 'No hay cobros para exportar con esos filtros.', retryable: false }
       : undefined,
   );
+  private readonly fromDate = computed(() => parseDate(this.filters().from));
+  private readonly toDate = computed(() => parseDate(this.filters().to));
+  protected readonly invalidFrom = computed(() => this.fromDate() === 'invalid');
+  protected readonly invalidTo = computed(() => this.toDate() === 'invalid');
   protected readonly invalidRange = computed(() => {
-    const { from, to } = this.filters();
-    return !!from && !!to && from > to;
+    const from = this.fromDate();
+    const to = this.toDate();
+    return !!from && !!to && from !== 'invalid' && to !== 'invalid' && from > to;
+  });
+  protected readonly filterCount = computed(() => {
+    const filters = this.filters();
+    return (
+      Number(!!filters.paymentMethodIds.length) +
+      Number(!!filters.financialAccountIds.length) +
+      Number(!!filters.status)
+    );
+  });
+  protected readonly canExport = computed(
+    () => !this.loading() && !!this.result()?.total && this.applied() === this.filters(),
+  );
+  protected readonly chargesByMember = computed(() => {
+    const grouped = new Map<number, PaymentDetail['charges']>();
+    for (const charge of this.detail()?.charges ?? []) {
+      const id = charge.member.id;
+      const charges = grouped.get(id);
+      if (charges) {
+        charges.push(charge);
+      } else {
+        grouped.set(id, [charge]);
+      }
+    }
+    return grouped;
   });
 
   constructor() {
@@ -127,14 +199,13 @@ export class Payments {
       this.reload();
       this.loading.set(true);
       this.listError.set('');
-      this.result.set(null);
       this.rowMenu.set(null);
       let current = true;
       onCleanup(() => {
         current = false;
       });
       void this.api
-        .list(filters, page, size)
+        .list(queryFilters(filters), page, size)
         .then((result) => {
           if (!current) return;
           if (page > 0 && !result.items.length) {
@@ -145,6 +216,7 @@ export class Payments {
         })
         .catch((error: unknown) => {
           if (current) {
+            this.result.set(null);
             this.listError.set(
               problemCode(error) === 'FORBIDDEN'
                 ? 'No tenés permiso para consultar los cobros.'
@@ -206,7 +278,13 @@ export class Payments {
 
   protected applyFilters(): void {
     clearTimeout(this.searchTimer);
-    if (this.invalidRange() || this.applied() === this.filters()) return;
+    if (
+      this.invalidFrom() ||
+      this.invalidTo() ||
+      this.invalidRange() ||
+      this.applied() === this.filters()
+    )
+      return;
     this.page.set(0);
     this.applied.set(this.filters());
   }
@@ -221,14 +299,27 @@ export class Payments {
     this.page.set(0);
   }
 
-  protected open(item: ListedPayment): void {
+  protected open(item: ListedPayment, receipt = false): void {
     this.rowMenu.set(null);
+    this.receiptView.set(receipt);
     this.selected.set(item);
   }
 
+  protected closeRowMenuOutside(event: MouseEvent): void {
+    const target = event.target;
+    if (target instanceof Element && !target.closest('[data-payment-row-actions]')) {
+      this.rowMenu.set(null);
+    }
+  }
+
+  protected methodIcon(id: number) {
+    const code = this.methods().find((method) => method.id === id)?.code;
+    return METHOD_ICONS.get(code ?? '') ?? LucideCreditCard;
+  }
+
   protected export(format: ExportFormat): void {
-    if (this.loading() || !this.result()?.total || this.applied() !== this.filters()) return;
-    const filters = this.applied();
+    if (!this.canExport()) return;
+    const filters = queryFilters(this.applied());
     void this.exporting.run(format, () => this.api.export(filters, format));
   }
 }
