@@ -64,6 +64,24 @@ export function toIso(year: number, month: number, day: number): string {
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+function lastDayOf(year: number, month: number): string {
+  return toIso(year, month, new Date(Date.UTC(year, month, 0)).getUTCDate());
+}
+
+/** Del primer al último día del mes en curso, como se escriben en los campos. */
+export function currentMonth(): { from: string; to: string } {
+  const [year, month] = todayIso().split('-').map(Number);
+  return { from: formatDate(toIso(year, month, 1)), to: formatDate(lastDayOf(year, month)) };
+}
+
+/** `Julio 2026` si es un mes completo; si no, `05/07/2026 – 20/07/2026`. */
+export function describePeriod(from: string, to: string): string {
+  const [year, month] = from.split('-').map(Number);
+  return from === toIso(year, month, 1) && to === lastDayOf(year, month)
+    ? `${monthName(month)} ${year}`
+    : `${formatDate(from)} – ${formatDate(to)}`;
+}
+
 /**
  * Lo que se va escribiendo en un campo de fecha: solo dígitos, con las barras
  * puestas solas (`24092026` → `24/09/2026`).

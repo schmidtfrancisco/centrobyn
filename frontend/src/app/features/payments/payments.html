@@ -11,7 +11,14 @@
       <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-neutral-100">
         <svg lucideReceipt [size]="24" aria-hidden="true"></svg>
       </span>
-      <h1 class="text-3xl font-semibold tracking-title short:text-2xl">Cobros</h1>
+      <h1 class="text-3xl font-semibold tracking-title short:text-2xl">
+        Cobros
+        @if (canRead()) {
+          <span class="text-xl font-normal text-neutral-500 short:text-base"
+            >· {{ periodLabel() }}</span
+          >
+        }
+      </h1>
     </div>
     @if (canRead()) {
       <div class="flex flex-wrap items-center gap-2">

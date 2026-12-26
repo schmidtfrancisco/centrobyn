@@ -27,7 +27,7 @@ import { ExportAlert } from '../../shared/export/export-alert';
 import { ExportFormat } from '../../shared/export/export-file';
 import { ExportMenu } from '../../shared/export/export-menu';
 import { ExportRunner } from '../../shared/export/export-runner';
-import { formatDate, parseDate, todayIso, toIso } from '../../shared/format/date';
+import { currentMonth, describePeriod, formatDate, parseDate } from '../../shared/format/date';
 import { formatMoney } from '../../shared/format/money';
 import { formatMemberNumber } from '../../shared/format/person';
 import { MenuPlacement } from '../../shared/menu/menu-placement';
@@ -52,11 +52,8 @@ const METHOD_ICONS = new Map<string, LucideIcon>([
 ]);
 
 function defaultFilters(): PaymentFilters {
-  const [year, month] = todayIso().split('-').map(Number);
-  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
   return {
-    from: formatDate(toIso(year, month, 1)),
-    to: formatDate(toIso(year, month, last)),
+    ...currentMonth(),
     search: '',
     paymentMethodIds: [],
     financialAccountIds: [],
@@ -64,8 +61,12 @@ function defaultFilters(): PaymentFilters {
   };
 }
 
+function queryDates({ from, to }: Pick<PaymentFilters, 'from' | 'to'>) {
+  return { from: parseDate(from) ?? '', to: parseDate(to) ?? '' };
+}
+
 function queryFilters(filters: PaymentFilters): PaymentFilters {
-  return { ...filters, from: parseDate(filters.from) ?? '', to: parseDate(filters.to) ?? '' };
+  return { ...filters, ...queryDates(filters) };
 }
 
 @Component({
@@ -129,6 +130,15 @@ export class Payments {
   );
   protected readonly filters = signal(defaultFilters());
   protected readonly applied = signal(this.filters());
+  protected readonly periodLabel = computed(() => {
+    const { from, to } = queryDates(this.applied());
+    if (from && to) return describePeriod(from, to);
+    if (from) return `Desde ${formatDate(from)}`;
+    if (to) return `Hasta ${formatDate(to)}`;
+
+    const month = queryDates(currentMonth());
+    return describePeriod(month.from, month.to);
+  });
   protected readonly page = signal(0);
   protected readonly size = signal(25);
   protected readonly reload = signal(0);
